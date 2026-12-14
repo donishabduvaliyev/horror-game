@@ -1,0 +1,385 @@
+{
+  "version": "1.0.0",
+  "project": "THE LAST ATTENDANCE",
+  "school": "Alderbrook Municipal School No. 14",
+  "protagonist": "Daniel Mercer",
+  "models": [
+    {
+      "id": "student_desk",
+      "outputPath": "public/assets/models/student_desk.glb",
+      "rawPath": "assets/raw/models/student_desk.glb",
+      "source": "blender/build_classroom_props.py",
+      "license": "CC0-Original",
+      "maxTris": 3200,
+      "maxBytes": 160000
+    },
+    {
+      "id": "classroom_chair",
+      "outputPath": "public/assets/models/classroom_chair.glb",
+      "rawPath": "assets/raw/models/classroom_chair.glb",
+      "source": "blender/build_classroom_props.py",
+      "license": "CC0-Original",
+      "maxTris": 3200,
+      "maxBytes": 160000
+    },
+    {
+      "id": "teacher_desk",
+      "outputPath": "public/assets/models/teacher_desk.glb",
+      "rawPath": "assets/raw/models/teacher_desk.glb",
+      "source": "blender/build_classroom_props.py",
+      "license": "CC0-Original",
+      "maxTris": 4000,
+      "maxBytes": 200000
+    },
+    {
+      "id": "wall_clock",
+      "outputPath": "public/assets/models/wall_clock.glb",
+      "rawPath": "assets/raw/models/wall_clock.glb",
+      "source": "blender/build_classroom_props.py",
+      "license": "CC0-Original",
+      "maxTris": 2600,
+      "maxBytes": 140000
+    },
+    {
+      "id": "fluorescent_troffer",
+      "outputPath": "public/assets/models/fluorescent_troffer.glb",
+      "rawPath": "assets/raw/models/fluorescent_troffer.glb",
+      "source": "blender/build_classroom_props.py",
+      "license": "CC0-Original",
+      "maxTris": 1600,
+      "maxBytes": 110000
+    },
+    {
+      "id": "pa_speaker",
+      "outputPath": "public/assets/models/pa_speaker.glb",
+      "rawPath": "assets/raw/models/pa_speaker.glb",
+      "source": "blender/build_classroom_props.py",
+      "license": "CC0-Original",
+      "maxTris": 1800,
+      "maxBytes": 120000
+    },
+    {
+      "id": "chalkboard",
+      "outputPath": "public/assets/models/chalkboard.glb",
+      "rawPath": "assets/raw/models/chalkboard.glb",
+      "source": "blender/build_classroom_props.py",
+      "license": "CC0-Original",
+      "maxTris": 2000,
+      "maxBytes": 130000
+    },
+    {
+      "id": "locker_bank",
+      "outputPath": "public/assets/models/locker_bank.glb",
+      "rawPath": "assets/raw/models/locker_bank.glb",
+      "source": "blender/build_classroom_props.py",
+      "license": "CC0-Original",
+      "maxTris": 3600,
+      "maxBytes": 200000
+    },
+    {
+      "id": "attendance_register",
+      "outputPath": "public/assets/models/attendance_register.glb",
+      "rawPath": "assets/raw/models/attendance_register.glb",
+      "source": "blender/build_classroom_props.py",
+      "license": "CC0-Original",
+      "maxTris": 3200,
+      "maxBytes": 180000
+    },
+    {
+      "id": "apartment_desk",
+      "outputPath": "public/assets/models/apartment_desk.glb",
+      "rawPath": "assets/raw/models/apartment_desk.glb",
+      "source": "blender/build_classroom_props.py",
+      "license": "CC0-Original",
+      "maxTris": 2400,
+      "maxBytes": 150000
+    },
+    {
+      "id": "desk_lamp",
+      "outputPath": "public/assets/models/desk_lamp.glb",
+      "rawPath": "assets/raw/models/desk_lamp.glb",
+      "source": "blender/build_classroom_props.py",
+      "license": "CC0-Original",
+      "maxTris": 3600,
+      "maxBytes": 180000
+    },
+    {
+      "id": "dslr_camera",
+      "outputPath": "public/assets/models/dslr_camera.glb",
+      "rawPath": "assets/raw/models/dslr_camera.glb",
+      "source": "blender/build_classroom_props.py",
+      "license": "CC0-Original",
+      "maxTris": 4200,
+      "maxBytes": 220000
+    },
+    {
+      "id": "school_door",
+      "outputPath": "public/assets/models/school_door.glb",
+      "rawPath": "assets/raw/models/school_door.glb",
+      "source": "blender/build_classroom_props.py",
+      "license": "CC0-Original",
+      "maxTris": 2600,
+      "maxBytes": 160000
+    },
+    {
+      "id": "door_frame",
+      "outputPath": "public/assets/models/door_frame.glb",
+      "rawPath": "assets/raw/models/door_frame.glb",
+      "source": "blender/build_architecture.py",
+      "license": "CC0-Original",
+      "maxTris": 2000,
+      "maxBytes": 130000
+    },
+    {
+      "id": "corridor_window",
+      "outputPath": "public/assets/models/corridor_window.glb",
+      "rawPath": "assets/raw/models/corridor_window.glb",
+      "source": "blender/build_architecture.py",
+      "license": "CC0-Original",
+      "maxTris": 2200,
+      "maxBytes": 140000
+    },
+    {
+      "id": "wall_radiator",
+      "outputPath": "public/assets/models/wall_radiator.glb",
+      "rawPath": "assets/raw/models/wall_radiator.glb",
+      "source": "blender/build_architecture.py",
+      "license": "CC0-Original",
+      "maxTris": 4000,
+      "maxBytes": 200000
+    },
+    {
+      "id": "exit_sign",
+      "outputPath": "public/assets/models/exit_sign.glb",
+      "rawPath": "assets/raw/models/exit_sign.glb",
+      "source": "blender/build_architecture.py",
+      "license": "CC0-Original",
+      "maxTris": 1500,
+      "maxBytes": 110000
+    },
+    {
+      "id": "bulletin_board",
+      "outputPath": "public/assets/models/bulletin_board.glb",
+      "rawPath": "assets/raw/models/bulletin_board.glb",
+      "source": "blender/build_architecture.py",
+      "license": "CC0-Original",
+      "maxTris": 1800,
+      "maxBytes": 130000
+    },
+    {
+      "id": "school_gate",
+      "outputPath": "public/assets/models/school_gate.glb",
+      "rawPath": "assets/raw/models/school_gate.glb",
+      "source": "blender/build_architecture.py",
+      "license": "CC0-Original",
+      "maxTris": 5000,
+      "maxBytes": 240000
+    },
+    {
+      "id": "key_ring",
+      "outputPath": "public/assets/models/key_ring.glb",
+      "rawPath": "assets/raw/models/key_ring.glb",
+      "source": "blender/build_architecture.py",
+      "license": "CC0-Original",
+      "maxTris": 1500,
+      "maxBytes": 110000
+    },
+    {
+      "id": "the_substitute",
+      "outputPath": "public/assets/models/the_substitute.glb",
+      "rawPath": "assets/raw/models/the_substitute.glb",
+      "source": "blender/build_substitute.py",
+      "license": "CC0-Original",
+      "maxTris": 9500,
+      "maxBytes": 450000
+    }
+  ],
+  "images": [
+    {
+      "id": "tex_terrazzo_albedo",
+      "outputPath": "public/assets/textures/terrazzo_albedo.jpg",
+      "model": "gemini-nano-banana-3",
+      "aspectRatio": "1:1",
+      "imageSize": "2K",
+      "mimeType": "image/jpeg",
+      "prompt": "Seamless tileable 1970s municipal school grey-cream terrazzo floor texture with fine marble aggregate chips and hairline wear, orthographic top-down flat studio lighting, zero baked shadows, zero specular highlights, albedo diffuse only"
+    },
+    {
+      "id": "tex_cinderblock_sage_albedo",
+      "outputPath": "public/assets/textures/cinderblock_sage_albedo.jpg",
+      "model": "gemini-nano-banana-3",
+      "aspectRatio": "1:1",
+      "imageSize": "2K",
+      "mimeType": "image/jpeg",
+      "prompt": "Seamless tileable painted concrete cinderblock wall in faded institutional sage green with matte paint sheen and subtle mortar seams, orthographic front flat neutral lighting, zero baked shadows, albedo diffuse only"
+    },
+    {
+      "id": "tex_acoustic_ceiling_albedo",
+      "outputPath": "public/assets/textures/acoustic_ceiling_albedo.jpg",
+      "model": "gemini-nano-banana-3",
+      "aspectRatio": "1:1",
+      "imageSize": "1K",
+      "mimeType": "image/jpeg",
+      "prompt": "Seamless tileable white-grey suspended acoustic ceiling tile grid texture with tiny mineral fissures and thin metal T-bar seams, orthographic flat neutral lighting, zero baked shadows, albedo diffuse only"
+    },
+    {
+      "id": "tex_chalkboard_slate",
+      "outputPath": "public/assets/textures/chalkboard_slate.jpg",
+      "model": "gemini-nano-banana-3",
+      "aspectRatio": "16:9",
+      "imageSize": "2K",
+      "mimeType": "image/jpeg",
+      "prompt": "Dark green-black slate classroom chalkboard surface with faint ghostly erased chalk smears and powdery horizontal wipe marks, orthographic straight-on flat lighting, zero glare, zero text"
+    },
+    {
+      "id": "photo_class_1968",
+      "outputPath": "public/assets/textures/archive/class_1968.jpg",
+      "model": "gemini-nano-banana-3",
+      "aspectRatio": "4:3",
+      "imageSize": "2K",
+      "mimeType": "image/jpeg",
+      "prompt": "Authentic 1968 black-and-white silver gelatin class photograph inside a concrete municipal classroom, 20 uniformed students in rows, and standing half-out-of-focus beside the far door frame a slightly-too-tall figure in a dark cardigan whose face is blurred by motion"
+    },
+    {
+      "id": "photo_class_1979",
+      "outputPath": "public/assets/textures/archive/class_1979.jpg",
+      "model": "gemini-nano-banana-3",
+      "aspectRatio": "4:3",
+      "imageSize": "2K",
+      "mimeType": "image/jpeg",
+      "prompt": "Authentic faded 1979 Kodak color print class portrait inside a sage cinderblock schoolroom, warm amber color cast, 20 students seated at wood-and-steel desks, and the exact same tall dark-cardiganed teacher silhouette standing behind the rear chalkboard corner"
+    },
+    {
+      "id": "photo_class_1988",
+      "outputPath": "public/assets/textures/archive/class_1988.jpg",
+      "model": "gemini-nano-banana-3",
+      "aspectRatio": "4:3",
+      "imageSize": "2K",
+      "mimeType": "image/jpeg",
+      "prompt": "1988 35mm film photograph of an empty school corridor under harsh 4100K fluorescent tubes, terrazzo floor reflection, and far down the hall a slender tall silhouette in a charcoal cardigan standing completely still facing a closed door"
+    },
+    {
+      "id": "photo_class_1994",
+      "outputPath": "public/assets/textures/archive/class_1994.jpg",
+      "model": "gemini-nano-banana-3",
+      "aspectRatio": "4:3",
+      "imageSize": "2K",
+      "mimeType": "image/jpeg",
+      "prompt": "November 1994 disposable camera flash photo of Classroom 204 at night, 20 empty wooden desks, one extra 21st wooden chair beside the teacher desk, dusty air, slight date stamp 94 11 14 in orange corner digits"
+    },
+    {
+      "id": "doc_register_1994_cover",
+      "outputPath": "public/assets/textures/archive/register_1994.jpg",
+      "model": "gemini-nano-banana-3",
+      "aspectRatio": "3:4",
+      "imageSize": "2K",
+      "mimeType": "image/jpeg",
+      "prompt": "Top-down flat scan of an open yellowed 1994 municipal school attendance register ledger with ruled blue ink lines, faded stamped header ALDERBROOK NO 14 CLASS 204, 20 handwritten student names and checkmarks, line 21 blank with faint graphite smudge"
+    },
+    {
+      "id": "doc_demolition_notice",
+      "outputPath": "public/assets/textures/archive/demolition_notice.jpg",
+      "model": "gemini-nano-banana-3",
+      "aspectRatio": "3:4",
+      "imageSize": "1K",
+      "mimeType": "image/jpeg",
+      "prompt": "Weathered municipal notice taped behind cracked glass reading HALCYON DEMOLITION GROUP NOTICE OF SCHEDULED STRUCTURAL CLEARANCE ALDERBROOK SCHOOL NO 14, flat overhead scan, slight water stain"
+    }
+  ],
+  "audio": [
+    {
+      "id": "pa_final_bell_call",
+      "kind": "tts",
+      "outputPath": "public/assets/audio/pa_final_bell_call.mp3",
+      "rawPath": "assets/raw/audio/pa_final_bell_call_raw.mp3",
+      "voiceId": "JBFqnCBsd6RMkjVDRZzb",
+      "modelId": "eleven_v4",
+      "paFilter": true,
+      "text": "Attention. Final bell. All remaining students report to homeroom two-zero-four for last attendance. Mercer... Daniel."
+    },
+    {
+      "id": "halstead_voicemail",
+      "kind": "tts",
+      "outputPath": "public/assets/audio/halstead_voicemail.mp3",
+      "rawPath": "assets/raw/audio/halstead_voicemail_raw.mp3",
+      "voiceId": "onwK4e9ZLuTAKqWW03F9",
+      "modelId": "eleven_v4",
+      "paFilter": true,
+      "text": "Hey Daniel, it's Martin. Gate code at Alderbrook is zero-four-one-nine. Just get shots of Reception, the main hall, Classroom two-zero-four, and the second-floor archive door before the demo crew rolls in at six. Call me if the breakers trip."
+    },
+    {
+      "id": "cassette_1994_teacher",
+      "kind": "tts",
+      "outputPath": "public/assets/audio/cassette_1994_teacher.mp3",
+      "rawPath": "assets/raw/audio/cassette_1994_teacher_raw.mp3",
+      "voiceId": "EXAVITQu4vr4xnSDxMaL",
+      "modelId": "eleven_v4",
+      "paFilter": true,
+      "text": "November fourteenth, nineteen ninety-four. Twenty names on my roster. Twenty-one desks in the room. Nobody answered when I called the last line, so I told them we would wait."
+    },
+    {
+      "id": "sfx_rain_apartment_window",
+      "kind": "sfx",
+      "outputPath": "public/assets/audio/sfx_rain_apartment_window.mp3",
+      "durationSeconds": 12,
+      "promptInfluence": 0.4,
+      "prompt": "Steady evening rain tapping softly against a closed apartment glass window with distant muffled city traffic rumble, calm realistic ambience, seamless loop"
+    },
+    {
+      "id": "sfx_night_drive_wipers",
+      "kind": "sfx",
+      "outputPath": "public/assets/audio/sfx_night_drive_wipers.mp3",
+      "durationSeconds": 6,
+      "promptInfluence": 0.45,
+      "prompt": "Inside a quiet sedan driving slowly on wet asphalt at night, rhythmic rubber windshield wipers sweeping rain across glass, low engine hum"
+    },
+    {
+      "id": "sfx_fluorescent_hum_60hz",
+      "kind": "sfx",
+      "outputPath": "public/assets/audio/sfx_fluorescent_hum_60hz.mp3",
+      "durationSeconds": 10,
+      "promptInfluence": 0.5,
+      "prompt": "Subtle electrical 60Hz fluorescent light ballast buzz in an empty concrete school hallway, dry realistic room tone, no music"
+    },
+    {
+      "id": "sfx_terrazzo_footstep",
+      "kind": "sfx",
+      "outputPath": "public/assets/audio/sfx_terrazzo_footstep.mp3",
+      "durationSeconds": 1.5,
+      "promptInfluence": 0.5,
+      "prompt": "Single dry rubber-soled shoe footstep on hard terrazzo stone school corridor floor with subtle concrete hall reflection"
+    },
+    {
+      "id": "sfx_dslr_shutter_flash",
+      "kind": "sfx",
+      "outputPath": "public/assets/audio/sfx_dslr_shutter_flash.mp3",
+      "durationSeconds": 2.0,
+      "promptInfluence": 0.55,
+      "prompt": "Crisp mechanical DSLR camera mirror shutter snap followed immediately by a faint quiet high-pitched camera flash capacitor recharge whine"
+    },
+    {
+      "id": "sfx_pa_three_tone_chime",
+      "kind": "sfx",
+      "outputPath": "public/assets/audio/sfx_pa_three_tone_chime.mp3",
+      "durationSeconds": 3.0,
+      "promptInfluence": 0.5,
+      "prompt": "Old institutional school PA intercom relay click followed by a slightly flat three-tone brass bell chime echoing down a tiled concrete hallway"
+    },
+    {
+      "id": "sfx_chair_scrape",
+      "kind": "sfx",
+      "outputPath": "public/assets/audio/sfx_chair_scrape.mp3",
+      "durationSeconds": 2.0,
+      "promptInfluence": 0.5,
+      "prompt": "Single wooden classroom chair legs scraping softly across a hard terrazzo classroom floor in complete silence"
+    },
+    {
+      "id": "sfx_blackout_breaker",
+      "kind": "sfx",
+      "outputPath": "public/assets/audio/sfx_blackout_breaker.mp3",
+      "durationSeconds": 1.5,
+      "promptInfluence": 0.55,
+      "prompt": "Heavy industrial electrical breaker snap cutting power to fluorescent lights followed by dead room silence"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+/** Strongly typed application event bus decoupling Directors, World, Audio, and HUD. */
+import type { RoomId } from './GameState.ts';
+
+export type GameEventMap = {
+  'state:changed': { beat: string; roomId: RoomId };
+  'room:enter': { roomId: RoomId; fromDoorId: string | null };
+  'interact:prompt': { text: string | null; targetId: string | null };
+  'item:picked': { itemId: 'keys' | 'camera' };
+  'inventory:updated': {
+    hasKeys: boolean;
+    hasCamera: boolean;
+    flashlightAvailable: boolean;
+    flashlightOn: boolean;
+    viewfinderOpen: boolean;
+    shotsCompleted: number;
+    totalShots: number;
+  };
+  'phone:toggle': { open: boolean };
+  'viewfinder:toggle': { active: boolean };
+  'photo:captured': {
+    id: string;
+    targetId: string | null;
+    isAnomaly: boolean;
+  };
+  'gallery:toggle': { open: boolean };
+  'register:open': {
+    entries: string[];
+    line21Text: string;
+    revealed: boolean;
+  };
+  'pa:announcement': { text: string };
+  'lighting:blackout': { durationMs: number };
+  'substitute:visibility': { visible: boolean; position?: [number, number, number] };
+  'drive:start': { durationMs: number };
+  'chapter:end': { title: string; subtitle: string };
+  'audio:cue': {
+    cue:
+      | 'pickup'
+      | 'door'
+      | 'shutter'
+      | 'footstep'
+      | 'pa_chime'
+      | 'pa_voice'
+      | 'chair_scrape'
+      | 'blackout'
+      | 'drive_wipers';
+  };
+};
+
+type Listener<T> = (payload: T) => void;
+
+export class EventBus {
+  private readonly listeners = new Map<keyof GameEventMap, Set<Listener<never>>>();
+
+  on<K extends keyof GameEventMap>(event: K, fn: Listener<GameEventMap[K]>): () => void {
+    let set = this.listeners.get(event);
+    if (!set) {
+      set = new Set();
+      this.listeners.set(event, set);
+    }
+    set.add(fn as Listener<never>);
+    return () => set?.delete(fn as Listener<never>);
+  }
+
+  emit<K extends keyof GameEventMap>(event: K, payload: GameEventMap[K]): void {
+    const set = this.listeners.get(event);
+    if (!set) return;
+    for (const fn of set) {
+      (fn as Listener<GameEventMap[K]>)(payload);
+    }
+  }
+}

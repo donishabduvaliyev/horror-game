@@ -1,0 +1,477 @@
+/** Modular builders for expanded school rooms (205, 206, Faculty Office), Infinite Wing, and Attendance Hall. */
+import * as THREE from 'three';
+import type { RoomId } from '../../core/GameState.ts';
+import type { RoomVariantDelta } from '../../directors/MemoryDirector.ts';
+import { ProceduralTextures } from '../ProceduralTextures.ts';
+import type { RoomBuildResult, RoomFactory, InteractableTarget } from '../RoomFactory.ts';
+import type { BoxCollider } from '../CollisionSystem.ts';
+
+export type FramedDoorFn = (
+  factory: RoomFactory,
+  parent: THREE.Group,
+  pos: [number, number, number],
+  rotY: number,
+) => Promise<THREE.Group>;
+
+export type FluorescentPoolFn = (
+  parent: THREE.Group,
+  lights: THREE.Light[],
+  x: number,
+  y: number,
+  z: number,
+  intensity: number,
+  color?: number,
+) => THREE.PointLight;
+
+export interface SharedSchoolMaterials {
+  readonly terrazzoMat: THREE.Material;
+  readonly wallMat: THREE.Material;
+  readonly ceilMat: THREE.Material;
+}
+
+export function addDoorPlaque(
+  parent: THREE.Group,
+  label: string,
+  pos: [number, number, number],
+  rotY: number,
+  width = 0.36,
+  height = 0.135,
+): THREE.Mesh {
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(width, height),
+    new THREE.MeshStandardMaterial({
+      map: ProceduralTextures.createDoorPlaque(label),
+      roughness: 0.45,
+      metalness: 0.25,
+    }),
+  );
+  mesh.position.set(...pos);
+  mesh.rotation.y = rotY;
+  mesh.userData.ownedByRoom = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+export async function buildExpandedSchoolRoom(
+  roomId: Extract<
+    RoomId,
+    | 'classroom_205'
+    | 'classroom_206'
+    | 'faculty_office'
+    | 'infinite_corridor'
+    | 'infinite_classroom'
+    | 'attendance_hall'
+  >,
+  factory: RoomFactory,
+  delta: RoomVariantDelta,
+  mats: SharedSchoolMaterials,
+  placeFramedDoor: FramedDoorFn,
+  addFluorescentPool: FluorescentPoolFn,
+  fromDoorId: string | null = null,
+): Promise<RoomBuildResult> {
+  const root = new THREE.Group();
+  root.name = `Room_${roomId}`;
+  const colliders: BoxCollider[] = [];
+  const interactables: InteractableTarget[] = [];
+  const lights: THREE.Light[] = [];
+
+  if (roomId === 'classroom_205') {
+    factory.createBoxShell(root, colliders, 8.6, 3.2, 8.2, mats.terrazzoMat, mats.wallMat, mats.ceilMat, true);
+    for (const [fx, fz] of [[-1.7, -1.1], [1.7, -1.1], [-1.7, 1.7], [1.7, 1.7]] as const) {
+      await factory.placeProp(root, 'fluorescent_troffer', [fx, 3.16, fz], 0);
+    }
+    addFluorescentPool(root, lights, 0, 2.95, -1.1, 2.8);
+    addFluorescentPool(root, lights, 0, 2.95, 1.7, 1.8);
+    lights.push(new THREE.HemisphereLight(0x52646b, 0x111314, 0.18));
+    lights.push(new THREE.AmbientLight(0x283030, 0.15));
+
+    await factory.placeProp(root, 'chalkboard', [0, 1.65, -3.96], Math.PI);
+    const chalkPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.0, 1.1),
+      new THREE.MeshStandardMaterial({
+        map: ProceduralTextures.createChalkboardOverlay(delta.blackboardText),
+        roughness: 0.9,
+      }),
+    );
+    chalkPlane.position.set(0, 1.65, -3.942);
+    chalkPlane.userData.ownedByRoom = true;
+    root.add(chalkPlane);
+
+    await factory.placeProp(root, 'teacher_desk', [0, 0, -2.95], 0);
+    await factory.placeProp(root, 'classroom_chair', [0, 0, -3.45], Math.PI);
+    colliders.push({ minX: -0.78, maxX: 0.78, minZ: -3.35, maxZ: -2.55 });
+    await factory.placeProp(root, 'wall_clock', [2.8, 2.45, -3.96], Math.PI);
+    await factory.placeProp(root, 'bulletin_board', [-2.8, 1.55, -3.97], Math.PI);
+    await factory.placeProp(root, 'corridor_window', [4.18, 0.85, -0.4], Math.PI / 2);
+    await factory.placeProp(root, 'wall_radiator', [4.08, 0, -0.4], Math.PI / 2);
+
+    await factory.placeClassroomDeskGrid(root, colliders, 3, 3, { layout: 'seminar' });
+
+    const exitDoor = await placeFramedDoor(factory, root, [4.18, 0, 2.5], -Math.PI / 2);
+    interactables.push({
+      id: 'exit_205',
+      prompt: '[E] Exit Room 205 to Main Corridor',
+      object: exitDoor,
+      kind: 'door',
+      doorId: 'exit_205',
+    });
+
+    return {
+      root,
+      colliders,
+      interactables,
+      spawn: new THREE.Vector3(3.15, 1.65, 2.5),
+      spawnYaw: 0.62,
+      lights,
+    };
+  }
+
+  if (roomId === 'classroom_206') {
+    factory.createBoxShell(root, colliders, 8.4, 3.2, 8.4, mats.terrazzoMat, mats.wallMat, mats.ceilMat, true);
+    for (const [fx, fz] of [[-1.6, -1.2], [1.6, -1.2], [-1.6, 1.6], [1.6, 1.6]] as const) {
+      await factory.placeProp(root, 'fluorescent_troffer', [fx, 3.16, fz], 0);
+    }
+    addFluorescentPool(root, lights, 0, 2.95, -1.2, 2.7);
+    addFluorescentPool(root, lights, 0, 2.95, 1.8, 1.5);
+    lights.push(new THREE.HemisphereLight(0x52646b, 0x111314, 0.18));
+    lights.push(new THREE.AmbientLight(0x283030, 0.14));
+
+    await factory.placeProp(root, 'chalkboard', [0.3, 1.65, -4.06], Math.PI);
+    const chalkPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.0, 1.1),
+      new THREE.MeshStandardMaterial({
+        map: ProceduralTextures.createChalkboardOverlay(delta.blackboardText),
+        roughness: 0.9,
+      }),
+    );
+    chalkPlane.position.set(0.3, 1.65, -4.042);
+    chalkPlane.userData.ownedByRoom = true;
+    root.add(chalkPlane);
+
+    await factory.placeProp(root, 'teacher_desk', [0.3, 0, -3.05], 0);
+    await factory.placeProp(root, 'classroom_chair', [0.3, 0, -3.55], Math.PI);
+    colliders.push({ minX: -0.48, maxX: 1.08, minZ: -3.45, maxZ: -2.65 });
+    await factory.placeProp(root, 'wall_clock', [-2.8, 2.45, -4.06], Math.PI);
+
+    // Back-wall storage lockers facing North (-Z)
+    await factory.placeProp(root, 'locker_bank', [-0.8, 0, 3.88], 0);
+    await factory.placeProp(root, 'locker_bank', [0.35, 0, 3.88], 0);
+    colliders.push({ minX: -1.4, maxX: 0.95, minZ: 3.62, maxZ: 4.15 });
+
+    await factory.placeClassroomDeskGrid(root, colliders, 4, 2, { layout: 'exam' });
+
+    const exitDoor = await placeFramedDoor(factory, root, [-4.08, 0, 2.5], Math.PI / 2);
+    interactables.push({
+      id: 'exit_206',
+      prompt: '[E] Exit Room 206 to Main Corridor',
+      object: exitDoor,
+      kind: 'door',
+      doorId: 'exit_206',
+    });
+
+    return {
+      root,
+      colliders,
+      interactables,
+      spawn: new THREE.Vector3(-3.05, 1.65, 2.5),
+      spawnYaw: -0.60,
+      lights,
+    };
+  }
+
+  if (roomId === 'faculty_office') {
+    factory.createBoxShell(root, colliders, 6.8, 3.1, 6.4, mats.terrazzoMat, mats.wallMat, mats.ceilMat, true);
+    await factory.placeProp(root, 'fluorescent_troffer', [-0.4, 3.06, -0.6], 0);
+    addFluorescentPool(root, lights, -0.4, 2.86, -0.6, 2.9);
+    addFluorescentPool(root, lights, 1.4, 2.86, 1.2, 1.5);
+    lights.push(new THREE.HemisphereLight(0x52646b, 0x111314, 0.18));
+    lights.push(new THREE.AmbientLight(0x283030, 0.16));
+
+    await factory.placeProp(root, 'teacher_desk', [-1.0, 0, -1.2], 0);
+    await factory.placeProp(root, 'classroom_chair', [-1.0, 0, -1.72], Math.PI);
+    colliders.push({ minX: -1.78, maxX: -0.22, minZ: -1.9, maxZ: -0.78 });
+
+    await factory.placeProp(root, 'pa_speaker', [-0.8, 2.45, -3.04], Math.PI);
+    await factory.placeProp(root, 'bulletin_board', [1.5, 1.55, -3.07], Math.PI);
+    await factory.placeProp(root, 'locker_bank', [-3.08, 0, 0.2], -Math.PI / 2);
+    colliders.push({ minX: -3.32, maxX: -2.84, minZ: -0.35, maxZ: 0.75 });
+
+    // Interactable Staff Incident Memo on the desk
+    const memoMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 0.025, 0.36),
+      new THREE.MeshStandardMaterial({ color: 0xd6cfb5, roughness: 0.85 }),
+    );
+    memoMesh.position.set(-0.92, 0.775, -1.02);
+    memoMesh.rotation.y = 0.18;
+    memoMesh.userData.ownedByRoom = true;
+    root.add(memoMesh);
+    interactables.push({
+      id: 'staff_memo',
+      prompt: '[E] Read Staff Incident Memo (North Wing Loop Rule)',
+      object: memoMesh,
+      kind: 'note',
+    });
+
+    // Interactable 3-Switch Municipal Breaker Panel on North-West wall
+    const breakerGroup = new THREE.Group();
+    breakerGroup.position.set(-2.5, 1.48, -3.03);
+    const boxMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.52, 0.68, 0.10),
+      new THREE.MeshStandardMaterial({ color: 0x3b4043, roughness: 0.55, metalness: 0.55 }),
+    );
+    boxMesh.userData.ownedByRoom = true;
+    const ledMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.10, 0.04, 0.02),
+      new THREE.MeshStandardMaterial({ color: 0x38b058, emissive: 0x269944, emissiveIntensity: 1.8 }),
+    );
+    ledMesh.position.set(0, 0.22, 0.052);
+    ledMesh.userData.ownedByRoom = true;
+    breakerGroup.add(boxMesh, ledMesh);
+    root.add(breakerGroup);
+    interactables.push({
+      id: 'faculty_breaker',
+      prompt: '[E] Inspect Municipal Breaker Panel (Rooms 204 / 205 / 206)',
+      object: breakerGroup,
+      kind: 'breaker',
+    });
+
+    const exitDoor = await placeFramedDoor(factory, root, [3.28, 0, 1.6], -Math.PI / 2);
+    interactables.push({
+      id: 'exit_faculty',
+      prompt: '[E] Exit Faculty Office to Main Corridor',
+      object: exitDoor,
+      kind: 'door',
+      doorId: 'exit_faculty',
+    });
+
+    return {
+      root,
+      colliders,
+      interactables,
+      spawn: new THREE.Vector3(2.25, 1.65, 1.6),
+      spawnYaw: Math.PI / 2,
+      lights,
+    };
+  }
+
+  if (roomId === 'infinite_corridor') {
+    factory.createBoxShell(root, colliders, 3.8, 3.1, 22.0, mats.terrazzoMat, mats.wallMat, mats.ceilMat, true);
+
+    const isRedWash = delta.infiniteAnomaly === 'red_wash';
+    for (const z of [7.2, 1.2, -4.8, -8.8]) {
+      await factory.placeProp(root, 'fluorescent_troffer', [0, 3.06, z], Math.PI / 2);
+      if (z === -4.8) continue; // deep mid-corridor shadow gap
+      const lightColor = isRedWash && z === -8.8 ? 0xd93636 : 0xd6ecee;
+      addFluorescentPool(root, lights, 0, 2.85, z, z === -8.8 ? 2.4 : 2.7, lightColor);
+    }
+    lights.push(new THREE.HemisphereLight(0x4c5d63, 0x0e1011, 0.16));
+    lights.push(new THREE.AmbientLight(0x262e30, 0.14));
+
+    // Overhead Wing & Progress Banner
+    const banner = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.85, 0.46),
+      new THREE.MeshStandardMaterial({
+        map: ProceduralTextures.createWingBanner(
+          delta.infiniteWingLabel,
+          `ROOM ${delta.infiniteRoomNumber} · LOOP ${delta.loopProgress}/3`,
+        ),
+        roughness: 0.6,
+      }),
+    );
+    banner.position.set(0, 2.55, 4.5);
+    banner.userData.ownedByRoom = true;
+    root.add(banner);
+
+    await factory.placeProp(root, 'wall_clock', [-1.76, 2.38, 3.2], -Math.PI / 2);
+    await factory.placeProp(root, 'pa_speaker', [1.74, 2.55, 5.2], Math.PI / 2);
+    await factory.placeProp(root, 'locker_bank', [-1.58, 0, 4.8], -Math.PI / 2);
+    colliders.push({ minX: -1.82, maxX: -1.35, minZ: 4.25, maxZ: 5.35 });
+
+    if (delta.extraLockerBank) {
+      // Mismatched extra lockers crowding the West side of the corridor
+      await factory.placeProp(root, 'locker_bank', [-1.58, 0, -2.2], -Math.PI / 2);
+      await factory.placeProp(root, 'locker_bank', [-1.58, 0, -3.4], -Math.PI / 2);
+      colliders.push({ minX: -1.82, maxX: -1.35, minZ: -3.95, maxZ: -1.65 });
+    }
+
+    const northDoor = await placeFramedDoor(factory, root, [0, 0, -10.88], 0);
+    interactables.push({
+      id: 'inf_north_door',
+      prompt:
+        delta.loopProgress >= 3
+          ? '[E] Enter The Attendance Hall'
+          : `[E] Proceed North (Wing Depth ${Math.max(1, delta.loopDepth)} — ${delta.loopProgress}/3)`,
+      object: northDoor,
+      kind: 'door',
+      doorId: 'inf_north_door',
+    });
+
+    const southDoor = await placeFramedDoor(factory, root, [0, 0, 10.88], 0);
+    interactables.push({
+      id: 'inf_south_door',
+      prompt: '[E] Turn Back South (Anomaly Escape)',
+      object: southDoor,
+      kind: 'door',
+      doorId: 'inf_south_door',
+    });
+
+    const sideDoor = await placeFramedDoor(factory, root, [1.78, 0, 0.5], -Math.PI / 2);
+    addDoorPlaque(root, delta.infiniteRoomNumber, [1.69, 1.85, 1.18], -Math.PI / 2);
+    interactables.push({
+      id: 'inf_side_classroom',
+      prompt: `[E] Inspect Classroom ${delta.infiniteRoomNumber}`,
+      object: sideDoor,
+      kind: 'door',
+      doorId: 'inf_side_classroom',
+    });
+
+    const isFromClassroom = fromDoorId === 'inf_exit_classroom';
+    return {
+      root,
+      colliders,
+      interactables,
+      spawn: isFromClassroom ? new THREE.Vector3(0.85, 1.65, 0.5) : new THREE.Vector3(0, 1.65, 9.2),
+      spawnYaw: isFromClassroom ? Math.PI * 0.5 : 0,
+      lights,
+      substituteAnchor: [0, 0, -9.2],
+    };
+  }
+
+  if (roomId === 'infinite_classroom') {
+    factory.createBoxShell(root, colliders, 9.0, 3.2, 8.6, mats.terrazzoMat, mats.wallMat, mats.ceilMat, true);
+    for (const [fx, fz] of [[-1.8, -1.2], [1.8, -1.2], [-1.8, 1.8], [1.8, 1.8]] as const) {
+      await factory.placeProp(root, 'fluorescent_troffer', [fx, 3.16, fz], 0);
+    }
+    addFluorescentPool(root, lights, -1.2, 2.95, -1.2, 2.6);
+    addFluorescentPool(root, lights, 1.4, 2.95, 1.8, 1.5);
+    lights.push(new THREE.HemisphereLight(0x52646b, 0x111314, 0.16));
+    lights.push(new THREE.AmbientLight(0x283030, 0.14));
+
+    await factory.placeProp(root, 'chalkboard', [0.4, 1.65, -4.16], Math.PI);
+    const chalkPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.0, 1.1),
+      new THREE.MeshStandardMaterial({
+        map: ProceduralTextures.createChalkboardOverlay(delta.blackboardText),
+        roughness: 0.9,
+      }),
+    );
+    chalkPlane.position.set(0.4, 1.65, -4.142);
+    chalkPlane.userData.ownedByRoom = true;
+    root.add(chalkPlane);
+
+    await factory.placeProp(root, 'teacher_desk', [0.4, 0, -3.10], 0);
+    await factory.placeProp(root, 'classroom_chair', [0.4, 0, -3.62], Math.PI);
+    colliders.push({ minX: -0.38, maxX: 1.18, minZ: -3.52, maxZ: -2.68 });
+    await factory.placeProp(root, 'wall_clock', [3.2, 2.48, -4.16], Math.PI);
+
+    await factory.placeClassroomDeskGrid(root, colliders, 4, 5, {
+      backwardsChairs: delta.infiniteAnomaly === 'backwards_chairs',
+      extra21stDesk: delta.infiniteAnomaly === 'extra_21st_desk',
+    });
+
+    const exitDoor = await placeFramedDoor(factory, root, [-4.38, 0, 2.6], Math.PI / 2);
+    interactables.push({
+      id: 'inf_exit_classroom',
+      prompt: '[E] Return to North Wing Corridor',
+      object: exitDoor,
+      kind: 'door',
+      doorId: 'inf_exit_classroom',
+    });
+
+    return {
+      root,
+      colliders,
+      interactables,
+      spawn: new THREE.Vector3(-3.45, 1.65, 2.6),
+      spawnYaw: -0.60,
+      lights,
+    };
+  }
+
+  // attendance_hall — Layer 5 cavernous exam hall
+  factory.createBoxShell(root, colliders, 14.0, 4.8, 20.0, mats.terrazzoMat, mats.wallMat, mats.ceilMat, true);
+  addFluorescentPool(root, lights, 0, 4.2, -6.5, 3.6, 0xffe4b8);
+  addFluorescentPool(root, lights, 0, 4.2, 1.5, 2.0, 0xbdd4d8);
+  addFluorescentPool(root, lights, 0, 4.2, 7.5, 1.6, 0xbdd4d8);
+  lights.push(new THREE.HemisphereLight(0x3a484e, 0x0b0c0d, 0.16));
+  lights.push(new THREE.AmbientLight(0x1f2526, 0.14));
+
+  // Front raised dais, monumental chalkboard, teacher desk & spotlighted front empty seat
+  const dais = new THREE.Mesh(
+    new THREE.BoxGeometry(8.5, 0.22, 3.2),
+    new THREE.MeshStandardMaterial({ color: 0x2c241d, roughness: 0.78 }),
+  );
+  dais.position.set(0, 0.11, -8.1);
+  dais.userData.ownedByRoom = true;
+  root.add(dais);
+
+  await factory.placeProp(root, 'chalkboard', [0, 2.35, -9.84], Math.PI, 1.85);
+  const giantChalk = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.5, 2.0),
+    new THREE.MeshStandardMaterial({
+      map: ProceduralTextures.createChalkboardOverlay(delta.blackboardText),
+      roughness: 0.9,
+    }),
+  );
+  giantChalk.position.set(0, 2.35, -9.80);
+  giantChalk.userData.ownedByRoom = true;
+  root.add(giantChalk);
+
+  await factory.placeProp(root, 'teacher_desk', [0, 0.22, -7.8], 0);
+  colliders.push({ minX: -0.8, maxX: 0.8, minZ: -8.25, maxZ: -7.35 });
+
+  // 30 desks in 6 rows x 5 spaced columns leaving clean 1.3m walkable aisles
+  await factory.placeClassroomDeskGrid(root, colliders, 6, 5, {
+    startX: -4.2,
+    stepX: 2.1,
+    startZ: -3.6,
+    stepZ: 1.9,
+  });
+
+  // Register podium in front-left clearing
+  const hallReg = await factory.placeProp(root, 'attendance_register', [-2.6, 0.9, -5.8], Math.PI + 0.25);
+  const hallPodium = new THREE.Mesh(
+    new THREE.BoxGeometry(0.65, 0.9, 0.55),
+    new THREE.MeshStandardMaterial({ color: 0x3b2d21, roughness: 0.7 }),
+  );
+  hallPodium.position.set(-2.6, 0.45, -5.8);
+  hallPodium.userData.ownedByRoom = true;
+  root.add(hallPodium);
+  colliders.push({ minX: -2.95, maxX: -2.25, minZ: -6.1, maxZ: -5.5 });
+  interactables.push({
+    id: 'hall_register',
+    prompt: '[E] Inspect Master Attendance Register',
+    object: hallReg,
+    kind: 'register',
+  });
+
+  // Exit door at North-East corner past the dais
+  const hallExit = await placeFramedDoor(factory, root, [5.2, 0, -9.88], 0);
+  await factory.placeProp(root, 'exit_sign', [5.2, 4.6, -9.6], 0);
+  interactables.push({
+    id: 'hall_exit_door',
+    prompt: '[E] Step Out Through School Exit Door',
+    object: hallExit,
+    kind: 'door',
+    doorId: 'hall_exit_door',
+  });
+
+  const backDoor = await placeFramedDoor(factory, root, [0, 0, 9.88], 0);
+  interactables.push({
+    id: 'hall_back_corridor',
+    prompt: '[E] Return to North Wing',
+    object: backDoor,
+    kind: 'door',
+    doorId: 'hall_back_corridor',
+  });
+
+  return {
+    root,
+    colliders,
+    interactables,
+    spawn: new THREE.Vector3(-1.05, 1.65, 8.2),
+    spawnYaw: 0,
+    lights,
+    substituteAnchor: [1.9, 0.22, -8.4],
+  };
+}

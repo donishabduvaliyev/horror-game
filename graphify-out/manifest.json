@@ -1,0 +1,290 @@
+{
+  "assets/manifest.json": {
+    "mtime": 1797245188.9820213,
+    "seen": 1797245510.702826,
+    "ast_hash": "d5bd3e186d53dbc8b9cb10a3c37faf8e",
+    "semantic_hash": "d5bd3e186d53dbc8b9cb10a3c37faf8e"
+  },
+  "blender/build_all.py": {
+    "mtime": 1797245168.3927526,
+    "seen": 1797245510.7028322,
+    "ast_hash": "99a84c3902a3f5daefbbc35f70982fcb",
+    "semantic_hash": "99a84c3902a3f5daefbbc35f70982fcb"
+  },
+  "blender/build_classroom_props.py": {
+    "mtime": 1797245168.2337754,
+    "seen": 1797245510.7028348,
+    "ast_hash": "7fbb683e1d506fcdce6bab229faaae88",
+    "semantic_hash": "7fbb683e1d506fcdce6bab229faaae88"
+  },
+  "blender/build_substitute.py": {
+    "mtime": 1797245168.3200974,
+    "seen": 1797245510.702836,
+    "ast_hash": "b1ff07ebf6bd8401bec49f287c0db59c",
+    "semantic_hash": "b1ff07ebf6bd8401bec49f287c0db59c"
+  },
+  "blender/common.py": {
+    "mtime": 1797245101.1871564,
+    "seen": 1797245510.702837,
+    "ast_hash": "bf09b46b46ccc837576a95e9a0100826",
+    "semantic_hash": "bf09b46b46ccc837576a95e9a0100826"
+  },
+  "package.json": {
+    "mtime": 1797243269.6411371,
+    "seen": 1797244545.279383,
+    "ast_hash": "75423b1d6e41b00c3fbe56e39daf27c8",
+    "semantic_hash": "75423b1d6e41b00c3fbe56e39daf27c8"
+  },
+  "scripts/build-blender-models.mjs": {
+    "mtime": 1797243762.450792,
+    "seen": 1797244545.279383,
+    "ast_hash": "ebf97c1a7319beb8637747437962cbc8",
+    "semantic_hash": "ebf97c1a7319beb8637747437962cbc8"
+  },
+  "scripts/generate-audio-elevenlabs.mjs": {
+    "mtime": 1797243762.6254346,
+    "seen": 1797244545.2793841,
+    "ast_hash": "fa871cb42dea478661e515cde3900cc6",
+    "semantic_hash": "fa871cb42dea478661e515cde3900cc6"
+  },
+  "scripts/generate-images-nanobanana.mjs": {
+    "mtime": 1797243762.5693276,
+    "seen": 1797244545.279388,
+    "ast_hash": "670f54536ea2a9c4ef63389c34906ef6",
+    "semantic_hash": "670f54536ea2a9c4ef63389c34906ef6"
+  },
+  "scripts/optimize-glb.mjs": {
+    "mtime": 1797243762.5111554,
+    "seen": 1797244545.279388,
+    "ast_hash": "277200e10f18505bcec361fd989cfc4a",
+    "semantic_hash": "277200e10f18505bcec361fd989cfc4a"
+  },
+  "src/audio/SpatialAudioEngine.ts": {
+    "mtime": 1797244112.2791057,
+    "seen": 1797244545.279389,
+    "ast_hash": "1eddbd176368cf55b3d91d18a26c1248",
+    "semantic_hash": "1eddbd176368cf55b3d91d18a26c1248"
+  },
+  "src/camera-tool/PhotoAnomalySystem.ts": {
+    "mtime": 1797244112.216467,
+    "seen": 1797244545.2793899,
+    "ast_hash": "21d7719515d7372e23e70ca6ecd75a5c",
+    "semantic_hash": "21d7719515d7372e23e70ca6ecd75a5c"
+  },
+  "src/core/AssetLoader.ts": {
+    "mtime": 1797245216.0681028,
+    "seen": 1797245510.702849,
+    "ast_hash": "1618262569bad522039f83c5bbc245b8",
+    "semantic_hash": "1618262569bad522039f83c5bbc245b8"
+  },
+  "src/core/EventBus.ts": {
+    "mtime": 1797245215.9911299,
+    "seen": 1797245510.70285,
+    "ast_hash": "9992e054f279a73b2e750aac64a7c467",
+    "semantic_hash": "9992e054f279a73b2e750aac64a7c467"
+  },
+  "src/core/GameState.ts": {
+    "mtime": 1797243896.3838856,
+    "seen": 1797244545.279392,
+    "ast_hash": "ade4b83ba1873b35f1b9460f01c22b55",
+    "semantic_hash": "ade4b83ba1873b35f1b9460f01c22b55"
+  },
+  "src/directors/HorrorDirector.ts": {
+    "mtime": 1797243896.5686884,
+    "seen": 1797244545.279393,
+    "ast_hash": "c97abd8441a5b2b5a5403e3b83419d86",
+    "semantic_hash": "c97abd8441a5b2b5a5403e3b83419d86"
+  },
+  "src/directors/MemoryDirector.ts": {
+    "mtime": 1797243896.5125842,
+    "seen": 1797244545.279393,
+    "ast_hash": "e5543df028e78c1f41968b44b2875d40",
+    "semantic_hash": "e5543df028e78c1f41968b44b2875d40"
+  },
+  "src/directors/RoomGraph.ts": {
+    "mtime": 1797243896.4423387,
+    "seen": 1797244545.2793941,
+    "ast_hash": "f54776ab93478e61fb38ee3e7997dba6",
+    "semantic_hash": "f54776ab93478e61fb38ee3e7997dba6"
+  },
+  "src/directors/SpatialDirector.ts": {
+    "mtime": 1797243896.629619,
+    "seen": 1797244545.279397,
+    "ast_hash": "55d2a52ab2f815a220af47b5841cd849",
+    "semantic_hash": "55d2a52ab2f815a220af47b5841cd849"
+  },
+  "src/main.ts": {
+    "mtime": 1797245261.5028613,
+    "seen": 1797245510.702857,
+    "ast_hash": "f01d6c43a9385d3bfe64a43305b8e9ad",
+    "semantic_hash": "f01d6c43a9385d3bfe64a43305b8e9ad"
+  },
+  "src/persistence/SaveStore.ts": {
+    "mtime": 1797244112.3547692,
+    "seen": 1797244545.279398,
+    "ast_hash": "03910183c2762b89e2fd6fe43e2cbbb5",
+    "semantic_hash": "03910183c2762b89e2fd6fe43e2cbbb5"
+  },
+  "src/player/InputController.ts": {
+    "mtime": 1797245216.2175636,
+    "seen": 1797245510.702858,
+    "ast_hash": "421aebd5b8f57eabe6949c64344fa997",
+    "semantic_hash": "421aebd5b8f57eabe6949c64344fa997"
+  },
+  "src/player/PlayerController.ts": {
+    "mtime": 1797244056.659337,
+    "seen": 1797244545.2793999,
+    "ast_hash": "a324a4f3ddecf61ee0054bf0746efc45",
+    "semantic_hash": "a324a4f3ddecf61ee0054bf0746efc45"
+  },
+  "src/ui/HudController.ts": {
+    "mtime": 1797245261.175786,
+    "seen": 1797245510.70286,
+    "ast_hash": "85af92c41ec2122e7765b8c885de295b",
+    "semantic_hash": "85af92c41ec2122e7765b8c885de295b"
+  },
+  "src/world/CollisionSystem.ts": {
+    "mtime": 1797244183.9285839,
+    "seen": 1797244545.279401,
+    "ast_hash": "16b5aad353227a82db19ef9844bb92fe",
+    "semantic_hash": "16b5aad353227a82db19ef9844bb92fe"
+  },
+  "src/world/ProceduralTextures.ts": {
+    "mtime": 1797245216.1425955,
+    "seen": 1797245510.702861,
+    "ast_hash": "94944584e25aa2bbbe0e95d23c9cd5ce",
+    "semantic_hash": "94944584e25aa2bbbe0e95d23c9cd5ce"
+  },
+  "src/world/RoomFactory.ts": {
+    "mtime": 1797245260.5874853,
+    "seen": 1797245510.702862,
+    "ast_hash": "f4e9c2ae2d712bde31ea9adbd3599fdb",
+    "semantic_hash": "f4e9c2ae2d712bde31ea9adbd3599fdb"
+  },
+  "src/world/SubstituteEntity.ts": {
+    "mtime": 1797244056.4057853,
+    "seen": 1797244545.279403,
+    "ast_hash": "852acc9778d832ec6b448bc8badf7f25",
+    "semantic_hash": "852acc9778d832ec6b448bc8badf7f25"
+  },
+  "src/world/rooms/chapter1Rooms.ts": {
+    "mtime": 1797245260.6633158,
+    "seen": 1797245510.7028632,
+    "ast_hash": "86c537bc704b0a5c80eca124d558187e",
+    "semantic_hash": "86c537bc704b0a5c80eca124d558187e"
+  },
+  "tests/AssetManifest.test.ts": {
+    "mtime": 1797245189.0684223,
+    "seen": 1797245510.702864,
+    "ast_hash": "7eeef1891683843130193b67668fe322",
+    "semantic_hash": "7eeef1891683843130193b67668fe322"
+  },
+  "tests/CollisionSystem.test.ts": {
+    "mtime": 1797244140.6469219,
+    "seen": 1797244545.279405,
+    "ast_hash": "34b272aa3e24f76407cb2c1d5fa7d7e9",
+    "semantic_hash": "34b272aa3e24f76407cb2c1d5fa7d7e9"
+  },
+  "tests/Directors.test.ts": {
+    "mtime": 1797245307.9298496,
+    "seen": 1797245510.702865,
+    "ast_hash": "16e1a572b08a93404588a3c68497042f",
+    "semantic_hash": "16e1a572b08a93404588a3c68497042f"
+  },
+  "tests/PhotoAnomalySystem.test.ts": {
+    "mtime": 1797244140.705652,
+    "seen": 1797244545.279406,
+    "ast_hash": "4c36f8673caa9c7c90b6d03b37ead00c",
+    "semantic_hash": "4c36f8673caa9c7c90b6d03b37ead00c"
+  },
+  "tests/RoomGraph.test.ts": {
+    "mtime": 1797244140.5184302,
+    "seen": 1797244545.279407,
+    "ast_hash": "a17056e2337b143fc6ba9ea3dd554412",
+    "semantic_hash": "a17056e2337b143fc6ba9ea3dd554412"
+  },
+  "tests/SaveStore.test.ts": {
+    "mtime": 1797244140.7683725,
+    "seen": 1797244545.279407,
+    "ast_hash": "8fd039341ca4a5fd9d8d77cdd66d40aa",
+    "semantic_hash": "8fd039341ca4a5fd9d8d77cdd66d40aa"
+  },
+  "tsconfig.json": {
+    "mtime": 1797244155.5951197,
+    "seen": 1797244545.2794082,
+    "ast_hash": "317821672637d52dc628e274d0f0c713",
+    "semantic_hash": "317821672637d52dc628e274d0f0c713"
+  },
+  "vite.config.ts": {
+    "mtime": 1797243269.7580512,
+    "seen": 1797244545.279409,
+    "ast_hash": "07cdc4ae0480bc9056fe034cc115f5bc",
+    "semantic_hash": "07cdc4ae0480bc9056fe034cc115f5bc"
+  },
+  "vitest.config.ts": {
+    "mtime": 1797243269.81434,
+    "seen": 1797244545.279409,
+    "ast_hash": "28c9cb7f5493766cbb059b4111cccb01",
+    "semantic_hash": "28c9cb7f5493766cbb059b4111cccb01"
+  },
+  "README.md": {
+    "mtime": 1797243269.9027512,
+    "seen": 1797244545.27941,
+    "ast_hash": "2d9cf7cd174914800f82a64700b15ba7",
+    "semantic_hash": "2d9cf7cd174914800f82a64700b15ba7"
+  },
+  "docs/ART_DIRECTION.md": {
+    "mtime": 1797243724.5738502,
+    "seen": 1797244545.2794108,
+    "ast_hash": "34ead63bd64b01f6988fb6472567a36c",
+    "semantic_hash": "34ead63bd64b01f6988fb6472567a36c"
+  },
+  "docs/ASSET_PIPELINE.md": {
+    "mtime": 1797243724.6912842,
+    "seen": 1797244545.2794108,
+    "ast_hash": "9daeb7224b9a255b117c68341b6d41c9",
+    "semantic_hash": "9daeb7224b9a255b117c68341b6d41c9"
+  },
+  "docs/DEVELOPMENT_PROGRESS.md": {
+    "mtime": 1797243724.748481,
+    "seen": 1797244545.279412,
+    "ast_hash": "034a1a64684840517837c343426abf31",
+    "semantic_hash": "034a1a64684840517837c343426abf31"
+  },
+  "docs/GAME_DESIGN.md": {
+    "mtime": 1797243724.4611154,
+    "seen": 1797244545.279413,
+    "ast_hash": "1c4ed2b6b24d727705ef24a039c636e9",
+    "semantic_hash": "1c4ed2b6b24d727705ef24a039c636e9"
+  },
+  "docs/ROOM_GRAPH.md": {
+    "mtime": 1797243724.6328418,
+    "seen": 1797244545.279414,
+    "ast_hash": "a582b2bea5deafd38ce7176ef91a5f6f",
+    "semantic_hash": "a582b2bea5deafd38ce7176ef91a5f6f"
+  },
+  "docs/STORY_BIBLE.md": {
+    "mtime": 1797243724.5178177,
+    "seen": 1797244545.279414,
+    "ast_hash": "5e7fda41048de71304ce71b52b28db26",
+    "semantic_hash": "5e7fda41048de71304ce71b52b28db26"
+  },
+  "index.html": {
+    "mtime": 1797243896.2645159,
+    "seen": 1797244545.2794151,
+    "ast_hash": "0a2728d5b82e20e0ce419966f4a48fe7",
+    "semantic_hash": "0a2728d5b82e20e0ce419966f4a48fe7"
+  },
+  "blender/build_architecture.py": {
+    "mtime": 1797245168.153422,
+    "seen": 1797245510.702834,
+    "ast_hash": "1de675acf37aeab0c69610f8484d19a2",
+    "semantic_hash": "1de675acf37aeab0c69610f8484d19a2"
+  },
+  "scripts/build-fallback-models.mjs": {
+    "mtime": 1797245282.498105,
+    "seen": 1797245510.702843,
+    "ast_hash": "8f0565440a39eaf405960bc5d743dc80",
+    "semantic_hash": "8f0565440a39eaf405960bc5d743dc80"
+  }
+}

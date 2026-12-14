@@ -1,0 +1,552 @@
+/** Builders for all 6 Chapter I spaces using sculpted Blender architectural & prop GLBs. */
+import * as THREE from 'three';
+import type { RoomId } from '../../core/GameState.ts';
+import type { RoomVariantDelta } from '../../directors/MemoryDirector.ts';
+import { ProceduralTextures } from '../ProceduralTextures.ts';
+import type { RoomBuildResult, RoomFactory, InteractableTarget } from '../RoomFactory.ts';
+import type { BoxCollider } from '../CollisionSystem.ts';
+import { buildGateEntranceRoom } from './gateEntranceRoom.ts';
+import { addDoorPlaque, buildExpandedSchoolRoom } from './expandedSchoolRooms.ts';
+
+function addFluorescentPool(
+  parent: THREE.Group,
+  lights: THREE.Light[],
+  x: number,
+  y: number,
+  z: number,
+  intensity: number,
+  color = 0xd6ecee,
+): THREE.PointLight {
+  const pt = new THREE.PointLight(color, intensity, 10.5, 1.8);
+  pt.position.set(x, y, z);
+  parent.add(pt);
+  lights.push(pt);
+  return pt;
+}
+
+async function placeFramedDoor(
+  factory: RoomFactory,
+  parent: THREE.Group,
+  pos: [number, number, number],
+  rotY: number,
+): Promise<THREE.Group> {
+  await factory.placeProp(parent, 'door_frame', pos, rotY);
+  // Hinge sits 0.45m left of frame center in local frame coordinates
+  const offset = new THREE.Vector3(-0.45, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+  return factory.placeProp(parent, 'school_door', [pos[0] + offset.x, pos[1], pos[2] + offset.z], rotY);
+}
+
+export async function buildChapter1Room(
+  roomId: RoomId,
+  factory: RoomFactory,
+  delta: RoomVariantDelta,
+  stateFlags: { pickedUpKeys: boolean; pickedUpCamera: boolean },
+  fromDoorId: string | null = null,
+): Promise<RoomBuildResult> {
+  const root = new THREE.Group();
+  root.name = `Room_${roomId}`;
+  const colliders: BoxCollider[] = [];
+  const interactables: InteractableTarget[] = [];
+  const lights: THREE.Light[] = [];
+
+  const loader = factory.getLoader();
+
+  if (roomId === 'apartment') {
+    const [woodPbr, plasterPbr] = await Promise.all([
+      loader.loadPbrSet('wood', 3, 3),
+      loader.loadPbrSet('plaster', 3, 2),
+    ]);
+
+    const floorMat = woodPbr
+      ? new THREE.MeshStandardMaterial({
+          map: woodPbr.map,
+          normalMap: woodPbr.normalMap,
+          normalScale: new THREE.Vector2(0.7, 0.7),
+          roughnessMap: woodPbr.roughnessMap,
+          roughness: 0.78,
+        })
+      : new THREE.MeshStandardMaterial({
+          map: ProceduralTextures.createWoodFloor(3, 3),
+          roughness: 0.68,
+        });
+    const wallMat = plasterPbr
+      ? new THREE.MeshStandardMaterial({
+          color: 0x8c7f70,
+          map: plasterPbr.map,
+          normalMap: plasterPbr.normalMap,
+          normalScale: new THREE.Vector2(0.55, 0.55),
+          roughnessMap: plasterPbr.roughnessMap,
+          roughness: 0.9,
+        })
+      : new THREE.MeshStandardMaterial({
+          map: ProceduralTextures.createApartmentWall(2, 1),
+          roughness: 0.86,
+        });
+    const ceilMat = new THREE.MeshStandardMaterial({ color: 0x3b3630, roughness: 0.92 });
+    factory.createBoxShell(root, colliders, 5.4, 2.8, 5.4, floorMat, wallMat, ceilMat, true);
+
+    // Rain-frosted window + cast-iron radiator below it
+    await factory.placeProp(root, 'corridor_window', [-0.95, 0.72, -2.59], Math.PI);
+    const rainGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.62, 1.32),
+      new THREE.MeshStandardMaterial({
+        map: ProceduralTextures.createRainWindowTexture(),
+        emissive: 0x101c2b,
+        emissiveIntensity: 0.75,
+        roughness: 0.12,
+      }),
+    );
+    rainGlass.position.set(-0.95, 1.47, -2.58);
+    rainGlass.userData.ownedByRoom = true;
+    root.add(rainGlass);
+    await factory.placeProp(root, 'wall_radiator', [-0.95, 0, -2.50], Math.PI);
+
+    // Apartment desk, articulated lamp, sculpted key ring, DSLR camera
+    await factory.placeProp(root, 'apartment_desk', [0.92, 0, -2.18], Math.PI);
+    colliders.push({ minX: 0.22, maxX: 1.62, minZ: -2.54, maxZ: -1.82 });
+
+    await factory.placeProp(root, 'desk_lamp', [0.38, 0.76, -2.32], Math.PI - 0.55);
+    const warmLamp = new THREE.PointLight(0xffb869, 6.2, 8.2, 1.8);
+    warmLamp.position.set(0.55, 1.20, -2.12);
+    warmLamp.castShadow = true;
+    warmLamp.shadow.bias = -0.0004;
+    root.add(warmLamp);
+    lights.push(warmLamp);
+
+    const windowFill = new THREE.PointLight(0x4c6b8a, 1.35, 5.8, 1.7);
+    windowFill.position.set(-0.95, 1.48, -1.9);
+    root.add(windowFill);
+    lights.push(windowFill);
+
+    const hemi = new THREE.HemisphereLight(0x3a4a5c, 0x241b14, 0.35);
+    root.add(hemi);
+    lights.push(hemi);
+
+    const amb = new THREE.AmbientLight(0x4d4339, 0.38);
+    root.add(amb);
+    lights.push(amb);
+
+    if (!stateFlags.pickedUpKeys) {
+      const keysObj = await factory.placeProp(root, 'key_ring', [1.06, 0.762, -1.98], 0.4, 1.6);
+      interactables.push({
+        id: 'apt_keys',
+        prompt: '[E] Pick up Alderbrook Keys (Code: 0419)',
+        object: keysObj,
+        kind: 'keys',
+      });
+    }
+
+    if (!stateFlags.pickedUpCamera) {
+      const camObj = await factory.placeProp(root, 'dslr_camera', [0.76, 0.76, -2.12], Math.PI + 0.32);
+      interactables.push({
+        id: 'apt_camera',
+        prompt: '[E] Pick up Inspection DSLR Camera',
+        object: camObj,
+        kind: 'camera',
+      });
+    }
+
+    const frontDoor = await placeFramedDoor(factory, root, [0, 0, 2.59], 0);
+    interactables.push({
+      id: 'apt_front_door',
+      prompt: '[E] Drive to Alderbrook Municipal School No. 14',
+      object: frontDoor,
+      kind: 'door',
+      doorId: 'apt_front_door',
+    });
+
+    return {
+      root,
+      colliders,
+      interactables,
+      spawn: new THREE.Vector3(0, 1.65, 1.1),
+      spawnYaw: 0,
+      lights,
+    };
+  }
+
+  if (roomId === 'gate_entrance') {
+    return buildGateEntranceRoom(factory, placeFramedDoor);
+  }
+
+  // Shared School PBR Materials (ambientCG photogrammetry scans with procedural fallback)
+  const floorTileX = roomId === 'main_corridor' ? 2 : roomId === 'archive_door' ? 2 : 4;
+  const floorTileY = roomId === 'main_corridor' ? 13 : roomId === 'archive_door' ? 2 : 4;
+  const wallTileX = roomId === 'main_corridor' ? 10 : 4;
+
+  const [terrazzoPbr, plasterPbr, ceilingPbr] = await Promise.all([
+    loader.loadPbrSet('terrazzo', floorTileX, floorTileY),
+    loader.loadPbrSet('plaster', wallTileX, 2),
+    loader.loadPbrSet('ceiling', floorTileX, floorTileY),
+  ]);
+
+  const terrazzoMat = terrazzoPbr
+    ? new THREE.MeshStandardMaterial({
+        map: terrazzoPbr.map,
+        normalMap: terrazzoPbr.normalMap,
+        normalScale: new THREE.Vector2(0.45, 0.45),
+        roughnessMap: terrazzoPbr.roughnessMap,
+        roughness: 0.75,
+        metalness: 0.04,
+      })
+    : new THREE.MeshStandardMaterial({
+        map: ProceduralTextures.createTerrazzo(floorTileX, floorTileY),
+        roughnessMap: ProceduralTextures.createTerrazzoRoughness(floorTileX, floorTileY),
+        roughness: 0.52,
+        metalness: 0.04,
+      });
+
+  const wallMat = plasterPbr
+    ? new THREE.MeshStandardMaterial({
+        color: 0x9aa89b,
+        map: plasterPbr.map,
+        normalMap: plasterPbr.normalMap,
+        normalScale: new THREE.Vector2(0.65, 0.65),
+        roughnessMap: plasterPbr.roughnessMap,
+        roughness: 0.88,
+      })
+    : new THREE.MeshStandardMaterial({
+        map: ProceduralTextures.createCinderblockSage(wallTileX, 2),
+        bumpMap: ProceduralTextures.createCinderblockBump(wallTileX, 2),
+        bumpScale: 0.015,
+        roughness: 0.84,
+      });
+
+  const ceilMat = ceilingPbr
+    ? new THREE.MeshStandardMaterial({
+        map: ceilingPbr.map,
+        normalMap: ceilingPbr.normalMap,
+        normalScale: new THREE.Vector2(0.5, 0.5),
+        roughnessMap: ceilingPbr.roughnessMap,
+        roughness: 0.9,
+      })
+    : new THREE.MeshStandardMaterial({
+        map: ProceduralTextures.createAcousticCeiling(floorTileX, floorTileY),
+        roughness: 0.9,
+      });
+
+  if (
+    roomId === 'classroom_205' ||
+    roomId === 'classroom_206' ||
+    roomId === 'faculty_office' ||
+    roomId === 'infinite_corridor' ||
+    roomId === 'infinite_classroom' ||
+    roomId === 'attendance_hall'
+  ) {
+    return buildExpandedSchoolRoom(
+      roomId,
+      factory,
+      delta,
+      { terrazzoMat, wallMat, ceilMat },
+      placeFramedDoor,
+      addFluorescentPool,
+      fromDoorId,
+    );
+  }
+
+  if (roomId === 'reception') {
+    factory.createBoxShell(root, colliders, 8.2, 3.2, 7.6, terrazzoMat, wallMat, ceilMat, true);
+
+    await factory.placeProp(root, 'fluorescent_troffer', [0, 3.16, -1.2], 0);
+    await factory.placeProp(root, 'fluorescent_troffer', [0, 3.16, 1.6], 0);
+    addFluorescentPool(root, lights, 0, 2.95, -1.0, 3.1);
+    addFluorescentPool(root, lights, 0, 2.95, 1.6, 2.1);
+    lights.push(new THREE.HemisphereLight(0x52646b, 0x111314, 0.18));
+    lights.push(new THREE.AmbientLight(0x2a3234, 0.14));
+
+    await factory.placeProp(root, 'teacher_desk', [-1.85, 0, -0.8], Math.PI / 2);
+    await factory.placeProp(root, 'classroom_chair', [-2.52, 0, -0.82], -Math.PI / 2 + 0.12);
+    colliders.push({ minX: -2.80, maxX: -1.35, minZ: -1.6, maxZ: 0.0 });
+    await factory.placeProp(root, 'wall_clock', [-2.3, 2.45, -3.66], Math.PI);
+    await factory.placeProp(root, 'bulletin_board', [2.2, 1.55, -3.67], Math.PI);
+    await factory.placeProp(root, 'wall_radiator', [3.88, 0, 0.2], Math.PI / 2);
+    await factory.placeProp(root, 'exit_sign', [0, 3.16, -3.45], 0);
+
+    const regObj = await factory.placeProp(root, 'attendance_register', [-1.72, 0.764, -0.55], -Math.PI / 2 + 0.15);
+    interactables.push({
+      id: 'attendance_register',
+      prompt: '[E] Inspect 1994 Attendance Register',
+      object: regObj,
+      kind: 'register',
+    });
+
+    const hallDoor = await placeFramedDoor(factory, root, [0, 0, -3.68], 0);
+    interactables.push({
+      id: 'to_main_corridor',
+      prompt: '[E] Enter Main Corridor',
+      object: hallDoor,
+      kind: 'door',
+      doorId: 'to_main_corridor',
+    });
+
+    const frontExitDoor = await placeFramedDoor(factory, root, [0, 0, 3.68], Math.PI);
+    interactables.push({
+      id: 'reception_exit_door',
+      prompt: delta.receptionExitTrapped ? '[E] Try Front Exit Doors' : '[E] Exit to Courtyard Gate',
+      object: frontExitDoor,
+      kind: 'door',
+      doorId: 'reception_exit_door',
+    });
+
+    const spawnPos =
+      fromDoorId === 'back_to_reception'
+        ? new THREE.Vector3(0, 1.65, -2.4)
+        : new THREE.Vector3(0, 1.65, 2.5);
+    const spawnYaw = fromDoorId === 'back_to_reception' ? Math.PI : 0;
+
+    return {
+      root,
+      colliders,
+      interactables,
+      spawn: spawnPos,
+      spawnYaw,
+      lights,
+      shotTargetZone: { id: 'reception', center: new THREE.Vector3(-0.8, 1.2, -1.0) },
+    };
+  }
+
+  if (roomId === 'main_corridor') {
+    factory.createBoxShell(root, colliders, 3.8, 3.1, 26.0, terrazzoMat, wallMat, ceilMat, true);
+
+    const dimFactor = delta.lightingPreset === 'blackout' ? 0 : delta.lightingPreset === 'flicker_dim' ? 0.72 : 1.0;
+    let flickerLight: THREE.PointLight | undefined;
+    for (const z of [9.0, 2.5, -4.0, -10.0]) {
+      await factory.placeProp(root, 'fluorescent_troffer', [0, 3.06, z], Math.PI / 2);
+      // Leave z = -4.0 tube dead so a deep shadow gap separates the player from the far corridor
+      if (z === -4.0) continue;
+      const baseIntensity = z === -10.0 ? 2.2 : 2.9;
+      const pl = addFluorescentPool(root, lights, 0, 2.85, z, baseIntensity * dimFactor);
+      if (z === -10.0) flickerLight = pl;
+    }
+    lights.push(new THREE.HemisphereLight(0x4c5d63, 0x0e1011, 0.18 * Math.max(0.1, dimFactor)));
+    lights.push(new THREE.AmbientLight(0x262e30, 0.14 * Math.max(0.1, dimFactor)));
+
+    // Haunting red EXIT glow rim behind The Substitute at the far end
+    await factory.placeProp(root, 'exit_sign', [0, 3.08, -12.55], 0);
+    const exitRim = new THREE.PointLight(0xd92626, 2.2 * Math.max(0.35, dimFactor), 7.5, 1.6);
+    exitRim.position.set(0, 2.55, -12.1);
+    root.add(exitRim);
+    lights.push(exitRim);
+
+    await factory.placeProp(root, 'pa_speaker', [1.74, 2.55, 6.2], Math.PI / 2);
+    await factory.placeProp(root, 'wall_clock', [-1.76, 2.38, 3.2], -Math.PI / 2);
+    await factory.placeProp(root, 'bulletin_board', [1.77, 1.55, 8.2], Math.PI / 2);
+    await factory.placeProp(root, 'wall_radiator', [1.70, 0, -1.0], Math.PI / 2);
+    await factory.placeProp(root, 'corridor_window', [1.78, 0.85, -1.0], Math.PI / 2);
+    await factory.placeProp(root, 'locker_bank', [-1.58, 0, 5.2], -Math.PI / 2);
+    colliders.push({ minX: -1.82, maxX: -1.35, minZ: 4.65, maxZ: 5.75 });
+
+    if (delta.extraLockerBank) {
+      await factory.placeProp(root, 'locker_bank', [-1.58, 0, -3.2], -Math.PI / 2);
+      colliders.push({ minX: -1.82, maxX: -1.35, minZ: -3.75, maxZ: -2.65 });
+    }
+
+    const backDoor = await placeFramedDoor(factory, root, [0, 0, 12.88], 0);
+    interactables.push({
+      id: 'back_to_reception',
+      prompt: '[E] Return to Reception Hall',
+      object: backDoor,
+      kind: 'door',
+      doorId: 'back_to_reception',
+    });
+
+    const door204 = await placeFramedDoor(factory, root, [1.78, 0, 3.5], -Math.PI / 2);
+    addDoorPlaque(root, '204', [1.69, 1.85, 4.18], -Math.PI / 2);
+    interactables.push({
+      id: 'door_204',
+      prompt: '[E] Enter Classroom 204',
+      object: door204,
+      kind: 'door',
+      doorId: 'door_204',
+    });
+
+    const door205 = await placeFramedDoor(factory, root, [-1.78, 0, 1.0], Math.PI / 2);
+    addDoorPlaque(root, '205', [-1.69, 1.85, 0.32], Math.PI / 2);
+    interactables.push({
+      id: 'door_205',
+      prompt: '[E] Enter Classroom 205 (Observation)',
+      object: door205,
+      kind: 'door',
+      doorId: 'door_205',
+    });
+
+    const door206 = await placeFramedDoor(factory, root, [1.78, 0, -5.5], -Math.PI / 2);
+    addDoorPlaque(root, '206', [1.69, 1.85, -4.82], -Math.PI / 2);
+    interactables.push({
+      id: 'door_206',
+      prompt: '[E] Enter Classroom 206 (Exam Room)',
+      object: door206,
+      kind: 'door',
+      doorId: 'door_206',
+    });
+
+    const doorFaculty = await placeFramedDoor(factory, root, [-1.78, 0, -8.0], Math.PI / 2);
+    addDoorPlaque(root, 'FACULTY', [-1.69, 1.85, -8.68], Math.PI / 2, 0.48, 0.14);
+    interactables.push({
+      id: 'door_faculty',
+      prompt: '[E] Enter Faculty Office',
+      object: doorFaculty,
+      kind: 'door',
+      doorId: 'door_faculty',
+    });
+
+    const archiveDoor = await placeFramedDoor(factory, root, [0, 0, -12.88], 0);
+    addDoorPlaque(root, 'ARCHIVE', [0.8, 1.85, -12.78], 0, 0.46, 0.14);
+    interactables.push({
+      id: 'stair_archive_door',
+      prompt: '[E] Check 2nd-Floor Archive Stairwell',
+      object: archiveDoor,
+      kind: 'door',
+      doorId: 'stair_archive_door',
+    });
+
+    let spawnPos = new THREE.Vector3(0, 1.65, 11.2);
+    let spawnYaw = 0;
+    let substituteAnchor: [number, number, number] = [0, 0, -10.8];
+
+    if (fromDoorId === 'exit_204') {
+      spawnPos = new THREE.Vector3(0.85, 1.65, 3.5);
+      spawnYaw = Math.PI * 0.5;
+    } else if (fromDoorId === 'exit_205') {
+      spawnPos = new THREE.Vector3(-0.85, 1.65, 1.0);
+      spawnYaw = -Math.PI * 0.5;
+    } else if (fromDoorId === 'exit_206') {
+      spawnPos = new THREE.Vector3(0.85, 1.65, -5.5);
+      spawnYaw = Math.PI * 0.5;
+    } else if (fromDoorId === 'exit_faculty') {
+      spawnPos = new THREE.Vector3(-0.85, 1.65, -8.0);
+      spawnYaw = -Math.PI * 0.5;
+    } else if (fromDoorId === 'back_from_archive') {
+      spawnPos = new THREE.Vector3(0, 1.65, -11.2);
+      spawnYaw = Math.PI;
+      // Place The Substitute at the opposite south end so it never spawns behind/on top of the player
+      substituteAnchor = [0, 0, 10.2];
+    }
+
+    return {
+      root,
+      colliders,
+      interactables,
+      spawn: spawnPos,
+      spawnYaw,
+      lights,
+      flickerLight,
+      substituteAnchor,
+      shotTargetZone: { id: 'main_corridor', center: new THREE.Vector3(0, 1.4, -2.0) },
+    };
+  }
+
+  if (roomId === 'classroom_204') {
+    factory.createBoxShell(root, colliders, 9.0, 3.2, 8.6, terrazzoMat, wallMat, ceilMat, true);
+
+    for (const [fx, fz] of [[-1.8, -1.2], [1.8, -1.2], [-1.8, 1.8], [1.8, 1.8]] as const) {
+      await factory.placeProp(root, 'fluorescent_troffer', [fx, 3.16, fz], 0);
+    }
+    addFluorescentPool(root, lights, -1.5, 2.95, -1.2, 3.0);
+    addFluorescentPool(root, lights, 1.5, 2.95, 1.8, 1.45);
+    lights.push(new THREE.HemisphereLight(0x52646b, 0x111314, 0.18));
+    lights.push(new THREE.AmbientLight(0x283030, 0.15));
+
+    await factory.placeProp(root, 'chalkboard', [0.4, 1.65, -4.16], Math.PI);
+    const chalkPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.0, 1.1),
+      new THREE.MeshStandardMaterial({
+        map: ProceduralTextures.createChalkboardOverlay(delta.blackboardText),
+        roughness: 0.9,
+      }),
+    );
+    chalkPlane.position.set(0.4, 1.65, -4.142);
+    chalkPlane.userData.ownedByRoom = true;
+    root.add(chalkPlane);
+
+    await factory.placeProp(root, 'teacher_desk', [0.4, 0, -3.10], 0);
+    await factory.placeProp(root, 'classroom_chair', [0.4, 0, -3.62], Math.PI);
+    colliders.push({ minX: -0.38, maxX: 1.18, minZ: -3.52, maxZ: -2.68 });
+    await factory.placeProp(root, 'wall_clock', [3.2, 2.48, -4.16], Math.PI);
+
+    // West wall windows + radiators
+    await factory.placeProp(root, 'corridor_window', [-4.38, 0.85, -1.5], -Math.PI / 2);
+    await factory.placeProp(root, 'wall_radiator', [-4.30, 0, -1.5], -Math.PI / 2);
+
+    await factory.placeClassroomDeskGrid(root, colliders, 4, 5);
+
+    // Hidden camera-only Anomaly Chair beside the Teacher's Desk
+    const anomalyChair = await factory.placeProp(root, 'classroom_chair', [-0.85, 0, -3.05], Math.PI - 0.45);
+    anomalyChair.visible = false;
+
+    const exitDoor = await placeFramedDoor(factory, root, [-4.38, 0, 2.6], Math.PI / 2);
+    interactables.push({
+      id: 'exit_204',
+      prompt: '[E] Exit to Main Corridor',
+      object: exitDoor,
+      kind: 'door',
+      doorId: 'exit_204',
+    });
+
+    return {
+      root,
+      colliders,
+      interactables,
+      spawn: new THREE.Vector3(-3.45, 1.65, 2.6),
+      spawnYaw: -0.60,
+      lights,
+      anomalyChairAnchor: anomalyChair,
+      shotTargetZone: { id: 'classroom_204', center: new THREE.Vector3(0.2, 1.2, -2.8) },
+    };
+  }
+
+  // archive_door landing
+  factory.createBoxShell(root, colliders, 4.2, 3.1, 4.6, terrazzoMat, wallMat, ceilMat, true);
+  await factory.placeProp(root, 'fluorescent_troffer', [0, 3.06, 0], 0);
+  addFluorescentPool(root, lights, 0, 2.85, 0, 2.0);
+  lights.push(new THREE.HemisphereLight(0x485860, 0x0e1011, 0.16));
+  lights.push(new THREE.AmbientLight(0x202628, 0.14));
+
+  await factory.placeProp(root, 'bulletin_board', [-1.97, 1.55, -0.4], -Math.PI / 2);
+  await factory.placeProp(root, 'exit_sign', [0, 3.08, 1.95], 0);
+  const northWingDoor = await placeFramedDoor(factory, root, [0, 0, -2.18], Math.PI);
+  addDoorPlaque(root, 'NORTH WING', [0.82, 1.85, -2.12], 0, 0.54, 0.14);
+  interactables.push({
+    id: 'enter_infinite_wing',
+    prompt: '[E] Enter North Wing Corridor (Unmapped)',
+    object: northWingDoor,
+    kind: 'door',
+    doorId: 'enter_infinite_wing',
+  });
+
+  const regLanding = await factory.placeProp(root, 'attendance_register', [1.2, 0.9, -1.2], Math.PI + 0.45);
+  const podium = new THREE.Mesh(
+    new THREE.BoxGeometry(0.65, 0.9, 0.55),
+    new THREE.MeshStandardMaterial({ color: 0x3b2d21, roughness: 0.7 }),
+  );
+  podium.position.set(1.2, 0.45, -1.2);
+  podium.userData.ownedByRoom = true;
+  root.add(podium);
+  colliders.push({ minX: 0.85, maxX: 1.55, minZ: -1.5, maxZ: -0.9 });
+
+  interactables.push({
+    id: 'archive_register',
+    prompt: '[E] Inspect 1994 Attendance Register',
+    object: regLanding,
+    kind: 'register',
+  });
+
+  const backCorridor = await placeFramedDoor(factory, root, [0, 0, 2.18], 0);
+  interactables.push({
+    id: 'back_from_archive',
+    prompt: '[E] Return to Main Corridor',
+    object: backCorridor,
+    kind: 'door',
+    doorId: 'back_from_archive',
+  });
+
+  return {
+    root,
+    colliders,
+    interactables,
+    spawn: new THREE.Vector3(0, 1.65, 1.2),
+    spawnYaw: 0,
+    lights,
+    shotTargetZone: { id: 'archive_door', center: new THREE.Vector3(0, 1.3, -1.8) },
+  };
+}

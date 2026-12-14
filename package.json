@@ -1,0 +1,29 @@
+{
+  "name": "the-last-attendance",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "THE LAST ATTENDANCE — Desktop-first psychological survival horror game in Three.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "models:build": "node scripts/build-blender-models.mjs",
+    "models:optimize": "node scripts/optimize-glb.mjs",
+    "assets:images": "node scripts/generate-images-nanobanana.mjs",
+    "assets:audio": "node scripts/generate-audio-elevenlabs.mjs"
+  },
+  "dependencies": {
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.174.0",
+    "@vitest/coverage-v8": "^3.1.1",
+    "jsdom": "^26.0.0",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.2",
+    "vitest": "^3.1.1"
+  }
+}
