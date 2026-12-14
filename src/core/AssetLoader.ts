@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 export type ModelId =
   | 'student_desk'
@@ -39,9 +40,15 @@ export interface LoadedModelAsset {
   readonly animations: readonly THREE.AnimationClip[];
 }
 
+interface CachedModelEntry {
+  readonly scene: THREE.Group;
+  readonly animations: readonly THREE.AnimationClip[];
+  readonly hasSkinnedMesh: boolean;
+}
+
 export class AssetLoader {
   private readonly gltfLoader: GLTFLoader;
-  private readonly modelCache = new Map<ModelId, Promise<LoadedModelAsset | null>>();
+  private readonly modelCache = new Map<ModelId, Promise<CachedModelEntry | null>>();
   private readonly pbrCache = new Map<string, Promise<PbrTextureSet | null>>();
   private readonly textureLoader = new THREE.TextureLoader();
 
@@ -55,18 +62,22 @@ export class AssetLoader {
   async loadModel(id: ModelId): Promise<LoadedModelAsset | null> {
     let pending = this.modelCache.get(id);
     if (!pending) {
-      pending = new Promise<LoadedModelAsset | null>((resolve) => {
+      pending = new Promise<CachedModelEntry | null>((resolve) => {
         this.gltfLoader.load(
           `/assets/models/${id}.glb`,
           (gltf: GLTF) => {
+            let hasSkinnedMesh = false;
             gltf.scene.traverse((child) => {
               if ((child as THREE.Mesh).isMesh) {
                 const mesh = child as THREE.Mesh;
                 mesh.castShadow = true;
                 mesh.receiveShadow = true;
               }
+              if ((child as THREE.SkinnedMesh).isSkinnedMesh) {
+                hasSkinnedMesh = true;
+              }
             });
-            resolve({ scene: gltf.scene, animations: gltf.animations });
+            resolve({ scene: gltf.scene, animations: gltf.animations, hasSkinnedMesh });
           },
           undefined,
           () => resolve(null),
@@ -77,7 +88,9 @@ export class AssetLoader {
     const asset = await pending;
     if (!asset) return null;
     return {
-      scene: asset.scene.clone(true),
+      scene: asset.hasSkinnedMesh
+        ? (cloneSkeleton(asset.scene) as THREE.Group)
+        : asset.scene.clone(true),
       animations: asset.animations,
     };
   }

@@ -7,7 +7,7 @@ export interface InteractableTarget {
   readonly id: string;
   readonly prompt: string;
   readonly object: THREE.Object3D;
-  readonly kind: 'keys' | 'camera' | 'door' | 'register' | 'phone' | 'note' | 'breaker';
+  readonly kind: 'keys' | 'camera' | 'door' | 'register' | 'phone' | 'note' | 'breaker' | 'seat';
   readonly doorId?: string;
 }
 
@@ -52,6 +52,7 @@ export interface RoomBuildResult {
     yaw: number;
     windowCenter: THREE.Vector3;
   };
+  readonly breakerLed?: THREE.Mesh;
 }
 
 export class RoomFactory {

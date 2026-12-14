@@ -1,5 +1,5 @@
 /** Strongly typed application event bus decoupling Directors, World, Audio, and HUD. */
-import type { RoomId } from './GameState.ts';
+import type { EndingId, RoomId } from './GameState.ts';
 
 export type GameEventMap = {
   'state:changed': { beat: string; roomId: RoomId };
@@ -27,6 +27,23 @@ export type GameEventMap = {
     entries: string[];
     line21Text: string;
     revealed: boolean;
+    isMasterHall?: boolean;
+    hiddenCluesCount?: number;
+    crossedOutName?: boolean;
+    alteredMasterRegister?: boolean;
+  };
+  'breaker:open': { solved: boolean };
+  'ending:triggered': {
+    endingId: EndingId;
+    title: string;
+    subtitle: string;
+    epilogue: string;
+    badgeLine: string;
+    stats: {
+      clues: number;
+      loopDepth: number;
+      answeredRollCall: boolean;
+    };
   };
   'pa:announcement': { text: string };
   'rollcall:start': { durationMs: number; prompt: string };
@@ -34,6 +51,9 @@ export type GameEventMap = {
   'clue:discovered': { clueId: string; count: number; total: number; caption: string };
   'lighting:blackout': { durationMs: number };
   'substitute:visibility': { visible: boolean; position?: [number, number, number] };
+  'atmosphere:tension': { tension: number; layer: number };
+  'atmosphere:jolt': { intensity: number };
+  'shoulder:grab': { durationMs: number };
   'drive:start': { durationMs: number };
   'chapter:end': { title: string; subtitle: string };
   'audio:cue': {
@@ -47,6 +67,11 @@ export type GameEventMap = {
       | 'chair_scrape'
       | 'chalk_scratch'
       | 'heartbeat'
+      | 'stinger'
+      | 'fluorescent_buzz'
+      | 'distant_knock'
+      | 'shoulder_grab'
+      | 'substitute_rasp'
       | 'blackout'
       | 'drive_wipers';
   };

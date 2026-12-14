@@ -41,6 +41,10 @@ export class PlayerController {
     this.syncCamera(0);
   }
 
+  setFlashlightEffectiveIntensity(intensity: number): void {
+    this.flashlight.intensity = this.flashlightOn ? intensity : 0;
+  }
+
   toggleFlashlight(): boolean {
     this.flashlightOn = !this.flashlightOn;
     this.flashlight.intensity = this.flashlightOn ? 11.5 : 0;
@@ -57,7 +61,17 @@ export class PlayerController {
     return new THREE.Vector2(dir.x, dir.z).normalize();
   }
 
-  update(dt: number, onFootstep: () => void): void {
+  update(
+    dt: number,
+    onFootstep: () => void,
+    rigExtras?: {
+      breathY: number;
+      rollZ: number;
+      shockPitch: number;
+      shockYaw: number;
+      shockRoll: number;
+    },
+  ): void {
     const { yaw, pitch } = this.input.getLookAngles();
     const snap = this.input.getMovementSnapshot();
 
@@ -91,9 +105,10 @@ export class PlayerController {
     }
 
     this.camera.rotation.order = 'YXZ';
-    this.camera.rotation.y = yaw;
-    this.camera.rotation.x = pitch;
-    this.syncCamera(bobOffset);
+    this.camera.rotation.y = yaw + (rigExtras?.shockYaw ?? 0);
+    this.camera.rotation.x = pitch + (rigExtras?.shockPitch ?? 0);
+    this.camera.rotation.z = (rigExtras?.rollZ ?? 0) + (rigExtras?.shockRoll ?? 0);
+    this.syncCamera(bobOffset + (rigExtras?.breathY ?? 0));
   }
 
   findFocusedInteractable(targets: readonly InteractableTarget[]): InteractableTarget | null {

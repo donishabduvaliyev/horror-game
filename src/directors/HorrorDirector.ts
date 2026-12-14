@@ -1,10 +1,11 @@
 /** Deterministic Chapter I pacing director: enforces silence intervals, triggers PA call, sighting, blackout, and reveal. */
 import type { EventBus } from '../core/EventBus.ts';
-import type { Chapter1Beat, GameStateSnapshot, RoomId, ShotTargetId } from '../core/GameState.ts';
+import type { Chapter1Beat, EndingId, GameStateSnapshot, RoomId, ShotTargetId } from '../core/GameState.ts';
 import { MemoryDirector } from './MemoryDirector.ts';
 
 export class HorrorDirector {
   static readonly MIN_MINOR_COOLDOWN_MS = 12_000;
+  static readonly BREAKER_SOLUTION: readonly string[] = ['204', '205', '206'];
 
   private readonly bus: EventBus;
   private state: GameStateSnapshot;
@@ -21,6 +22,7 @@ export class HorrorDirector {
   setState(next: GameStateSnapshot): void {
     this.state = next;
     this.bus.emit('state:changed', { beat: next.beat, roomId: next.currentRoom });
+    this.bus.emit('atmosphere:tension', { tension: next.tension, layer: next.layer });
   }
 
   canLeaveApartment(): boolean {
@@ -201,6 +203,8 @@ export class HorrorDirector {
     };
     this.setState(next);
     this.bus.emit('substitute:visibility', { visible: true });
+    this.bus.emit('audio:cue', { cue: 'stinger' });
+    this.bus.emit('atmosphere:jolt', { intensity: 0.9 });
     return next;
   }
 
@@ -282,6 +286,8 @@ export class HorrorDirector {
     if (!res.correct) {
       this.bus.emit('audio:cue', { cue: 'blackout' });
       this.bus.emit('lighting:blackout', { durationMs: 360 });
+      this.bus.emit('audio:cue', { cue: 'stinger' });
+      this.bus.emit('atmosphere:jolt', { intensity: 0.85 });
     }
     return {
       state: next,
@@ -326,6 +332,7 @@ export class HorrorDirector {
     };
     this.setState(next);
     this.bus.emit('audio:cue', { cue: 'chair_scrape' });
+    this.bus.emit('atmosphere:jolt', { intensity: 0.55 });
     return true;
   }
 
@@ -367,6 +374,8 @@ export class HorrorDirector {
       this.bus.emit('audio:cue', { cue: 'blackout' });
       this.bus.emit('lighting:blackout', { durationMs: 380 });
       this.bus.emit('audio:cue', { cue: 'chair_scrape' });
+      this.bus.emit('audio:cue', { cue: 'stinger' });
+      this.bus.emit('atmosphere:jolt', { intensity: 0.95 });
     }
 
     const message =
@@ -380,8 +389,151 @@ export class HorrorDirector {
     return next;
   }
 
+  attemptBreakerSequence(
+    sequence: readonly string[],
+    now = Date.now(),
+  ): { solved: boolean; state: GameStateSnapshot } {
+    const solved =
+      sequence.length === HorrorDirector.BREAKER_SOLUTION.length &&
+      sequence.every((val, i) => val === HorrorDirector.BREAKER_SOLUTION[i]);
+
+    if (solved) {
+      const ledger = MemoryDirector.recordBreakerSolved(this.state.ledger);
+      const nextLayer: 1 | 2 | 3 | 4 | 5 = this.state.layer < 2 ? 2 : this.state.layer;
+      const next: GameStateSnapshot = {
+        ...this.state,
+        layer: nextLayer,
+        ledger,
+        updatedAt: now,
+      };
+      this.setState(next);
+      this.bus.emit('audio:cue', { cue: 'pa_chime' });
+      return { solved: true, state: next };
+    }
+
+    const next: GameStateSnapshot = {
+      ...this.state,
+      tension: Math.min(96, this.state.tension + 6),
+      updatedAt: now,
+    };
+    this.setState(next);
+    this.bus.emit('audio:cue', { cue: 'blackout' });
+    return { solved: false, state: next };
+  }
+
+  openMasterRegister(now = Date.now()): GameStateSnapshot {
+    const ledger = MemoryDirector.recordRegisterRead(this.state.ledger);
+    const next: GameStateSnapshot = { ...this.state, ledger, updatedAt: now };
+    this.setState(next);
+    const delta = MemoryDirector.getRoomDelta('attendance_hall', ledger, {
+      corridorShifted: true,
+      blackoutOccurred: true,
+      inBlackout: false,
+    });
+    this.bus.emit('register:open', {
+      entries: [...delta.registerLines],
+      line21Text: delta.line21Text,
+      revealed: true,
+      isMasterHall: true,
+      hiddenCluesCount: ledger.hiddenCluesFound.length,
+      crossedOutName: ledger.crossedOutName,
+      alteredMasterRegister: ledger.alteredMasterRegister,
+    });
+    return next;
+  }
+
+  onMasterRegisterAction(
+    action: 'cross_out' | 'sign_dismissed' | 'mark_present',
+    now = Date.now(),
+  ): { state: GameStateSnapshot; immediateEnding: boolean } {
+    if (
+      action === 'sign_dismissed' &&
+      this.state.ledger.hiddenCluesFound.length < 4 &&
+      this.state.ledger.archivalDecadesRead.length < 4
+    ) {
+      return { state: this.state, immediateEnding: false };
+    }
+
+    const ledger = MemoryDirector.recordMasterRegisterAction(this.state.ledger, action);
+    const next: GameStateSnapshot = { ...this.state, ledger, updatedAt: now };
+    this.setState(next);
+    this.bus.emit('audio:cue', { cue: action === 'sign_dismissed' ? 'pa_chime' : 'chalk_scratch' });
+
+    if (action === 'mark_present') {
+      const ended = this.triggerEnding(now);
+      return { state: ended.state, immediateEnding: true };
+    }
+    return { state: next, immediateEnding: false };
+  }
+
+  triggerEnding(now = Date.now()): { endingId: EndingId; state: GameStateSnapshot } {
+    const endingId = MemoryDirector.evaluateEnding(this.state.ledger);
+    const next: GameStateSnapshot = {
+      ...this.state,
+      beat: 'CHAPTER_1_END',
+      tension: 100,
+      updatedAt: now,
+    };
+    this.setState(next);
+
+    const copyMap: Record<
+      EndingId,
+      { title: string; subtitle: string; epilogue: string }
+    > = {
+      A_DISMISSED: {
+        title: 'DISMISSED',
+        subtitle: 'ENDING A OF 3 · ESCAPE',
+        epilogue:
+          'You push through into cold rain, sure you beat the building—until you wipe your brow and see fresh white chalk dust on your fingertips. Your phone shows zero service since Nov 14, 1994, Martin Halstead’s text is gone, and inside your final Attendance Hall photo, the figure at the blackboard is you—meaning someone else was sitting in Seat 21 holding your camera.',
+      },
+      B_PRESENT: {
+        title: 'PRESENT',
+        subtitle: 'ENDING B OF 3 · ASSIMILATED',
+        epilogue:
+          'The dismissal bell rings once. You sit down at Desk 21 only to realize you already know every name in the register by heart—including your own handwriting beside them. Down the hall, a door opens, footsteps walk away into the rain, and tomorrow another car will park outside the gate.',
+      },
+      C_NEW_TEACHER: {
+        title: 'THE NEW TEACHER',
+        subtitle: 'ENDING C OF 3 · CYCLE BROKEN',
+        epilogue:
+          'Writing "DISMISSED" on the teacher line freezes the entire building. When you step out into the night street, your keys scrape a laminated card beside your wallet—your own 1994 staff badge—and a whisper answers from the dark empty seat behind the wheel: "Class is dismissed, Mr. Mercer."',
+      },
+    };
+
+    const copy = copyMap[endingId];
+    this.bus.emit('ending:triggered', {
+      endingId,
+      title: copy.title,
+      subtitle: copy.subtitle,
+      epilogue: copy.epilogue,
+      badgeLine: 'ALDERBROOK NO. 14 · STAFF ID: D. MERCER — SUBSTITUTE INSTRUCTOR (NOV 14, 1994)',
+      stats: {
+        clues: this.state.ledger.hiddenCluesFound.length,
+        loopDepth: this.state.ledger.loopDepth,
+        answeredRollCall: this.state.ledger.paResponses.includes('answered'),
+      },
+    });
+    return { endingId, state: next };
+  }
+
   /** Guard minor atmospheric scares against violating the silence budget. */
   canTriggerMinorEvent(now: number): boolean {
     return now - this.state.lastHorrorEventAtMs >= HorrorDirector.MIN_MINOR_COOLDOWN_MS;
+  }
+
+  triggerShoulderGrabEvent(now = Date.now(), force = false): boolean {
+    if (this.state.ledger.shoulderGrabTriggered && !force) return false;
+    const next: GameStateSnapshot = {
+      ...this.state,
+      tension: Math.max(this.state.tension, 90),
+      lastHorrorEventAtMs: now,
+      ledger: { ...this.state.ledger, shoulderGrabTriggered: true },
+      updatedAt: now,
+    };
+    this.setState(next);
+    this.bus.emit('audio:cue', { cue: 'shoulder_grab' });
+    this.bus.emit('atmosphere:jolt', { intensity: 0.6 });
+    this.bus.emit('shoulder:grab', { durationMs: 2450 });
+    return true;
   }
 }

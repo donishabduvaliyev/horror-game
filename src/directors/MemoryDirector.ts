@@ -1,11 +1,12 @@
 /** Immutable player-memory ledger, RoomVariantDelta generator, and Ending A/B/C evaluator. */
 import type {
+  EndingId,
   PlayerActionLedger,
   RoomId,
   ShotTargetId,
 } from '../core/GameState.ts';
 
-export type EndingId = 'A_DISMISSED' | 'B_PRESENT' | 'C_NEW_TEACHER';
+export type { EndingId };
 
 export type InfiniteAnomalyType =
   | 'none'
@@ -42,6 +43,8 @@ export interface RoomVariantDelta {
   readonly infiniteRoomNumber: string;
   readonly infiniteWingLabel: string;
   readonly receptionExitTrapped: boolean;
+  readonly breakerSolved: boolean;
+  readonly hallExitUnlocked: boolean;
 }
 
 const ROSTER_1994: readonly string[] = [
@@ -147,6 +150,23 @@ export class MemoryDirector {
       ...ledger,
       paResponses: [...ledger.paResponses, response],
     };
+  }
+
+  static recordBreakerSolved(ledger: PlayerActionLedger): PlayerActionLedger {
+    return ledger.breakerSolved ? ledger : { ...ledger, breakerSolved: true };
+  }
+
+  static recordMasterRegisterAction(
+    ledger: PlayerActionLedger,
+    action: 'cross_out' | 'sign_dismissed' | 'mark_present',
+  ): PlayerActionLedger {
+    if (action === 'cross_out') {
+      return { ...ledger, crossedOutName: true };
+    }
+    if (action === 'sign_dismissed') {
+      return { ...ledger, alteredMasterRegister: true };
+    }
+    return { ...ledger, paResponses: [...ledger.paResponses, 'answered'] };
   }
 
   /** Deterministically describe clean vs anomalous North Wing rooms at any loop depth 1..infinity. */
@@ -284,6 +304,11 @@ export class MemoryDirector {
       infiniteRoomNumber: spec.roomNumber,
       infiniteWingLabel: spec.wingLabel,
       receptionExitTrapped: options.corridorShifted || ledger.registerReadCount > 0,
+      breakerSolved: ledger.breakerSolved,
+      hallExitUnlocked:
+        ledger.crossedOutName ||
+        ledger.alteredMasterRegister ||
+        ledger.paResponses.includes('answered'),
     };
   }
 

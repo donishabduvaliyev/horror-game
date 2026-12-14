@@ -7,6 +7,7 @@ import { HorrorDirector } from './directors/HorrorDirector.ts';
 import { SpatialDirector } from './directors/SpatialDirector.ts';
 import { CollisionSystem } from './world/CollisionSystem.ts';
 import { RoomFactory, type RoomBuildResult } from './world/RoomFactory.ts';
+import { AtmosphereController } from './world/AtmosphereController.ts';
 import { SubstituteEntity } from './world/SubstituteEntity.ts';
 import { buildChapter1Room } from './world/rooms/chapter1Rooms.ts';
 import { InputController } from './player/InputController.ts';
@@ -50,11 +51,25 @@ async function bootstrap(): Promise<void> {
   const roomFactory = new RoomFactory(loader);
   const photoSystem = new PhotoAnomalySystem();
   const audio = new SpatialAudioEngine(bus);
+  const atmosphere = new AtmosphereController();
   const substitute = new SubstituteEntity();
   await substitute.init(loader);
   scene.add(substitute.group);
 
   let activeRoom: RoomBuildResult | null = null;
+  let baseLightIntensities: number[] = [];
+  let lastHeartbeatAt = 0;
+  let lastBuzzAt = 0;
+  let lastKnockAt = 0;
+  const grabSequence = {
+    active: false,
+    startedAt: 0,
+    startYaw: 0,
+    targetYaw: 0,
+    startPitch: 0,
+    raspFired: false,
+    vanishFired: false,
+  };
   let viewfinderOpen = false;
   let modalOpen = false;
   let phoneVisible = true;
@@ -62,6 +77,7 @@ async function bootstrap(): Promise<void> {
   let started = false;
   let inDriveTransition = false;
   let chapterEnded = false;
+  let guidedPastReveal = false;
   let blackoutArmed = false;
   let focusedTargetId: string | null = null;
   let windowPeekActive = false;
@@ -100,14 +116,11 @@ async function bootstrap(): Promise<void> {
     modalOpen = false;
     bus.emit('gallery:toggle', { open: false });
 
-    if (horrorDirector.getState().beat === 'REGISTER_REVEAL') {
-      chapterEnded = true;
-      input.setFrozen(true);
-      input.exitLock();
-      setTimeout(() => {
-        horrorDirector.triggerChapter1End();
-      }, 700);
-      return;
+    if (horrorDirector.getState().beat === 'REGISTER_REVEAL' && !guidedPastReveal) {
+      guidedPastReveal = true;
+      hud.showToast(
+        'Your name is on Line 21. Find the Faculty Office breaker panel to unlock the North Wing.',
+      );
     }
 
     if (started && !inDriveTransition && !chapterEnded) {
@@ -189,7 +202,9 @@ async function bootstrap(): Promise<void> {
     'infinite_classroom',
     'attendance_hall',
   ]);
-  const requestedRoomRaw = new URLSearchParams(window.location.search).get('room') as RoomId | null;
+  const urlParams = new URLSearchParams(window.location.search);
+  const requestedRoomRaw = urlParams.get('room') as RoomId | null;
+  const demoGrabMode = urlParams.get('demo') === 'grab';
   const initialRoom: RoomId = requestedRoomRaw && allowedRooms.has(requestedRoomRaw) ? requestedRoomRaw : 'apartment';
 
   const hud = new HudController(hudRoot, bus, {
@@ -202,7 +217,15 @@ async function bootstrap(): Promise<void> {
       audio.unlock();
       input.setFrozen(false);
       input.requestLock();
-      void enterRoom(initialRoom, null, initialRoom === 'apartment');
+      void enterRoom(initialRoom, null, initialRoom === 'apartment').then(() => {
+        if (demoGrabMode) {
+          window.setTimeout(() => {
+            if (!chapterEnded && !modalOpen) {
+              horrorDirector.triggerShoulderGrabEvent(Date.now(), true);
+            }
+          }, 550);
+        }
+      });
     },
     onContinueClick: () => {
       if (!savedSnapshot) return;
@@ -231,6 +254,38 @@ async function bootstrap(): Promise<void> {
     getPhotos: () => photoSystem.getPhotos(),
     getShotList: () => photoSystem.getShotListStatus(horrorDirector.getState().ledger.photographedTargets),
     getHiddenCluesCount: () => horrorDirector.getState().ledger.hiddenCluesFound.length,
+    onBreakerAttempt: (seq) => {
+      const res = horrorDirector.attemptBreakerSequence(seq);
+      saveStore.saveState(res.state);
+      if (res.solved && activeRoom?.breakerLed) {
+        const mat = activeRoom.breakerLed.material as THREE.MeshStandardMaterial;
+        mat.color.setHex(0x38d068);
+        mat.emissive.setHex(0x26b850);
+      }
+      if (res.solved) {
+        hud.showToast('North Wing magnetic lock disengaged! Return to Archive Stairwell.');
+      }
+      return { solved: res.solved };
+    },
+    onMasterRegisterAction: (action) => {
+      const res = horrorDirector.onMasterRegisterAction(action);
+      saveStore.saveState(res.state);
+      if (res.immediateEnding) {
+        modalOpen = false;
+        chapterEnded = true;
+        input.setFrozen(true);
+        input.exitLock();
+        return;
+      }
+      if (action === 'sign_dismissed') {
+        substitute.setSighting(false);
+        closeActiveModal();
+        hud.showToast('Ledger altered ("DISMISSED"). Step through the North-East Exit Door.');
+      } else if (action === 'cross_out') {
+        closeActiveModal();
+        hud.showToast('Line 21 struck out. Reach the North-East Exit Door!');
+      }
+    },
   });
 
   async function enterRoom(roomId: RoomId, fromDoorId: string | null = null, persist = true): Promise<void> {
@@ -279,6 +334,7 @@ async function bootstrap(): Promise<void> {
       fromDoorId,
     );
     scene.add(activeRoom.root);
+    baseLightIntensities = activeRoom.lights.map((l) => l.intensity);
     collision.setColliders(activeRoom.colliders);
     player.setSpawn(activeRoom.spawn, activeRoom.spawnYaw);
 
@@ -300,8 +356,10 @@ async function bootstrap(): Promise<void> {
       );
     } else if ((showMainCorridorSub || showInfiniteSub || showAttendanceSub) && activeRoom.substituteAnchor) {
       const subYaw =
-        roomId === 'main_corridor' && fromDoorId === 'back_from_archive'
-          ? Math.PI
+        roomId === 'main_corridor'
+          ? fromDoorId === 'back_from_archive'
+            ? 0
+            : Math.PI
           : roomId === 'attendance_hall'
             ? -0.3
             : 0;
@@ -371,7 +429,11 @@ async function bootstrap(): Promise<void> {
       modalOpen = true;
       input.setFrozen(true);
       input.exitLock();
-      horrorDirector.onRegisterInspected();
+      if (focused.id === 'hall_register') {
+        horrorDirector.openMasterRegister();
+      } else {
+        horrorDirector.onRegisterInspected();
+      }
       saveStore.saveState(horrorDirector.getState());
       return;
     }
@@ -380,15 +442,27 @@ async function bootstrap(): Promise<void> {
       horrorDirector.onStaffMemoRead();
       saveStore.saveState(horrorDirector.getState());
       hud.showToast(
-        'Staff Memo: In the North Wing, go NORTH only if all 20 seats & lights look normal. If anything is wrong, turn back SOUTH (3x in a row).',
+        'Staff Memo (1994): "The substitute arrived carrying a 35mm camera, insisting on a 6am demolition. Rule: go NORTH if all 20 seats & lights look normal—otherwise turn back SOUTH (3x)."',
       );
       return;
     }
 
     if (focused.kind === 'breaker') {
-      hud.showToast(
-        'Municipal Breaker Panel (Rooms 204 / 205 / 206) — Interactive sequence unlocks in Phase 3. Check the clock in each room.',
-      );
+      closeViewfinder();
+      modalOpen = true;
+      input.setFrozen(true);
+      input.exitLock();
+      bus.emit('breaker:open', { solved: horrorDirector.getState().ledger.breakerSolved });
+      return;
+    }
+
+    if (focused.kind === 'seat') {
+      closeViewfinder();
+      chapterEnded = true;
+      input.setFrozen(true);
+      input.exitLock();
+      horrorDirector.onMasterRegisterAction('mark_present');
+      saveStore.saveState(horrorDirector.getState());
       return;
     }
 
@@ -409,6 +483,35 @@ async function bootstrap(): Promise<void> {
             input.setFrozen(false);
           });
         }, 3400);
+        return;
+      }
+
+      if (
+        curState.currentRoom === 'archive_door' &&
+        focused.doorId === 'enter_infinite_wing' &&
+        !curState.ledger.breakerSolved
+      ) {
+        hud.showToast(
+          'North Wing magnetic lock engaged. Solve the 3-Clock Breaker Panel in Faculty Office.',
+        );
+        return;
+      }
+
+      if (curState.currentRoom === 'attendance_hall' && focused.doorId === 'hall_exit_door') {
+        const l = curState.ledger;
+        if (!l.crossedOutName && !l.alteredMasterRegister && !l.paResponses.includes('answered')) {
+          hud.showToast(
+            'The exit bar is locked until you resolve Line 21 in the Master Register.',
+          );
+          return;
+        }
+        closeViewfinder();
+        chapterEnded = true;
+        input.setFrozen(true);
+        input.exitLock();
+        bus.emit('audio:cue', { cue: 'door' });
+        horrorDirector.triggerEnding();
+        saveStore.saveState(horrorDirector.getState());
         return;
       }
 
@@ -512,6 +615,59 @@ async function bootstrap(): Promise<void> {
     saveStore.saveState(horrorDirector.getState());
   }
 
+  bus.on('atmosphere:tension', ({ tension }) => {
+    audio.setTension(tension);
+  });
+
+  bus.on('atmosphere:jolt', ({ intensity }) => {
+    atmosphere.triggerShock(intensity);
+  });
+
+  bus.on('shoulder:grab', () => {
+    closeViewfinder();
+    input.setFrozen(true);
+
+    const fwd = player.getForwardXZ();
+    const candidates = [
+      new THREE.Vector2(-fwd.x * 1.18, -fwd.y * 1.18),
+      new THREE.Vector2(-fwd.x * 0.85 + fwd.y * 0.72, -fwd.y * 0.85 - fwd.x * 0.72),
+      new THREE.Vector2(-fwd.x * 0.85 - fwd.y * 0.72, -fwd.y * 0.85 + fwd.x * 0.72),
+    ];
+    let bestPos = player.position.clone().add(new THREE.Vector3(-fwd.x * 1.15, 0, -fwd.y * 1.15));
+    let bestDist = 0;
+    for (const c of candidates) {
+      const resolved = collision.resolveMovement(player.position, c.x, c.y);
+      const d = Math.hypot(resolved.x - player.position.x, resolved.z - player.position.z);
+      if (d > bestDist) {
+        bestDist = d;
+        bestPos = resolved;
+      }
+      if (d >= 0.82) break;
+    }
+
+    substitute.setSighting(true, [bestPos.x, 0, bestPos.z], 0);
+    substitute.faceToward(player.position.x, player.position.z);
+    substitute.playGrabPose(true);
+
+    const { yaw, pitch } = input.getLookAngles();
+    const rawTargetYaw = Math.atan2(
+      -(bestPos.x - player.position.x),
+      -(bestPos.z - player.position.z),
+    );
+    let deltaYaw = rawTargetYaw - yaw;
+    while (deltaYaw > Math.PI) deltaYaw -= Math.PI * 2;
+    while (deltaYaw < -Math.PI) deltaYaw += Math.PI * 2;
+
+    grabSequence.active = true;
+    grabSequence.startedAt = performance.now();
+    grabSequence.startYaw = yaw;
+    grabSequence.targetYaw = yaw + deltaYaw;
+    grabSequence.startPitch = pitch;
+    grabSequence.raspFired = false;
+    grabSequence.vanishFired = false;
+    atmosphere.triggerShock(0.45);
+  });
+
   bus.on('lighting:blackout', ({ durationMs }) => {
     inBlackout = true;
     if (activeRoom) {
@@ -521,9 +677,9 @@ async function bootstrap(): Promise<void> {
       inBlackout = false;
       substitute.setSighting(false);
       if (activeRoom) {
-        for (const l of activeRoom.lights) {
-          l.intensity = l instanceof THREE.AmbientLight ? 0.35 : 2.1;
-        }
+        activeRoom.lights.forEach((l, idx) => {
+          l.intensity = baseLightIntensities[idx] ?? l.intensity;
+        });
       }
     }, durationMs);
   });
@@ -546,17 +702,119 @@ async function bootstrap(): Promise<void> {
   function tick(now: number): void {
     const dt = Math.min(0.05, (now - prevTime) / 1000);
     prevTime = now;
+    const timeSec = now * 0.001;
+    const st = horrorDirector.getState();
 
-    player.update(dt, () => bus.emit('audio:cue', { cue: 'footstep' }));
-    substitute.update(dt);
+    const snap = input.getMovementSnapshot();
+    const isMoving = snap.forward !== 0 || snap.strafe !== 0;
+    const breath = AtmosphereController.computeBreathingRig(timeSec, st.tension, isMoving);
+    const shock = atmosphere.sampleShock(dt, timeSec);
+    player.update(dt, () => bus.emit('audio:cue', { cue: 'footstep' }), {
+      breathY: breath.offsetY,
+      rollZ: breath.rollZ,
+      shockPitch: shock.pitchOffset,
+      shockYaw: shock.yawOffset,
+      shockRoll: shock.rollOffset,
+    });
 
-    if (activeRoom?.flickerLight && !inBlackout && horrorDirector.getState().layer >= 2) {
-      const wave = Math.sin(now * 0.017) * Math.sin(now * 0.053);
-      activeRoom.flickerLight.intensity = wave > 0.72 ? 0.35 : 2.1;
+    const isSchoolInterior =
+      st.currentRoom !== 'apartment' && st.currentRoom !== 'gate_entrance';
+
+    let staringAtSubstitute = false;
+    if (substitute.group.visible) {
+      const dist = player.position.distanceTo(substitute.group.position);
+      const toSub = new THREE.Vector2(
+        substitute.group.position.x - player.position.x,
+        substitute.group.position.z - player.position.z,
+      ).normalize();
+      staringAtSubstitute = dist < 18 && player.getForwardXZ().dot(toSub) > 0.72;
+    }
+    substitute.update(dt, {
+      playerLooking: staringAtSubstitute,
+      highTension: st.tension >= 60,
+    });
+
+    // Realistic irregular fluorescent ballast flicker across indoor school lamps
+    if (activeRoom && !inBlackout && isSchoolInterior) {
+      let buzzedThisFrame = false;
+      activeRoom.lights.forEach((light, idx) => {
+        if (!(light instanceof THREE.PointLight)) return;
+        const base = baseLightIntensities[idx] ?? light.intensity;
+        const { multiplier, sputterTriggered } = AtmosphereController.computeLampFlickerMultiplier(
+          idx,
+          timeSec,
+          st.tension,
+          st.layer,
+        );
+        light.intensity = base * multiplier;
+        if (sputterTriggered && !buzzedThisFrame && now - lastBuzzAt > 3600) {
+          buzzedThisFrame = true;
+          lastBuzzAt = now;
+          bus.emit('audio:cue', { cue: 'fluorescent_buzz' });
+        }
+      });
+    }
+
+    // Flashlight voltage-sag flicker under high tension or near The Substitute
+    if (player.isFlashlightOn()) {
+      const eff = AtmosphereController.computeFlashlightIntensity(
+        11.5,
+        timeSec,
+        st.tension,
+        staringAtSubstitute,
+      );
+      player.setFlashlightEffectiveIntensity(eff);
+    }
+
+    // Smooth dread tunnel-vision FOV (tightens to 48deg during ShoulderGrab face-to-face)
+    const targetFov = grabSequence.active
+      ? 48
+      : AtmosphereController.computeTargetFov(st.tension, staringAtSubstitute, viewfinderOpen);
+    const nextFov = camera.fov + (targetFov - camera.fov) * Math.min(1, dt * 4.5);
+    if (Math.abs(nextFov - camera.fov) > 0.02) {
+      camera.fov = nextFov;
+      camera.updateProjectionMatrix();
+    }
+
+    // Scripted slow 180-deg shoulder-grab turn-around sequence
+    if (grabSequence.active) {
+      const elapsedMs = now - grabSequence.startedAt;
+      if (elapsedMs >= 320 && elapsedMs <= 1420) {
+        const u = (elapsedMs - 320) / 1100;
+        const ease = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+        const curYaw = grabSequence.startYaw + (grabSequence.targetYaw - grabSequence.startYaw) * ease;
+        const curPitch = grabSequence.startPitch + (0.12 - grabSequence.startPitch) * ease;
+        input.setLookAngles(curYaw, curPitch);
+      } else if (elapsedMs > 1420 && elapsedMs < 2150) {
+        input.setLookAngles(grabSequence.targetYaw, 0.12);
+      }
+      if (elapsedMs >= 1420 && !grabSequence.raspFired) {
+        grabSequence.raspFired = true;
+        bus.emit('audio:cue', { cue: 'substitute_rasp' });
+        bus.emit('atmosphere:jolt', { intensity: 1.0 });
+        atmosphere.triggerShock(1.0);
+      }
+      if (elapsedMs >= 2150 && !grabSequence.vanishFired) {
+        grabSequence.vanishFired = true;
+        bus.emit('audio:cue', { cue: 'blackout' });
+        bus.emit('lighting:blackout', { durationMs: 300 });
+        substitute.playGrabPose(false);
+        substitute.setSighting(false);
+      }
+      if (elapsedMs >= 2450) {
+        grabSequence.active = false;
+        if (!modalOpen && !chapterEnded) {
+          input.setFrozen(false);
+        }
+        saveStore.saveState(horrorDirector.getState());
+        hud.showToast('A freezing hand gripped your shoulder—yet the hallway behind you is empty.');
+      }
     }
 
     if (activeRoom && started && !inDriveTransition && !chapterEnded) {
-      const focused = player.findFocusedInteractable(activeRoom.interactables);
+      const focused = grabSequence.active
+        ? null
+        : player.findFocusedInteractable(activeRoom.interactables);
       const nextId = focused ? focused.id : null;
       if (nextId !== focusedTargetId) {
         focusedTargetId = nextId;
@@ -566,7 +824,22 @@ async function bootstrap(): Promise<void> {
         });
       }
 
-      const st = horrorDirector.getState();
+      // Dynamic heartbeat synced to tension + rare distant knocks behind closed doors
+      const hbInterval = AtmosphereController.computeHeartbeatIntervalMs(st.tension);
+      if (hbInterval !== null && !modalOpen && now - lastHeartbeatAt >= hbInterval) {
+        lastHeartbeatAt = now;
+        bus.emit('audio:cue', { cue: 'heartbeat' });
+      }
+      if (
+        isSchoolInterior &&
+        st.tension >= 40 &&
+        !modalOpen &&
+        now - lastKnockAt > 24_000 &&
+        horrorDirector.canTriggerMinorEvent(Date.now())
+      ) {
+        lastKnockAt = now;
+        bus.emit('audio:cue', { cue: 'distant_knock' });
+      }
 
       // Occlusion swap: silently spin all classroom chairs around while player's back is turned
       if (
@@ -580,7 +853,7 @@ async function bootstrap(): Promise<void> {
         );
         if (
           spatialDirector.isZoneOccluded(player.getForwardXZ(), toZone) &&
-          horrorDirector.onOcclusionChairSwap(st.currentRoom, now)
+          horrorDirector.onOcclusionChairSwap(st.currentRoom, Date.now())
         ) {
           activeRoom.occlusionSwap.triggered = true;
           for (const chair of activeRoom.occlusionSwap.chairs) {
@@ -590,7 +863,7 @@ async function bootstrap(): Promise<void> {
         }
       }
 
-      // Interior corridor window peek vanish when approached or looked away from
+      // Interior corridor window peek vanish with earned stinger
       if (windowPeekActive && activeRoom.windowPeekAnchor && substitute.group.visible) {
         const wc = activeRoom.windowPeekAnchor.windowCenter;
         const toWin = new THREE.Vector2(wc.x - player.position.x, wc.z - player.position.z);
@@ -601,6 +874,8 @@ async function bootstrap(): Promise<void> {
           windowPeekActive = false;
           substitute.setSighting(false);
           bus.emit('audio:cue', { cue: 'chalk_scratch' });
+          bus.emit('audio:cue', { cue: 'stinger' });
+          bus.emit('atmosphere:jolt', { intensity: 0.7 });
         }
       }
 
@@ -609,6 +884,21 @@ async function bootstrap(): Promise<void> {
         if (player.position.distanceTo(rollCallState.anchorPos) > 0.45) {
           rollCallState.movedTooMuch = true;
         }
+      }
+
+      // Natural mid-game Shoulder-Grab surprise encounter behind the player
+      if (
+        !st.ledger.shoulderGrabTriggered &&
+        !grabSequence.active &&
+        !rollCallState.active &&
+        !modalOpen &&
+        !windowPeekActive &&
+        ((st.currentRoom === 'main_corridor' && st.layer >= 2 && st.tension >= 50 && player.position.z < 5) ||
+          (st.currentRoom === 'infinite_corridor' && st.ledger.loopDepth >= 2 && player.position.z < 4) ||
+          ((st.currentRoom === 'classroom_205' || st.currentRoom === 'classroom_206') && st.tension >= 55)) &&
+        horrorDirector.canTriggerMinorEvent(Date.now())
+      ) {
+        horrorDirector.triggerShoulderGrabEvent(Date.now());
       }
 
       if (
@@ -623,7 +913,7 @@ async function bootstrap(): Promise<void> {
         ).normalize();
         if (player.getForwardXZ().dot(toSub) > 0.78) {
           blackoutArmed = true;
-          horrorDirector.onSubstituteSighted(now);
+          horrorDirector.onSubstituteSighted(Date.now());
           setTimeout(() => {
             horrorDirector.triggerBlackoutVanish();
             saveStore.saveState(horrorDirector.getState());

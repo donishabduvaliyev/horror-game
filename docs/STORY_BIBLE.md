@@ -58,4 +58,17 @@ The game deliberately withholds a single neat lore explanation, leaving two chil
 9. **PA Chime & Announcement:** Overhead speakers click with static, ring a three-tone municipal bell, and broadcast a flat, polite institutional cadence: *"Final bell. All remaining students report to homeroom for last attendance."*
 10. **First Distant Sighting:** Turning down the long corridor, Daniel sees **The Substitute** standing completely still 22 meters away beneath the far fluorescent tube.
 11. **0.4-Second Blackout:** The ballast snaps; lights die for 400 milliseconds. When they buzz back on, the corridor is empty.
-12. **The Register Reveal & Cut:** Returning to the Attendance Register, **Line 21** is now written cleanly in fresh graphite: **`21. Mercer, Daniel — Present`**. Ambient hum cuts to dead silence. Title card: **`THE LAST ATTENDANCE — END OF CHAPTER I`**.
+12. **The Register Reveal:** Returning to the Attendance Register, **Line 21** is now written cleanly in fresh graphite: **`21. Mercer, Daniel — Present`**. The front doors loop back into the building, pulling Daniel toward the Faculty Office, North Wing loop, and Attendance Hall.
+
+---
+
+## 5. Identity Twist & Three Playable Endings (Acts IV–V)
+
+The core psychological fracture is never spelled out literally as "it was a dream." Instead, subtle early anomalies (`NO SERVICE` on Daniel's phone, a 1994 Staff Memo mentioning a substitute carrying a 35mm camera insisting on a 6am demolition, and Room 206's hidden wall inscription *"He parks outside every night"*) pay off at the moment of escape:
+
+- **The Realization:** Stepping out into the rain reveals **fresh white chalk dust** on Daniel's hands, Martin Halstead's SMS vanished with **zero cell service since Nov 14, 1994**, and a laminated badge reading **`D. MERCER — SUBSTITUTE INSTRUCTOR`**.
+- **The Unresolved Paradox:** In Daniel's final Attendance Hall photograph, the Substitute standing at the blackboard is Daniel himself—leaving unanswered who was sitting in **Seat 21** holding the camera, and who texted him to return before 6am.
+
+1. **Ending A — `DISMISSED`:** Cross out Line 21 and escape outside—only to discover the chalk dust, the missing 1994 service signal, and the paradoxical photograph.
+2. **Ending B — `PRESENT`:** Answer roll call or sit in Seat 21—recognizing your own handwriting across the entire roster as someone else walks out into the rain.
+3. **Ending C — `THE NEW TEACHER`:** Photograph all 4 DSLR-only hidden clues and sign `DISMISSED` across the teacher line—halting the building as your 1994 staff badge surfaces beside your car keys.

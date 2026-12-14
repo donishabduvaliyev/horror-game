@@ -6,6 +6,8 @@ export class SpatialAudioEngine {
   private ctx: AudioContext | null = null;
   private humGain: GainNode | null = null;
   private rainGain: GainNode | null = null;
+  private droneGain: GainNode | null = null;
+  private currentTension = 0;
   private lastRoomId: RoomId = 'apartment';
   private readonly bufferCache = new Map<string, AudioBuffer | null>();
 
@@ -26,9 +28,17 @@ export class SpatialAudioEngine {
       this.startAmbienceBeds();
     }
     this.updateRoomAmbience(this.lastRoomId);
+    this.setTension(this.currentTension);
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
     }
+  }
+
+  setTension(tension: number): void {
+    this.currentTension = tension;
+    if (!this.ctx || !this.droneGain) return;
+    const norm = tension < 30 ? 0 : Math.min(1, (tension - 30) / 70);
+    this.droneGain.gain.setTargetAtTime(norm * 0.045, this.ctx.currentTime, 0.5);
   }
 
   private startAmbienceBeds(): void {
@@ -62,6 +72,18 @@ export class SpatialAudioEngine {
     this.rainGain.gain.value = 0.035;
     noise.connect(bp).connect(this.rainGain).connect(this.ctx.destination);
     noise.start();
+
+    // Sub-bass infrasound dread drone (silent in calm moments, swells cleanly with tension)
+    const drone = this.ctx.createOscillator();
+    drone.type = 'sine';
+    drone.frequency.value = 34;
+    const droneLp = this.ctx.createBiquadFilter();
+    droneLp.type = 'lowpass';
+    droneLp.frequency.value = 75;
+    this.droneGain = this.ctx.createGain();
+    this.droneGain.gain.value = 0;
+    drone.connect(droneLp).connect(this.droneGain).connect(this.ctx.destination);
+    drone.start();
   }
 
   private updateRoomAmbience(roomId: RoomId): void {
@@ -119,6 +141,11 @@ export class SpatialAudioEngine {
       | 'chair_scrape'
       | 'chalk_scratch'
       | 'heartbeat'
+      | 'stinger'
+      | 'fluorescent_buzz'
+      | 'distant_knock'
+      | 'shoulder_grab'
+      | 'substitute_rasp'
       | 'blackout'
       | 'drive_wipers',
   ): void {
@@ -281,6 +308,137 @@ export class SpatialAudioEngine {
         osc.start(t + offset);
         osc.stop(t + offset + 0.18);
       });
+      return;
+    }
+
+    if (cue === 'stinger') {
+      [73.42, 103.83].forEach((freq, idx) => {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        const bp = this.ctx.createBiquadFilter();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, t);
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(idx === 0 ? 480 : 920, t);
+        bp.frequency.exponentialRampToValueAtTime(220, t + 0.85);
+        bp.Q.value = 2.6;
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.11, t + 0.025);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.88);
+        osc.connect(bp).connect(g).connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.9);
+      });
+      return;
+    }
+
+    if (cue === 'fluorescent_buzz') {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      const bp = this.ctx.createBiquadFilter();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(120, t);
+      bp.type = 'bandpass';
+      bp.frequency.value = 1100;
+      bp.Q.value = 2.0;
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.04, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.connect(bp).connect(g).connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.24);
+      return;
+    }
+
+    if (cue === 'distant_knock') {
+      [0, 0.24, 0.50].forEach((offset) => {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(102, t + offset);
+        osc.frequency.exponentialRampToValueAtTime(48, t + offset + 0.08);
+        g.gain.setValueAtTime(0.055, t + offset);
+        g.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.09);
+        osc.connect(g).connect(this.ctx.destination);
+        osc.start(t + offset);
+        osc.stop(t + offset + 0.11);
+      });
+      return;
+    }
+
+    if (cue === 'shoulder_grab') {
+      // Sudden physical shoulder thud + cloth-grip rush
+      const thud = this.ctx.createOscillator();
+      const tg = this.ctx.createGain();
+      thud.type = 'sine';
+      thud.frequency.setValueAtTime(78, t);
+      thud.frequency.exponentialRampToValueAtTime(34, t + 0.14);
+      tg.gain.setValueAtTime(0.18, t);
+      tg.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      thud.connect(tg).connect(this.ctx.destination);
+      thud.start(t);
+      thud.stop(t + 0.18);
+
+      const len = Math.floor(this.ctx.sampleRate * 0.35);
+      const nbuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = nbuf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const nsrc = this.ctx.createBufferSource();
+      nsrc.buffer = nbuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(900, t);
+      bp.Q.value = 1.4;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.09, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+      nsrc.connect(bp).connect(ng).connect(this.ctx.destination);
+      nsrc.start(t);
+      return;
+    }
+
+    if (cue === 'substitute_rasp') {
+      // Hollow-throat vocalization + sweeping formant breath + dissonant sting
+      [88, 124].forEach((freq) => {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        const bp = this.ctx.createBiquadFilter();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, t);
+        osc.frequency.linearRampToValueAtTime(freq * 0.86, t + 0.72);
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(440, t);
+        bp.frequency.linearRampToValueAtTime(1280, t + 0.25);
+        bp.frequency.exponentialRampToValueAtTime(310, t + 0.78);
+        bp.Q.value = 3.6;
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.12, t + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.80);
+        osc.connect(bp).connect(g).connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.82);
+      });
+
+      const len = Math.floor(this.ctx.sampleRate * 0.75);
+      const nbuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = nbuf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      const nsrc = this.ctx.createBufferSource();
+      nsrc.buffer = nbuf;
+      const rbp = this.ctx.createBiquadFilter();
+      rbp.type = 'bandpass';
+      rbp.frequency.setValueAtTime(750, t);
+      rbp.frequency.linearRampToValueAtTime(1450, t + 0.3);
+      rbp.Q.value = 2.4;
+      const rg = this.ctx.createGain();
+      rg.gain.setValueAtTime(0.001, t);
+      rg.gain.linearRampToValueAtTime(0.10, t + 0.06);
+      rg.gain.exponentialRampToValueAtTime(0.001, t + 0.72);
+      nsrc.connect(rbp).connect(rg).connect(this.ctx.destination);
+      nsrc.start(t);
       return;
     }
 

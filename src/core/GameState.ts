@@ -1,5 +1,7 @@
 /** Immutable game state & Chapter I progression beats. */
 
+export type EndingId = 'A_DISMISSED' | 'B_PRESENT' | 'C_NEW_TEACHER';
+
 export type RoomId =
   | 'apartment'
   | 'gate_entrance'
@@ -51,6 +53,9 @@ export interface PlayerActionLedger {
   readonly staffMemoRead: boolean;
   readonly hiddenCluesFound: readonly string[];
   readonly occlusionSwapsTriggered: readonly RoomId[];
+  readonly breakerSolved: boolean;
+  readonly crossedOutName: boolean;
+  readonly shoulderGrabTriggered: boolean;
 }
 
 export interface GameStateSnapshot {
@@ -95,6 +100,9 @@ export function createInitialGameState(now = Date.now()): GameStateSnapshot {
       staffMemoRead: false,
       hiddenCluesFound: [],
       occlusionSwapsTriggered: [],
+      breakerSolved: false,
+      crossedOutName: false,
+      shoulderGrabTriggered: false,
     },
     updatedAt: now,
   };

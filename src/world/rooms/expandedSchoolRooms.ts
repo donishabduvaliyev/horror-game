@@ -201,7 +201,10 @@ export async function buildExpandedSchoolRoom(
     const clue206 = new THREE.Mesh(
       new THREE.PlaneGeometry(1.9, 0.95),
       new THREE.MeshBasicMaterial({
-        map: ProceduralTextures.createHiddenClueOverlay(['ARCHIVAL DECADES:', '1968 · 1979 · 1988 · 1994']),
+        map: ProceduralTextures.createHiddenClueOverlay([
+          '1968 · 1979 · 1988 · 1994',
+          'HE PARKS OUTSIDE EVERY NIGHT',
+        ]),
         transparent: true,
       }),
     );
@@ -236,7 +239,7 @@ export async function buildExpandedSchoolRoom(
         id: 'clue_206_code',
         object: clue206,
         center: new THREE.Vector3(0, 2.35, 3.85),
-        caption: 'Hidden inscription: 1968 · 1979 · 1988 · 1994',
+        caption: 'Hidden inscription: 1968 · 1979 · 1988 · 1994 — "He parks outside every night"',
       },
     };
   }
@@ -269,7 +272,7 @@ export async function buildExpandedSchoolRoom(
     root.add(memoMesh);
     interactables.push({
       id: 'staff_memo',
-      prompt: '[E] Read Staff Incident Memo (North Wing Loop Rule)',
+      prompt: '[E] Read Staff Incident Memo (Nov 14, 1994)',
       object: memoMesh,
       kind: 'note',
     });
@@ -284,7 +287,11 @@ export async function buildExpandedSchoolRoom(
     boxMesh.userData.ownedByRoom = true;
     const ledMesh = new THREE.Mesh(
       new THREE.BoxGeometry(0.10, 0.04, 0.02),
-      new THREE.MeshStandardMaterial({ color: 0x38b058, emissive: 0x269944, emissiveIntensity: 1.8 }),
+      new THREE.MeshStandardMaterial({
+        color: delta.breakerSolved ? 0x38d068 : 0xd99b26,
+        emissive: delta.breakerSolved ? 0x26b850 : 0xc77d14,
+        emissiveIntensity: 2.0,
+      }),
     );
     ledMesh.position.set(0, 0.22, 0.052);
     ledMesh.userData.ownedByRoom = true;
@@ -292,7 +299,9 @@ export async function buildExpandedSchoolRoom(
     root.add(breakerGroup);
     interactables.push({
       id: 'faculty_breaker',
-      prompt: '[E] Inspect Municipal Breaker Panel (Rooms 204 / 205 / 206)',
+      prompt: delta.breakerSolved
+        ? '[E] Breaker Panel (NORTH WING UNLOCKED)'
+        : '[E] Inspect Municipal Breaker Panel (Rooms 204 / 205 / 206)',
       object: breakerGroup,
       kind: 'breaker',
     });
@@ -335,6 +344,7 @@ export async function buildExpandedSchoolRoom(
         center: new THREE.Vector3(1.5, 1.55, -3.02),
         caption: 'Red-ink warning: Turn off flashlight and never answer roll call',
       },
+      breakerLed: ledMesh,
     };
   }
 
@@ -529,12 +539,26 @@ export async function buildExpandedSchoolRoom(
     kind: 'register',
   });
 
+  // Spotlighted Empty Seat 21 in the front-center clearing
+  await factory.placeProp(root, 'student_desk', [0, 0, -5.35], 0);
+  const seatChair = await factory.placeProp(root, 'classroom_chair', [0, 0, -4.95], 0);
+  colliders.push({ minX: -0.36, maxX: 0.36, minZ: -5.70, maxZ: -4.85 });
+  addFluorescentPool(root, lights, 0, 3.8, -5.35, 3.2, 0xffe1a8);
+  interactables.push({
+    id: 'hall_empty_seat',
+    prompt: '[E] Sit in the Empty Seat (Seat 21)',
+    object: seatChair,
+    kind: 'seat',
+  });
+
   // Exit door at North-East corner past the dais
   const hallExit = await placeFramedDoor(factory, root, [5.2, 0, -9.88], 0);
   await factory.placeProp(root, 'exit_sign', [5.2, 4.6, -9.6], 0);
   interactables.push({
     id: 'hall_exit_door',
-    prompt: '[E] Step Out Through School Exit Door',
+    prompt: delta.hallExitUnlocked
+      ? '[E] Step Out Through School Exit Door'
+      : '[E] Exit Door (Locked — Resolve Line 21 in Register)',
     object: hallExit,
     kind: 'door',
     doorId: 'hall_exit_door',
