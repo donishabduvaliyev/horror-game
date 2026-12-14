@@ -19,6 +19,7 @@ export interface DeskGridOptions {
   readonly stepX?: number;
   readonly startZ?: number;
   readonly stepZ?: number;
+  readonly chairsOut?: THREE.Object3D[];
 }
 
 export interface RoomBuildResult {
@@ -34,6 +35,22 @@ export interface RoomBuildResult {
   readonly shotTargetZone?: {
     id: 'reception' | 'main_corridor' | 'classroom_204' | 'archive_door';
     center: THREE.Vector3;
+  };
+  readonly occlusionSwap?: {
+    zoneCenter: THREE.Vector3;
+    chairs: THREE.Object3D[];
+    triggered: boolean;
+  };
+  readonly photoOnlyClue?: {
+    id: string;
+    object: THREE.Object3D;
+    center: THREE.Vector3;
+    caption: string;
+  };
+  readonly windowPeekAnchor?: {
+    position: [number, number, number];
+    yaw: number;
+    windowCenter: THREE.Vector3;
   };
 }
 
@@ -187,6 +204,7 @@ export class RoomFactory {
         chairClone.position.set(x + ox, 0, z + oz);
         chairClone.rotation.y = baseYaw + chairFlip + subtleYaw * 2.1;
         parent.add(chairClone);
+        options.chairsOut?.push(chairClone);
       }
       colliders.push({
         minX: x - 0.36,

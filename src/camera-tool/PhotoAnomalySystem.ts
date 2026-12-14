@@ -11,6 +11,8 @@ export interface CapturedPhoto {
   readonly secondaryDataUrl: string;
   readonly hasDisappearingAnomaly: boolean;
   readonly openCount: number;
+  readonly clueId?: string;
+  readonly clueCaption?: string;
 }
 
 export class PhotoAnomalySystem {
@@ -61,17 +63,22 @@ export class PhotoAnomalySystem {
     label: string,
     anomalyObj?: THREE.Object3D,
     now = Date.now(),
+    clueMeta?: { id: string; caption: string },
   ): CapturedPhoto {
     let primaryDataUrl: string;
     let secondaryDataUrl: string;
-    const hasDisappearingAnomaly = Boolean(anomalyObj);
+    const isDisappearing = Boolean(anomalyObj) && (!clueMeta || clueMeta.id === 'clue_204_chair');
 
     if (anomalyObj) {
       const prevVisible = anomalyObj.visible;
       anomalyObj.visible = true;
       primaryDataUrl = renderFrame();
-      anomalyObj.visible = false;
-      secondaryDataUrl = renderFrame();
+      if (isDisappearing) {
+        anomalyObj.visible = false;
+        secondaryDataUrl = renderFrame();
+      } else {
+        secondaryDataUrl = primaryDataUrl;
+      }
       anomalyObj.visible = prevVisible;
     } else {
       primaryDataUrl = renderFrame();
@@ -85,8 +92,9 @@ export class PhotoAnomalySystem {
       capturedAt: now,
       primaryDataUrl,
       secondaryDataUrl,
-      hasDisappearingAnomaly,
+      hasDisappearingAnomaly: isDisappearing,
       openCount: 0,
+      ...(clueMeta ? { clueId: clueMeta.id, clueCaption: clueMeta.caption } : {}),
     };
     this.photos = [...this.photos, photo];
     return photo;

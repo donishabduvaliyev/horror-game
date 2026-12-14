@@ -43,4 +43,29 @@ describe('PhotoAnomalySystem', () => {
     expect(sys.isTargetFramed(cam, new THREE.Vector3(0, 1.4, -2))).toBe(true);
     expect(sys.isTargetFramed(cam, new THREE.Vector3(0, 1.4, 20))).toBe(false);
   });
+
+  it('captures permanent DSLR-only hidden clues without erasing them on gallery re-inspection', () => {
+    const sys = new PhotoAnomalySystem();
+    const hiddenPlane = new THREE.Object3D();
+    hiddenPlane.visible = false;
+
+    const photo = sys.capturePhoto(
+      () => (hiddenPlane.visible ? 'data:image/jpeg;hidden_clue_visible' : 'data:image/jpeg;blank'),
+      null,
+      'Hidden Evidence (DSLR Lens)',
+      hiddenPlane,
+      2000,
+      { id: 'clue_205_chalk', caption: 'Switch order 204 -> 205 -> 206' },
+    );
+
+    expect(hiddenPlane.visible).toBe(false);
+    expect(photo.hasDisappearingAnomaly).toBe(false);
+    expect(photo.clueId).toBe('clue_205_chalk');
+    expect(photo.clueCaption).toBe('Switch order 204 -> 205 -> 206');
+
+    const first = sys.markPhotoOpened(photo.id);
+    const second = sys.markPhotoOpened(photo.id);
+    expect(first?.displayUrl).toBe('data:image/jpeg;hidden_clue_visible');
+    expect(second?.displayUrl).toBe('data:image/jpeg;hidden_clue_visible');
+  });
 });

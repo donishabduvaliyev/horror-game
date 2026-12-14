@@ -29,6 +29,9 @@ export type GameEventMap = {
     revealed: boolean;
   };
   'pa:announcement': { text: string };
+  'rollcall:start': { durationMs: number; prompt: string };
+  'rollcall:resolved': { outcome: 'silent_dark' | 'moved_or_lit' | 'answered'; message: string };
+  'clue:discovered': { clueId: string; count: number; total: number; caption: string };
   'lighting:blackout': { durationMs: number };
   'substitute:visibility': { visible: boolean; position?: [number, number, number] };
   'drive:start': { durationMs: number };
@@ -42,6 +45,8 @@ export type GameEventMap = {
       | 'pa_chime'
       | 'pa_voice'
       | 'chair_scrape'
+      | 'chalk_scratch'
+      | 'heartbeat'
       | 'blackout'
       | 'drive_wipers';
   };

@@ -468,7 +468,8 @@ export async function buildChapter1Room(
     await factory.placeProp(root, 'corridor_window', [-4.38, 0.85, -1.5], -Math.PI / 2);
     await factory.placeProp(root, 'wall_radiator', [-4.30, 0, -1.5], -Math.PI / 2);
 
-    await factory.placeClassroomDeskGrid(root, colliders, 4, 5);
+    const studentChairs: THREE.Object3D[] = [];
+    await factory.placeClassroomDeskGrid(root, colliders, 4, 5, { chairsOut: studentChairs });
 
     // Hidden camera-only Anomaly Chair beside the Teacher's Desk
     const anomalyChair = await factory.placeProp(root, 'classroom_chair', [-0.85, 0, -3.05], Math.PI - 0.45);
@@ -492,6 +493,17 @@ export async function buildChapter1Room(
       lights,
       anomalyChairAnchor: anomalyChair,
       shotTargetZone: { id: 'classroom_204', center: new THREE.Vector3(0.2, 1.2, -2.8) },
+      occlusionSwap: {
+        zoneCenter: new THREE.Vector3(0.6, 0.8, 0.5),
+        chairs: studentChairs,
+        triggered: false,
+      },
+      photoOnlyClue: {
+        id: 'clue_204_chair',
+        object: anomalyChair,
+        center: new THREE.Vector3(-0.85, 0.8, -3.05),
+        caption: 'Extra chair beside teacher desk (visible only in camera)',
+      },
     };
   }
 

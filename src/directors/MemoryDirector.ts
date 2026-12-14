@@ -123,6 +123,32 @@ export class MemoryDirector {
     return ledger.staffMemoRead ? ledger : { ...ledger, staffMemoRead: true };
   }
 
+  static recordHiddenClue(ledger: PlayerActionLedger, clueId: string): PlayerActionLedger {
+    if (ledger.hiddenCluesFound.includes(clueId)) return ledger;
+    return {
+      ...ledger,
+      hiddenCluesFound: [...ledger.hiddenCluesFound, clueId],
+    };
+  }
+
+  static recordOcclusionSwap(ledger: PlayerActionLedger, roomId: RoomId): PlayerActionLedger {
+    if (ledger.occlusionSwapsTriggered.includes(roomId)) return ledger;
+    return {
+      ...ledger,
+      occlusionSwapsTriggered: [...ledger.occlusionSwapsTriggered, roomId],
+    };
+  }
+
+  static recordPaResponse(
+    ledger: PlayerActionLedger,
+    response: 'silent' | 'dark' | 'answered',
+  ): PlayerActionLedger {
+    return {
+      ...ledger,
+      paResponses: [...ledger.paResponses, response],
+    };
+  }
+
   /** Deterministically describe clean vs anomalous North Wing rooms at any loop depth 1..infinity. */
   static getInfiniteWingSpec(loopDepth: number): InfiniteWingSpec {
     const depth = Math.max(1, loopDepth);
@@ -266,7 +292,10 @@ export class MemoryDirector {
     if (ledger.paResponses.includes('answered')) {
       return 'B_PRESENT';
     }
-    if (ledger.alteredMasterRegister && ledger.archivalDecadesRead.length >= 4) {
+    if (
+      ledger.alteredMasterRegister &&
+      (ledger.archivalDecadesRead.length >= 4 || ledger.hiddenCluesFound.length >= 4)
+    ) {
       return 'C_NEW_TEACHER';
     }
     return 'A_DISMISSED';

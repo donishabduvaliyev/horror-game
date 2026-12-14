@@ -145,4 +145,48 @@ describe('Three Communicating Directors', () => {
     expect(unlock.state.layer).toBe(5);
     expect(new SpatialDirector().resolveDoor('infinite_corridor', 'inf_north_door', unlock.state)).toBe('attendance_hall');
   });
+
+  it('handles occlusion chair swaps, 4 DSLR hidden clues, and Live PA Roll-Call outcomes', () => {
+    const bus = new EventBus();
+    const events: string[] = [];
+    bus.on('clue:discovered', ({ count }) => events.push(`clue:${count}`));
+    bus.on('audio:cue', ({ cue }) => events.push(`cue:${cue}`));
+    bus.on('rollcall:start', () => events.push('rollcall:start'));
+    bus.on('rollcall:resolved', ({ outcome }) => events.push(`rollcall:${outcome}`));
+
+    const hd = new HorrorDirector(bus, createInitialGameState(100));
+
+    // Occlusion swap triggers once per room and respects cooldown
+    expect(hd.onOcclusionChairSwap('classroom_204', 1000)).toBe(true);
+    expect(hd.onOcclusionChairSwap('classroom_204', 20_000)).toBe(false);
+    expect(hd.onOcclusionChairSwap('classroom_205', 2000)).toBe(false);
+    expect(hd.onOcclusionChairSwap('classroom_205', 15_000)).toBe(true);
+    expect(events).toContain('cue:chair_scrape');
+
+    // 4 hidden clues unlock Ending C path when register altered
+    ['clue_204_chair', 'clue_205_chalk', 'clue_206_code', 'clue_faculty_date'].forEach((id) => {
+      hd.onHiddenClueDiscovered(id, `Caption ${id}`, 16_000);
+    });
+    expect(hd.getState().ledger.hiddenCluesFound).toHaveLength(4);
+    expect(events).toContain('clue:4');
+    expect(
+      MemoryDirector.evaluateEnding({ ...hd.getState().ledger, alteredMasterRegister: true }),
+    ).toBe('C_NEW_TEACHER');
+
+    // Live Roll-Call freeze/darkness test outcomes
+    hd.triggerRollCallTest(20_000, 6500);
+    expect(events).toContain('rollcall:start');
+    hd.resolveRollCallTest('silent_dark', 26_500);
+    expect(hd.getState().ledger.paResponses).toContain('dark');
+    expect(events).toContain('rollcall:silent_dark');
+
+    hd.triggerRollCallTest(30_000, 6500);
+    hd.resolveRollCallTest('moved_or_lit', 36_500);
+    expect(events).toContain('rollcall:moved_or_lit');
+
+    hd.triggerRollCallTest(40_000, 6500);
+    hd.resolveRollCallTest('answered', 41_000);
+    expect(events).toContain('rollcall:answered');
+    expect(MemoryDirector.evaluateEnding(hd.getState().ledger)).toBe('B_PRESENT');
+  });
 });

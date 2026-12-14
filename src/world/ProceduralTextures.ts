@@ -484,4 +484,29 @@ export class ProceduralTextures {
 
     return finalizeTexture(key, canvas, 1, 1, true);
   }
+
+  static createHiddenClueOverlay(lines: readonly string[], tint = '#e0be8d'): THREE.CanvasTexture {
+    const key = `hidden_clue:${lines.join('|')}:${tint}`;
+    const cached = textureCache.get(key);
+    if (cached) return cached;
+
+    const [canvas, ctx] = createCanvas(512, 256);
+    ctx.clearRect(0, 0, 512, 256);
+    ctx.fillStyle = 'rgba(10, 12, 11, 0.72)';
+    ctx.fillRect(16, 20, 480, 216);
+    ctx.strokeStyle = tint;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(22, 26, 468, 204);
+
+    ctx.fillStyle = tint;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    lines.forEach((line, i) => {
+      ctx.font = i === 0 ? 'bold 26px monospace' : 'bold 34px Georgia, serif';
+      const y = lines.length === 1 ? 128 : 88 + i * 74;
+      ctx.fillText(line, 256, y);
+    });
+
+    return finalizeTexture(key, canvas, 1, 1, true);
+  }
 }

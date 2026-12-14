@@ -13,6 +13,7 @@ export interface InputCallbacks {
   onShutter: () => void;
   onToggleGallery: () => void;
   onTogglePhone: () => void;
+  onAnswerRollCall?: () => void;
 }
 
 export class InputController {
@@ -95,6 +96,7 @@ export class InputController {
       if (e.code === 'KeyF' || e.code === 'Digit3') this.callbacks.onToggleFlashlight();
       if (e.code === 'KeyC' || e.code === 'Digit2') this.callbacks.onToggleViewfinder();
       if (e.code === 'KeyP') this.callbacks.onTogglePhone();
+      if (e.code === 'KeyY') this.callbacks.onAnswerRollCall?.();
       if (e.code === 'Tab') {
         e.preventDefault();
         this.callbacks.onToggleGallery();

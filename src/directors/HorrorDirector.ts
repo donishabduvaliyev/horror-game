@@ -290,6 +290,96 @@ export class HorrorDirector {
     };
   }
 
+  onHiddenClueDiscovered(
+    clueId: string,
+    caption: string,
+    now = Date.now(),
+  ): GameStateSnapshot {
+    if (this.state.ledger.hiddenCluesFound.includes(clueId)) return this.state;
+    const ledger = MemoryDirector.recordHiddenClue(this.state.ledger, clueId);
+    const next: GameStateSnapshot = {
+      ...this.state,
+      tension: Math.min(96, this.state.tension + 5),
+      ledger,
+      updatedAt: now,
+    };
+    this.setState(next);
+    this.bus.emit('clue:discovered', {
+      clueId,
+      count: ledger.hiddenCluesFound.length,
+      total: 4,
+      caption,
+    });
+    return next;
+  }
+
+  onOcclusionChairSwap(roomId: RoomId, now = Date.now()): boolean {
+    if (this.state.ledger.occlusionSwapsTriggered.includes(roomId)) return false;
+    if (this.state.lastHorrorEventAtMs !== 0 && !this.canTriggerMinorEvent(now)) return false;
+    const ledger = MemoryDirector.recordOcclusionSwap(this.state.ledger, roomId);
+    const next: GameStateSnapshot = {
+      ...this.state,
+      tension: Math.min(94, this.state.tension + 8),
+      lastHorrorEventAtMs: now,
+      ledger,
+      updatedAt: now,
+    };
+    this.setState(next);
+    this.bus.emit('audio:cue', { cue: 'chair_scrape' });
+    return true;
+  }
+
+  triggerRollCallTest(now = Date.now(), durationMs = 6500): GameStateSnapshot {
+    const next: GameStateSnapshot = {
+      ...this.state,
+      tension: Math.max(this.state.tension, 68),
+      lastHorrorEventAtMs: now,
+      updatedAt: now,
+    };
+    this.setState(next);
+    this.bus.emit('audio:cue', { cue: 'pa_chime' });
+    this.bus.emit('audio:cue', { cue: 'pa_voice' });
+    this.bus.emit('rollcall:start', {
+      durationMs,
+      prompt: 'Final bell. Homeroom check... Mercer, Daniel?',
+    });
+    return next;
+  }
+
+  resolveRollCallTest(
+    outcome: 'silent_dark' | 'moved_or_lit' | 'answered',
+    now = Date.now(),
+  ): GameStateSnapshot {
+    const mapped =
+      outcome === 'silent_dark' ? 'dark' : outcome === 'answered' ? 'answered' : 'silent';
+    const ledger = MemoryDirector.recordPaResponse(this.state.ledger, mapped);
+    const tensionDelta = outcome === 'silent_dark' ? -10 : outcome === 'answered' ? 20 : 14;
+    const next: GameStateSnapshot = {
+      ...this.state,
+      tension: Math.max(10, Math.min(98, this.state.tension + tensionDelta)),
+      lastHorrorEventAtMs: now,
+      ledger,
+      updatedAt: now,
+    };
+    this.setState(next);
+
+    if (outcome !== 'silent_dark') {
+      this.bus.emit('audio:cue', { cue: 'blackout' });
+      this.bus.emit('lighting:blackout', { durationMs: 380 });
+      this.bus.emit('audio:cue', { cue: 'chair_scrape' });
+    }
+
+    const message =
+      outcome === 'silent_dark'
+        ? 'The PA speaker clicks dead. Staying still in the dark saved you.'
+        : outcome === 'answered'
+          ? 'You answered when your name was called. Something in the hall just marked you PRESENT.'
+          : 'You moved or left your flashlight on — something heard you in the corridor.';
+
+    this.bus.emit('rollcall:resolved', { outcome, message });
+    return next;
+  }
+
   /** Guard minor atmospheric scares against violating the silence budget. */
   canTriggerMinorEvent(now: number): boolean {
     return now - this.state.lastHorrorEventAtMs >= HorrorDirector.MIN_MINOR_COOLDOWN_MS;

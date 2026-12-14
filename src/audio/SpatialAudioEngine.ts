@@ -117,6 +117,8 @@ export class SpatialAudioEngine {
       | 'pa_chime'
       | 'pa_voice'
       | 'chair_scrape'
+      | 'chalk_scratch'
+      | 'heartbeat'
       | 'blackout'
       | 'drive_wipers',
   ): void {
@@ -224,6 +226,60 @@ export class SpatialAudioEngine {
         osc.connect(g).connect(this.ctx.destination);
         osc.start(t + offset);
         osc.stop(t + offset + 0.5);
+      });
+      return;
+    }
+
+    if (cue === 'chair_scrape') {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      const bp = this.ctx.createBiquadFilter();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(260, t);
+      osc.frequency.exponentialRampToValueAtTime(115, t + 0.42);
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(620, t);
+      bp.Q.value = 3.2;
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.09, t + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.44);
+      osc.connect(bp).connect(g).connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.46);
+      return;
+    }
+
+    if (cue === 'chalk_scratch') {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      const hp = this.ctx.createBiquadFilter();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(2400, t);
+      osc.frequency.linearRampToValueAtTime(1750, t + 0.25);
+      hp.type = 'highpass';
+      hp.frequency.value = 1600;
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.032, t + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + 0.34);
+      osc.connect(hp).connect(g).connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.36);
+      return;
+    }
+
+    if (cue === 'heartbeat') {
+      [0, 0.22].forEach((offset, idx) => {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(idx === 0 ? 58 : 48, t + offset);
+        osc.frequency.exponentialRampToValueAtTime(30, t + offset + 0.14);
+        g.gain.setValueAtTime(idx === 0 ? 0.14 : 0.10, t + offset);
+        g.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.16);
+        osc.connect(g).connect(this.ctx.destination);
+        osc.start(t + offset);
+        osc.stop(t + offset + 0.18);
       });
       return;
     }

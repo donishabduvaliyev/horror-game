@@ -105,7 +105,24 @@ export async function buildExpandedSchoolRoom(
     await factory.placeProp(root, 'corridor_window', [4.18, 0.85, -0.4], Math.PI / 2);
     await factory.placeProp(root, 'wall_radiator', [4.08, 0, -0.4], Math.PI / 2);
 
-    await factory.placeClassroomDeskGrid(root, colliders, 3, 3, { layout: 'seminar' });
+    const studentChairs: THREE.Object3D[] = [];
+    await factory.placeClassroomDeskGrid(root, colliders, 3, 3, {
+      layout: 'seminar',
+      chairsOut: studentChairs,
+    });
+
+    // Camera-only hidden clue on chalkboard
+    const clue205 = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.85, 0.92),
+      new THREE.MeshBasicMaterial({
+        map: ProceduralTextures.createHiddenClueOverlay(['SWITCH ORDER:', '204 -> 205 -> 206']),
+        transparent: true,
+      }),
+    );
+    clue205.position.set(0, 1.65, -3.925);
+    clue205.visible = false;
+    clue205.userData.ownedByRoom = true;
+    root.add(clue205);
 
     const exitDoor = await placeFramedDoor(factory, root, [4.18, 0, 2.5], -Math.PI / 2);
     interactables.push({
@@ -123,6 +140,22 @@ export async function buildExpandedSchoolRoom(
       spawn: new THREE.Vector3(3.15, 1.65, 2.5),
       spawnYaw: 0.62,
       lights,
+      occlusionSwap: {
+        zoneCenter: new THREE.Vector3(0, 0.8, 0.6),
+        chairs: studentChairs,
+        triggered: false,
+      },
+      photoOnlyClue: {
+        id: 'clue_205_chalk',
+        object: clue205,
+        center: new THREE.Vector3(0, 1.65, -3.925),
+        caption: 'Hidden chalk note: Switch order 204 -> 205 -> 206',
+      },
+      windowPeekAnchor: {
+        position: [4.85, 0, -0.4],
+        yaw: Math.PI / 2,
+        windowCenter: new THREE.Vector3(4.18, 1.5, -0.4),
+      },
     };
   }
 
@@ -158,7 +191,25 @@ export async function buildExpandedSchoolRoom(
     await factory.placeProp(root, 'locker_bank', [0.35, 0, 3.88], 0);
     colliders.push({ minX: -1.4, maxX: 0.95, minZ: 3.62, maxZ: 4.15 });
 
-    await factory.placeClassroomDeskGrid(root, colliders, 4, 2, { layout: 'exam' });
+    const studentChairs: THREE.Object3D[] = [];
+    await factory.placeClassroomDeskGrid(root, colliders, 4, 2, {
+      layout: 'exam',
+      chairsOut: studentChairs,
+    });
+
+    // Camera-only hidden clue etched above the South lockers
+    const clue206 = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.9, 0.95),
+      new THREE.MeshBasicMaterial({
+        map: ProceduralTextures.createHiddenClueOverlay(['ARCHIVAL DECADES:', '1968 · 1979 · 1988 · 1994']),
+        transparent: true,
+      }),
+    );
+    clue206.position.set(0, 2.35, 3.85);
+    clue206.rotation.y = Math.PI;
+    clue206.visible = false;
+    clue206.userData.ownedByRoom = true;
+    root.add(clue206);
 
     const exitDoor = await placeFramedDoor(factory, root, [-4.08, 0, 2.5], Math.PI / 2);
     interactables.push({
@@ -176,6 +227,17 @@ export async function buildExpandedSchoolRoom(
       spawn: new THREE.Vector3(-3.05, 1.65, 2.5),
       spawnYaw: -0.60,
       lights,
+      occlusionSwap: {
+        zoneCenter: new THREE.Vector3(0.1, 0.8, 0.5),
+        chairs: studentChairs,
+        triggered: false,
+      },
+      photoOnlyClue: {
+        id: 'clue_206_code',
+        object: clue206,
+        center: new THREE.Vector3(0, 2.35, 3.85),
+        caption: 'Hidden inscription: 1968 · 1979 · 1988 · 1994',
+      },
     };
   }
 
@@ -235,6 +297,22 @@ export async function buildExpandedSchoolRoom(
       kind: 'breaker',
     });
 
+    // Camera-only red-ink hidden clue pinned over the Faculty bulletin board
+    const clueFaculty = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.4, 0.72),
+      new THREE.MeshBasicMaterial({
+        map: ProceduralTextures.createHiddenClueOverlay(
+          ['ROLL CALL PROTOCOL:', 'KILL LIGHT · DO NOT ANSWER'],
+          '#e27676',
+        ),
+        transparent: true,
+      }),
+    );
+    clueFaculty.position.set(1.5, 1.55, -3.02);
+    clueFaculty.visible = false;
+    clueFaculty.userData.ownedByRoom = true;
+    root.add(clueFaculty);
+
     const exitDoor = await placeFramedDoor(factory, root, [3.28, 0, 1.6], -Math.PI / 2);
     interactables.push({
       id: 'exit_faculty',
@@ -251,6 +329,12 @@ export async function buildExpandedSchoolRoom(
       spawn: new THREE.Vector3(2.25, 1.65, 1.6),
       spawnYaw: Math.PI / 2,
       lights,
+      photoOnlyClue: {
+        id: 'clue_faculty_date',
+        object: clueFaculty,
+        center: new THREE.Vector3(1.5, 1.55, -3.02),
+        caption: 'Red-ink warning: Turn off flashlight and never answer roll call',
+      },
     };
   }
 

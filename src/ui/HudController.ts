@@ -17,6 +17,7 @@ export class HudController {
   private readonly driveOverlay: HTMLDivElement;
   private readonly modalOverlay: HTMLDivElement;
   private readonly paBanner: HTMLDivElement;
+  private readonly rollCallBanner: HTMLDivElement;
   private readonly endScreen: HTMLDivElement;
   private toastTimer: number | null = null;
 
@@ -32,6 +33,7 @@ export class HudController {
       onOpenPhoto: (photoId: string) => string | null;
       getPhotos: () => readonly CapturedPhoto[];
       getShotList: () => Array<{ id: ShotTargetId; label: string; done: boolean }>;
+      getHiddenCluesCount?: () => number;
     },
   ) {
     this.root = root;
@@ -77,6 +79,7 @@ export class HudController {
     `;
 
     this.paBanner = this.el('div', 'tla-pa hidden');
+    this.rollCallBanner = this.el('div', 'tla-rollcall hidden');
     this.modalOverlay = this.el('div', 'tla-modal hidden');
     this.endScreen = this.el('div', 'tla-end hidden');
 
@@ -114,6 +117,7 @@ export class HudController {
       this.flashOverlay,
       this.driveOverlay,
       this.paBanner,
+      this.rollCallBanner,
       this.modalOverlay,
       this.endScreen,
       this.startOverlay,
@@ -174,6 +178,24 @@ export class HudController {
       setTimeout(() => this.paBanner.classList.add('hidden'), 6500);
     });
 
+    bus.on('rollcall:start', ({ durationMs, prompt }) => {
+      this.rollCallBanner.innerHTML = `
+        <div class="tla-rc-title">PA ROLL CALL: "${prompt}"</div>
+        <div class="tla-rc-hint">[Y] Answer "Present" · OR Turn OFF Flashlight [F] &amp; Stand Still</div>
+        <div class="tla-rc-track"><div class="tla-rc-fill" style="animation-duration:${durationMs}ms"></div></div>
+      `;
+      this.rollCallBanner.classList.remove('hidden');
+    });
+
+    bus.on('rollcall:resolved', ({ message }) => {
+      this.rollCallBanner.classList.add('hidden');
+      this.showToast(message);
+    });
+
+    bus.on('clue:discovered', ({ caption, count, total }) => {
+      this.showToast(`DSLR Truth Lens (${count}/${total}): ${caption}`);
+    });
+
     bus.on('register:open', ({ entries, line21Text, revealed }) => {
       this.renderRegisterModal(entries, line21Text, revealed, callbacks.onCloseModal);
     });
@@ -185,9 +207,10 @@ export class HudController {
       }
       this.renderGalleryModal(
         callbacks.getShotList(),
-        callbacks.getPhotos(),
+        callbacks.getPhotos,
         callbacks.onOpenPhoto,
         callbacks.onCloseModal,
+        callbacks.getHiddenCluesCount?.() ?? 0,
       );
     });
 
@@ -257,14 +280,16 @@ export class HudController {
 
   private renderGalleryModal(
     shotList: Array<{ id: ShotTargetId; label: string; done: boolean }>,
-    photos: readonly CapturedPhoto[],
+    getPhotos: () => readonly CapturedPhoto[],
     onOpenPhoto: (id: string) => string | null,
     onClose: () => void,
+    hiddenCluesCount: number,
   ): void {
+    const photos = getPhotos();
     this.modalOverlay.innerHTML = `
       <div class="tla-gallery">
         <div class="tla-gallery-hdr">
-          <span>FIELD CLIPBOARD — HALCYON DEMOLITION SURVEY</span>
+          <span>FIELD CLIPBOARD — HALCYON DEMOLITION SURVEY <em class="tla-clue-badge">Hidden Clues: ${hiddenCluesCount}/4</em></span>
           <button class="tla-close-btn">Resume [Tab]</button>
         </div>
         <div class="tla-shotlist">
@@ -284,7 +309,7 @@ export class HudController {
                     (p) => `
                 <div class="tla-photo-card" data-photo-id="${p.id}">
                   <img src="${p.hasDisappearingAnomaly && p.openCount >= 2 ? p.secondaryDataUrl : p.primaryDataUrl}" alt="${p.label}" />
-                  <div class="tla-photo-cap">${p.label}</div>
+                  <div class="tla-photo-cap">${p.label}${p.clueCaption ? ' · [CLUE]' : ''}</div>
                 </div>`,
                   )
                   .join('')
@@ -301,11 +326,19 @@ export class HudController {
         const id = card.getAttribute('data-photo-id');
         if (!id) return;
         const url = onOpenPhoto(id);
+        const updated = getPhotos().find((x) => x.id === id);
         const preview = this.modalOverlay.querySelector('#tla-photo-preview');
         const img = card.querySelector('img');
         if (url && img) img.src = url;
         if (url && preview) {
-          preview.innerHTML = `<img src="${url}" alt="Inspected photograph" />`;
+          const disappeared =
+            updated && updated.hasDisappearingAnomaly && updated.openCount >= 2;
+          const note = disappeared
+            ? 'Wait — the extra chair beside the desk is gone now.'
+            : updated?.clueCaption ?? '';
+          preview.innerHTML = `<img src="${url}" alt="Inspected photograph" />${
+            note ? `<div class="tla-photo-note">${note}</div>` : ''
+          }`;
           preview.classList.remove('hidden');
         }
       });
@@ -351,6 +384,14 @@ export class HudController {
       .tla-drive { position: fixed; inset: 0; z-index: 20; background: #040507; display: flex; align-items: center; justify-content: center; }
       .tla-drive-text { color: #9ea5ad; font-size: 14px; letter-spacing: 0.06em; }
       .tla-pa { position: fixed; top: 74px; left: 50%; transform: translateX(-50%); background: rgba(15,17,19,0.92); border: 1px solid #6b7b76; padding: 10px 18px; font-size: 13px; color: #dbe2dc; letter-spacing: 0.04em; }
+      .tla-rollcall { position: fixed; top: 76px; left: 50%; transform: translateX(-50%); width: min(500px, 90vw); background: rgba(18,12,13,0.94); border: 1px solid #a84e4e; border-radius: 5px; padding: 12px 16px; text-align: center; }
+      .tla-rc-title { font-size: 14px; font-weight: 600; color: #f0d7d7; letter-spacing: 0.04em; }
+      .tla-rc-hint { margin-top: 5px; font-size: 12px; color: #c7b27c; font-family: monospace; }
+      .tla-rc-track { margin-top: 9px; height: 4px; background: rgba(255,255,255,0.12); overflow: hidden; border-radius: 2px; }
+      .tla-rc-fill { width: 100%; height: 100%; background: #c94c4c; transform-origin: left center; animation: tlaBar 6500ms linear forwards; }
+      @keyframes tlaBar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+      .tla-clue-badge { font-style: normal; margin-left: 10px; padding: 3px 8px; border-radius: 4px; background: #212925; border: 1px solid #4f6b5b; color: #a8d4b4; font-size: 11px; font-family: monospace; }
+      .tla-photo-note { margin-top: 8px; font-size: 13px; color: #d9b589; font-style: italic; }
       .tla-modal { position: fixed; inset: 0; z-index: 15; background: rgba(5,6,8,0.82); display: flex; align-items: center; justify-content: center; pointer-events: auto; }
       .tla-gallery, .tla-ledger { width: min(820px, 92vw); max-height: 88vh; overflow: auto; background: #141618; border: 1px solid #32363a; padding: 20px; border-radius: 6px; }
       .tla-ledger { background: #dfd7c2; color: #1f1d19; font-family: Georgia, serif; }

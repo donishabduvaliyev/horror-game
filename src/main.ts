@@ -64,6 +64,27 @@ async function bootstrap(): Promise<void> {
   let chapterEnded = false;
   let blackoutArmed = false;
   let focusedTargetId: string | null = null;
+  let windowPeekActive = false;
+  const rollCallState = {
+    active: false,
+    startedAt: 0,
+    anchorPos: new THREE.Vector3(),
+    movedTooMuch: false,
+    timerId: null as number | null,
+    triggerDelayId: null as number | null,
+  };
+
+  function clearRollCallTimers(): void {
+    if (rollCallState.triggerDelayId !== null) {
+      window.clearTimeout(rollCallState.triggerDelayId);
+      rollCallState.triggerDelayId = null;
+    }
+    if (rollCallState.timerId !== null) {
+      window.clearTimeout(rollCallState.timerId);
+      rollCallState.timerId = null;
+    }
+    rollCallState.active = false;
+  }
 
   function closeViewfinder(): void {
     if (!viewfinderOpen) return;
@@ -129,6 +150,12 @@ async function bootstrap(): Promise<void> {
       if (!started || inDriveTransition || chapterEnded) return;
       phoneVisible = !phoneVisible;
       bus.emit('phone:toggle', { open: phoneVisible });
+    },
+    onAnswerRollCall: () => {
+      if (!started || !rollCallState.active || chapterEnded) return;
+      clearRollCallTimers();
+      horrorDirector.resolveRollCallTest('answered');
+      saveStore.saveState(horrorDirector.getState());
     },
   });
   input.setFrozen(true);
@@ -203,9 +230,12 @@ async function bootstrap(): Promise<void> {
     },
     getPhotos: () => photoSystem.getPhotos(),
     getShotList: () => photoSystem.getShotListStatus(horrorDirector.getState().ledger.photographedTargets),
+    getHiddenCluesCount: () => horrorDirector.getState().ledger.hiddenCluesFound.length,
   });
 
   async function enterRoom(roomId: RoomId, fromDoorId: string | null = null, persist = true): Promise<void> {
+    clearRollCallTimers();
+    windowPeekActive = false;
     if (activeRoom) {
       scene.remove(activeRoom.root);
       RoomFactory.disposeRoomGroup(activeRoom.root);
@@ -258,8 +288,17 @@ async function bootstrap(): Promise<void> {
     const showInfiniteSub =
       roomId === 'infinite_corridor' && delta.infiniteAnomaly === 'substitute_far';
     const showAttendanceSub = roomId === 'attendance_hall';
+    const showWindowPeek =
+      Boolean(activeRoom.windowPeekAnchor) && (latest.layer >= 2 || latest.tension >= 25);
 
-    if ((showMainCorridorSub || showInfiniteSub || showAttendanceSub) && activeRoom.substituteAnchor) {
+    if (showWindowPeek && activeRoom.windowPeekAnchor) {
+      windowPeekActive = true;
+      substitute.setSighting(
+        true,
+        activeRoom.windowPeekAnchor.position,
+        activeRoom.windowPeekAnchor.yaw,
+      );
+    } else if ((showMainCorridorSub || showInfiniteSub || showAttendanceSub) && activeRoom.substituteAnchor) {
       const subYaw =
         roomId === 'main_corridor' && fromDoorId === 'back_from_archive'
           ? Math.PI
@@ -269,6 +308,33 @@ async function bootstrap(): Promise<void> {
       substitute.setSighting(true, activeRoom.substituteAnchor, subYaw);
     } else {
       substitute.setSighting(false);
+    }
+
+    const canTriggerRollCall =
+      started &&
+      !modalOpen &&
+      !chapterEnded &&
+      latest.ledger.paResponses.length < 2 &&
+      (roomId === 'faculty_office' ||
+        (roomId === 'infinite_corridor' && latest.ledger.loopDepth >= 2 && latest.ledger.paResponses.length === 0));
+    if (canTriggerRollCall) {
+      rollCallState.triggerDelayId = window.setTimeout(() => {
+        rollCallState.triggerDelayId = null;
+        if (!started || modalOpen || chapterEnded || rollCallState.active) return;
+        rollCallState.active = true;
+        rollCallState.startedAt = performance.now();
+        rollCallState.anchorPos.copy(player.position);
+        rollCallState.movedTooMuch = false;
+        const durationMs = 6500;
+        horrorDirector.triggerRollCallTest(Date.now(), durationMs);
+        rollCallState.timerId = window.setTimeout(() => {
+          const passed = !player.isFlashlightOn() && !rollCallState.movedTooMuch;
+          rollCallState.active = false;
+          rollCallState.timerId = null;
+          horrorDirector.resolveRollCallTest(passed ? 'silent_dark' : 'moved_or_lit');
+          saveStore.saveState(horrorDirector.getState());
+        }, durationMs);
+      }, 2400);
     }
 
     if (persist) {
@@ -412,17 +478,35 @@ async function bootstrap(): Promise<void> {
       matched === 'classroom_204' &&
       !stateBefore.ledger.photographedTargets.includes('classroom_204');
 
+    const clue = activeRoom.photoOnlyClue;
+    const clueMatched =
+      Boolean(clue) &&
+      (isFirst204 || photoSystem.isTargetFramed(camera, clue!.center, 11));
+
+    const anomalyObj = isFirst204
+      ? activeRoom.anomalyChairAnchor
+      : clueMatched
+        ? clue!.object
+        : undefined;
+    const clueMeta = clueMatched && clue ? { id: clue.id, caption: clue.caption } : undefined;
+    const finalLabel = matched ? label : clueMatched ? 'Hidden Evidence (DSLR Lens)' : label;
+
     const captured = photoSystem.capturePhoto(
       () => {
         renderer.render(scene, camera);
         return canvas.toDataURL('image/jpeg', 0.88);
       },
       matched,
-      label,
-      isFirst204 ? activeRoom.anomalyChairAnchor : undefined,
+      finalLabel,
+      anomalyObj,
+      Date.now(),
+      clueMeta,
     );
 
     horrorDirector.onPhotoCaptured(captured.id, matched);
+    if (clueMatched && clue) {
+      horrorDirector.onHiddenClueDiscovered(clue.id, clue.caption);
+    }
     emitInventory();
     await saveStore.savePhoto(captured);
     saveStore.saveState(horrorDirector.getState());
@@ -483,6 +567,50 @@ async function bootstrap(): Promise<void> {
       }
 
       const st = horrorDirector.getState();
+
+      // Occlusion swap: silently spin all classroom chairs around while player's back is turned
+      if (
+        activeRoom.occlusionSwap &&
+        !activeRoom.occlusionSwap.triggered &&
+        player.position.z < -1.0
+      ) {
+        const toZone = new THREE.Vector2(
+          activeRoom.occlusionSwap.zoneCenter.x - player.position.x,
+          activeRoom.occlusionSwap.zoneCenter.z - player.position.z,
+        );
+        if (
+          spatialDirector.isZoneOccluded(player.getForwardXZ(), toZone) &&
+          horrorDirector.onOcclusionChairSwap(st.currentRoom, now)
+        ) {
+          activeRoom.occlusionSwap.triggered = true;
+          for (const chair of activeRoom.occlusionSwap.chairs) {
+            chair.rotation.y += Math.PI;
+          }
+          saveStore.saveState(horrorDirector.getState());
+        }
+      }
+
+      // Interior corridor window peek vanish when approached or looked away from
+      if (windowPeekActive && activeRoom.windowPeekAnchor && substitute.group.visible) {
+        const wc = activeRoom.windowPeekAnchor.windowCenter;
+        const toWin = new THREE.Vector2(wc.x - player.position.x, wc.z - player.position.z);
+        if (
+          player.position.distanceTo(wc) < 2.25 ||
+          spatialDirector.isZoneOccluded(player.getForwardXZ(), toWin)
+        ) {
+          windowPeekActive = false;
+          substitute.setSighting(false);
+          bus.emit('audio:cue', { cue: 'chalk_scratch' });
+        }
+      }
+
+      // Roll-call freeze check (1.2s grace window so player can halt & turn off flashlight)
+      if (rollCallState.active && now - rollCallState.startedAt > 1200) {
+        if (player.position.distanceTo(rollCallState.anchorPos) > 0.45) {
+          rollCallState.movedTooMuch = true;
+        }
+      }
+
       if (
         st.currentRoom === 'main_corridor' &&
         st.beat === 'PA_ANNOUNCEMENT' &&

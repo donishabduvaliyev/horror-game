@@ -49,6 +49,8 @@ export interface PlayerActionLedger {
   readonly loopDepth: number;
   readonly loopProgress: number;
   readonly staffMemoRead: boolean;
+  readonly hiddenCluesFound: readonly string[];
+  readonly occlusionSwapsTriggered: readonly RoomId[];
 }
 
 export interface GameStateSnapshot {
@@ -91,6 +93,8 @@ export function createInitialGameState(now = Date.now()): GameStateSnapshot {
       loopDepth: 0,
       loopProgress: 0,
       staffMemoRead: false,
+      hiddenCluesFound: [],
+      occlusionSwapsTriggered: [],
     },
     updatedAt: now,
   };
