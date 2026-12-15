@@ -148,12 +148,18 @@ def _match_bone(arm_obj: bpy.types.Object, candidates: tuple[str, ...]) -> str |
 def _resolve_humanoid_bones(arm_obj: bpy.types.Object) -> dict[str, str | None]:
     return {
         "root": _match_bone(arm_obj, ("hips", "root", "pelvis", "mixamorig:hips")),
-        "spine": _match_bone(arm_obj, ("spine2", "chest", "upperchest", "spine1", "spine")),
+        "spine_lower": _match_bone(arm_obj, ("spinelower", "spine", "abdomen")),
+        "spine": _match_bone(arm_obj, ("spineupper", "spine2", "chest", "upperchest", "spine1", "spine")),
         "neck": _match_bone(arm_obj, ("neck", "neck1")),
         "head": _match_bone(arm_obj, ("head",)),
-        "arm_r": _match_bone(arm_obj, ("rightarm", "armr", "upperarm_r", "upper_arm.r", "r_upperarm", "shoulder.r")),
-        "forearm_r": _match_bone(arm_obj, ("rightforearm", "forearm_r", "lower_arm.r", "r_forearm")),
-        "arm_l": _match_bone(arm_obj, ("leftarm", "arml", "upperarm_l", "upper_arm.l", "l_upperarm", "shoulder.l")),
+        "arm_r": _match_bone(arm_obj, ("upperarmr", "rightarm", "armr", "upperarm_r", "upper_arm.r", "r_upperarm", "shoulder.r")),
+        "forearm_r": _match_bone(arm_obj, ("forearmr", "rightforearm", "forearm_r", "lower_arm.r", "r_forearm")),
+        "hand_r": _match_bone(arm_obj, ("handr", "righthand", "hand_r")),
+        "arm_l": _match_bone(arm_obj, ("upperarml", "leftarm", "arml", "upperarm_l", "upper_arm.l", "l_upperarm", "shoulder.l")),
+        "forearm_l": _match_bone(arm_obj, ("forearml", "leftforearm", "forearm_l", "lower_arm.l", "l_forearm")),
+        "hand_l": _match_bone(arm_obj, ("handl", "lefthand", "hand_l")),
+        "leg_r": _match_bone(arm_obj, ("legr", "rightupleg", "thigh_r")),
+        "leg_l": _match_bone(arm_obj, ("legl", "leftupleg", "thigh_l")),
     }
 
 
@@ -220,53 +226,77 @@ def _add_badge_prop(arm_obj: bpy.types.Object | None, mesh_objs: list[bpy.types.
     return badge
 
 
-def _add_jaw_open_shape_key(primary_mesh: bpy.types.Object, mins: Vector, maxs: Vector) -> bool:
-    """Create smooth 'JawOpen' shape key displacing lower-jaw/chin vertices downward."""
+def _add_facial_horror_shape_keys(primary_mesh: bpy.types.Object, mins: Vector, maxs: Vector) -> list[str]:
+    """Create 'JawOpen' (deep shrieking drop) and 'ScreamSplit' (vertical head fissure widening) morph targets."""
     me = primary_mesh.data
     if me.shape_keys is None:
         primary_mesh.shape_key_add(name="Basis", from_mix=False)
-    if "JawOpen" in me.shape_keys.key_blocks:
-        primary_mesh.shape_key_remove(me.shape_keys.key_blocks["JawOpen"])
+    for kname in ("JawOpen", "ScreamSplit"):
+        if kname in me.shape_keys.key_blocks:
+            primary_mesh.shape_key_remove(me.shape_keys.key_blocks[kname])
 
     jaw = primary_mesh.shape_key_add(name="JawOpen", from_mix=False)
+    split = primary_mesh.shape_key_add(name="ScreamSplit", from_mix=False)
+
     h = max(0.5, maxs.z - mins.z)
     cx = (mins.x + maxs.x) * 0.5
     cy = (mins.y + maxs.y) * 0.5
     mw = primary_mesh.matrix_world
     mw_inv_rot = mw.to_3x3().inverted()
 
-    moved = 0
+    jaw_moved = 0
+    split_moved = 0
     for i, v in enumerate(me.vertices):
         wv = mw @ v.co
         rel_z = (wv.z - mins.z) / h
-        if 0.840 <= rel_z <= 0.912 and wv.y > cy + 0.008 and abs(wv.x - cx) < 0.090:
-            # Smooth bell falloff across jaw band
-            u_z = 1.0 - abs((rel_z - 0.872) / 0.038)
-            u_x = 1.0 - abs((wv.x - cx) / 0.090)
+        dx = wv.x - cx
+
+        # JawOpen: pull lower jaw/chin violently downward & slightly forward
+        if 0.815 <= rel_z <= 0.898 and wv.y > cy + 0.006 and abs(dx) < 0.098:
+            u_z = 1.0 - abs((rel_z - 0.855) / 0.044)
+            u_x = 1.0 - abs(dx / 0.098)
             w = max(0.0, min(1.0, u_z)) * max(0.0, min(1.0, u_x))
             if w > 0.02:
-                delta_w = Vector((0.0, -0.014 * w, -0.044 * w))
+                delta_w = Vector((0.0, 0.020 * w, -0.086 * w))
                 jaw.data[i].co = v.co + (mw_inv_rot @ delta_w)
-                moved += 1
-    return moved > 0
+                jaw_moved += 1
+
+        # ScreamSplit: widen vertical eyeless skull fissure & pull upper snarl upward
+        if 0.865 <= rel_z <= 0.968 and wv.y > cy + 0.008 and 0.004 < abs(dx) < 0.110:
+            u_z = 1.0 - abs((rel_z - 0.916) / 0.052)
+            u_x = 1.0 - abs(dx / 0.110)
+            w = max(0.0, min(1.0, u_z)) * max(0.0, min(1.0, u_x))
+            if w > 0.02:
+                side = 1.0 if dx > 0 else -1.0
+                delta_w = Vector((side * 0.026 * w, 0.008 * w, 0.016 * w))
+                split.data[i].co = v.co + (mw_inv_rot @ delta_w)
+                split_moved += 1
+
+    created: list[str] = []
+    if jaw_moved > 0:
+        created.append("JawOpen")
+    if split_moved > 0:
+        created.append("ScreamSplit")
+    return created
 
 
 def _probe_arm_forward_euler(
     arm_obj: bpy.types.Object,
     arm_bone_name: str,
-    child_target_name: str | None,
-) -> tuple[tuple[float, float, float], list[float]]:
-    """Search Euler angles so the right arm/clawed hand swings strongly toward +Y and up into the 48deg close-up FOV."""
+    forearm_bone_name: str | None,
+    hand_bone_name: str | None,
+) -> tuple[tuple[float, float, float], tuple[float, float, float], list[float]]:
+    """Find UpperArm + ForeArm Euler angles bringing the clawed HandR smoothly forward into the 48deg close-up FOV."""
     pb = arm_obj.pose.bones[arm_bone_name]
-    probe_name = child_target_name or arm_bone_name
+    probe_name = hand_bone_name or forearm_bone_name or arm_bone_name
     pb.rotation_mode = "XYZ"
 
     best_euler = (math.radians(82.0), 0.0, 0.0)
     best_tail = [0.0, 0.0, 0.0]
     best_score = -1e9
-    angles_x = (-120.0, -95.0, -70.0, -45.0, 0.0, 45.0, 70.0, 95.0, 120.0)
-    angles_y = (-60.0, -30.0, 0.0, 30.0, 60.0)
-    angles_z = (-75.0, -50.0, -25.0, 0.0, 25.0, 50.0, 75.0)
+    angles_x = (-115.0, -90.0, -65.0, -40.0, 0.0, 40.0, 65.0, 90.0, 115.0)
+    angles_y = (-50.0, -25.0, 0.0, 25.0, 50.0)
+    angles_z = (-65.0, -40.0, 0.0, 40.0, 65.0)
     for ax in angles_x:
         for ay in angles_y:
             for az in angles_z:
@@ -277,14 +307,44 @@ def _probe_arm_forward_euler(
                 bpy.context.view_layer.update()
                 eval_arm = arm_obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
                 t = arm_obj.matrix_world @ eval_arm.pose.bones[probe_name].tail
-                score = t.y * 3.2 - abs(t.x - 0.16) * 2.2 - abs(t.z - 1.62) * 2.6
+                score = t.y * 3.1 - abs(t.x - 0.17) * 2.1 - abs(t.z - 1.60) * 2.5
                 if score > best_score:
                     best_score = score
                     best_euler = cand
                     best_tail = [round(float(t.x), 3), round(float(t.y), 3), round(float(t.z), 3)]
 
+    best_forearm = (0.0, 0.0, 0.0)
+    if forearm_bone_name and forearm_bone_name in arm_obj.pose.bones:
+        pb_f = arm_obj.pose.bones[forearm_bone_name]
+        pb_f.rotation_mode = "XYZ"
+        pb.rotation_euler = best_euler
+        best_f_score = -1e9
+        for axis in (0, 1, 2):
+            for deg in (-38.0, -22.0, 22.0, 38.0):
+                fc = [0.0, 0.0, 0.0]
+                fc[axis] = math.radians(deg)
+                pb_f.rotation_euler = tuple(fc)
+                bpy.context.view_layer.update()
+                t = arm_obj.matrix_world @ arm_obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).pose.bones[probe_name].tail
+                sc = t.y * 3.0 - abs(t.x - 0.14) * 2.0 - abs(t.z - 1.62) * 2.2
+                if sc > best_f_score:
+                    best_f_score = sc
+                    best_forearm = tuple(fc)
+                    best_tail = [round(float(t.x), 3), round(float(t.y), 3), round(float(t.z), 3)]
+        pb_f.rotation_euler = (0.0, 0.0, 0.0)
+
     pb.rotation_euler = (0.0, 0.0, 0.0)
-    return best_euler, best_tail
+    return best_euler, best_forearm, best_tail
+
+
+def _set_action_bezier(action: bpy.types.Action) -> None:
+    if not hasattr(action, "fcurves"):
+        return
+    for fc in action.fcurves:
+        for kp in fc.keyframe_points:
+            kp.interpolation = "BEZIER"
+            kp.handle_left_type = "AUTO_CLAMPED"
+            kp.handle_right_type = "AUTO_CLAMPED"
 
 
 def _build_nla_animations(arm_obj: bpy.types.Object, bones: dict[str, str | None]) -> tuple[list[str], list[float]]:
@@ -308,56 +368,111 @@ def _build_nla_animations(arm_obj: bpy.types.Object, bones: dict[str, str | None
         pb.keyframe_insert(data_path="rotation_euler", frame=frame)
 
     def push_track(name: str, act: bpy.types.Action) -> None:
+        _set_action_bezier(act)
         tr = arm_obj.animation_data.nla_tracks.new()
         tr.name = name
         st = tr.strips.new(name, 1, act)
         st.name = name
 
+    root = bones["root"]
+    sp_lo = bones.get("spine_lower")
     spine = bones["spine"]
-    head = bones["head"]
     neck = bones["neck"]
+    head = bones["head"]
     arm_r = bones["arm_r"]
+    forearm_r = bones["forearm_r"]
+    hand_r = bones.get("hand_r")
+    arm_l = bones["arm_l"]
+    forearm_l = bones.get("forearm_l")
+    hand_l = bones.get("hand_l")
+    leg_l = bones.get("leg_l")
+    leg_r = bones.get("leg_r")
 
-    # 1. IdleStillness
+    # 1. IdleStillness (144f seamless loop: deep breathing, creepy neck/head twitches, flexed arms & curling claws)
     idle = bpy.data.actions.new(name="IdleStillness")
     arm_obj.animation_data.action = idle
-    for f, hx, hz, sx in ((1, 0.0, 0.0, 0.0), (60, 2.0, 1.8, 1.0), (120, 0.0, 0.0, 0.0)):
-        set_rot(head, (math.radians(hx), 0.0, math.radians(hz)), f)
-        set_rot(spine, (math.radians(sx), 0.0, 0.0), f)
+    idle_frames = [
+        (1,   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  10.0, 8.0),
+        (36,  1.2,  3.2, -2.0,  3.5, 11.0,  4.0,  18.0, 14.0),
+        (72, -1.0,  4.5,  3.0, -5.0, -14.0, -3.5, 12.0, 18.0),
+        (108, 1.5,  2.2, -2.5,  6.5, 15.0,  5.0,  22.0, 11.0),
+        (144, 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  10.0, 8.0),
+    ]
+    for f, root_z, sp_x, sp_y, hd_x, hd_z, arm_z, elb_x, claw_x in idle_frames:
+        set_rot(root, (0.0, math.radians(root_z), 0.0), f)
+        set_rot(sp_lo, (math.radians(sp_x * 0.55), 0.0, math.radians(-root_z * 0.7)), f)
+        set_rot(spine, (math.radians(sp_x), math.radians(sp_y), 0.0), f)
+        set_rot(neck, (math.radians(hd_x * 0.5), 0.0, math.radians(hd_z * 0.45)), f)
+        set_rot(head, (math.radians(hd_x), math.radians(-hd_z * 0.25), math.radians(hd_z)), f)
+        set_rot(arm_r, (math.radians(6.0), 0.0, math.radians(-arm_z)), f)
+        set_rot(forearm_r, (math.radians(elb_x), 0.0, math.radians(-8.0)), f)
+        set_rot(hand_r, (math.radians(claw_x), 0.0, math.radians(-10.0)), f)
+        set_rot(arm_l, (math.radians(-4.0), 0.0, math.radians(arm_z)), f)
+        set_rot(forearm_l, (math.radians(elb_x * 0.9), 0.0, math.radians(8.0)), f)
+        set_rot(hand_l, (math.radians(claw_x * 1.1), 0.0, math.radians(10.0)), f)
+        set_rot(leg_l, (math.radians(sp_x * 0.4), 0.0, 0.0), f)
+        set_rot(leg_r, (math.radians(-sp_x * 0.4), 0.0, 0.0), f)
     push_track("IdleStillness", idle)
 
-    # 2. ShoulderGrab
+    # 2. ShoulderGrab (64f: fluid multi-joint lunge, articulated elbow/claw grasp + screaming convulsion)
     grab = bpy.data.actions.new(name="ShoulderGrab")
     arm_obj.animation_data.action = grab
-    reach_eul, grab_tail = (
-        _probe_arm_forward_euler(arm_obj, arm_r, bones["forearm_r"])
+    reach_arm, reach_forearm, grab_tail = (
+        _probe_arm_forward_euler(arm_obj, arm_r, forearm_r, hand_r)
         if arm_r
-        else ((0.0, 0.0, 0.0), [0.0, 0.0, 0.0])
+        else ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), [0.0, 0.0, 0.0])
     )
-    set_rot(arm_r, (0.0, 0.0, 0.0), 1)
-    set_rot(spine, (0.0, 0.0, 0.0), 1)
-    set_rot(head, (0.0, 0.0, 0.0), 1)
+    for b in (root, sp_lo, spine, neck, head, arm_r, forearm_r, hand_r, arm_l, forearm_l, hand_l):
+        set_rot(b, (0.0, 0.0, 0.0), 1)
 
-    for f, hz in ((16, 13.0), (40, 15.0)):
-        set_rot(arm_r, reach_eul, f)
-        set_rot(spine, (math.radians(6.0), 0.0, 0.0), f)
-        set_rot(head, (math.radians(4.0), 0.0, math.radians(hz)), f)
+    # Frame 18: right arm & elbow surge forward, torso hunches, left arm lifts menacingly
+    set_rot(sp_lo, (math.radians(4.0), 0.0, 0.0), 18)
+    set_rot(spine, (math.radians(8.0), math.radians(-6.0), 0.0), 18)
+    set_rot(neck, (math.radians(7.0), 0.0, math.radians(6.0)), 18)
+    set_rot(head, (math.radians(3.0), math.radians(4.0), math.radians(14.0)), 18)
+    set_rot(arm_r, reach_arm, 18)
+    set_rot(forearm_r, reach_forearm, 18)
+    set_rot(hand_r, (math.radians(22.0), math.radians(10.0), math.radians(-14.0)), 18)
+    set_rot(arm_l, (math.radians(26.0), 0.0, math.radians(18.0)), 18)
+    set_rot(forearm_l, (math.radians(24.0), 0.0, math.radians(14.0)), 18)
+
+    # Frame 38: predatory lean + claw curl squeeze
+    set_rot(sp_lo, (math.radians(6.0), 0.0, 0.0), 38)
+    set_rot(spine, (math.radians(11.0), math.radians(5.0), 0.0), 38)
+    set_rot(neck, (math.radians(10.0), 0.0, math.radians(-8.0)), 38)
+    set_rot(head, (math.radians(-4.0), math.radians(-7.0), math.radians(-12.0)), 38)
+    set_rot(arm_r, reach_arm, 38)
+    set_rot(forearm_r, reach_forearm, 38)
+    set_rot(hand_r, (math.radians(36.0), math.radians(-12.0), math.radians(-20.0)), 38)
+    set_rot(arm_l, (math.radians(34.0), 0.0, math.radians(22.0)), 38)
+    set_rot(forearm_l, (math.radians(32.0), 0.0, math.radians(16.0)), 38)
+
+    # Frame 64: full screaming surge into player's face
+    set_rot(sp_lo, (math.radians(8.0), 0.0, 0.0), 64)
+    set_rot(spine, (math.radians(14.0), 0.0, 0.0), 64)
+    set_rot(neck, (math.radians(12.0), 0.0, math.radians(5.0)), 64)
+    set_rot(head, (math.radians(-8.0), math.radians(8.0), math.radians(16.0)), 64)
+    set_rot(arm_r, reach_arm, 64)
+    set_rot(forearm_r, reach_forearm, 64)
+    set_rot(hand_r, (math.radians(42.0), math.radians(14.0), math.radians(-18.0)), 64)
+    set_rot(arm_l, (math.radians(40.0), 0.0, math.radians(24.0)), 64)
+    set_rot(forearm_l, (math.radians(38.0), 0.0, math.radians(18.0)), 64)
     push_track("ShoulderGrab", grab)
 
-    # 3. HeadSnap (close-up rasp scream + uncanny twitch)
+    # 3. HeadSnap (32f: violent screaming thrash layered at peak close-up reveal)
     snap = bpy.data.actions.new(name="HeadSnap")
     arm_obj.animation_data.action = snap
     snap_keys = [
-        (1, 0.0, 0.0, 12.0),
-        (4, -8.0, 7.0, -24.0),
-        (9, 6.0, -6.0, 22.0),
-        (15, -5.0, 4.0, -16.0),
-        (28, 3.0, 0.0, 14.0),
+        (1, 0.0, 0.0, 10.0),
+        (5, -11.0, 9.0, -26.0),
+        (10, 8.0, -10.0, 24.0),
+        (16, -9.0, 8.0, -20.0),
+        (23, 6.0, -7.0, 18.0),
+        (32, -6.0, 4.0, 14.0),
     ]
     for f, dx, dy, dz in snap_keys:
         set_rot(head, (math.radians(dx), math.radians(dy), math.radians(dz)), f)
-        if neck:
-            set_rot(neck, (math.radians(dx * 0.4), 0.0, math.radians(dz * 0.35)), f)
+        set_rot(neck, (math.radians(dx * 0.5), math.radians(dy * 0.35), math.radians(dz * 0.4)), f)
     push_track("HeadSnap", snap)
 
     arm_obj.animation_data.action = None
@@ -417,11 +532,10 @@ def _detect_torso_half_x(mesh_obj: bpy.types.Object, height_m: float) -> float:
 
 
 def _build_auto_humanoid_rig(mesh_objs: list[bpy.types.Object], height_m: float, col: bpy.types.Collection) -> bpy.types.Object:
-    """Create a 6-bone horror armature & smooth distance-blended vertex weights for an unrigged mesh."""
+    """Create a 12-bone articulated horror armature & smooth blended vertex weights for an unrigged mesh."""
     primary = max(mesh_objs, key=lambda m: len(m.data.vertices))
     shoulder_x = _detect_torso_half_x(primary, height_m)
 
-    # Measure arm tip vectors from outermost A-pose vertices
     def arm_tip(side: float) -> Vector:
         cands = [
             v.co for v in primary.data.vertices
@@ -436,8 +550,15 @@ def _build_auto_humanoid_rig(mesh_objs: list[bpy.types.Object], height_m: float,
             avg += c
         return avg / len(top_slice)
 
+    sh_r = Vector((shoulder_x * 0.94, 0.0, 0.75 * height_m))
     tip_r = arm_tip(1.0)
+    elb_r = sh_r.lerp(tip_r, 0.44)
+    wrs_r = sh_r.lerp(tip_r, 0.80)
+
+    sh_l = Vector((-shoulder_x * 0.94, 0.0, 0.75 * height_m))
     tip_l = arm_tip(-1.0)
+    elb_l = sh_l.lerp(tip_l, 0.44)
+    wrs_l = sh_l.lerp(tip_l, 0.80)
 
     arm_data = bpy.data.armatures.new("SubstituteRig")
     arm_obj = bpy.data.objects.new("SubstituteArmature", arm_data)
@@ -449,40 +570,105 @@ def _build_auto_humanoid_rig(mesh_objs: list[bpy.types.Object], height_m: float,
 
     root = eb.new("Root")
     root.head = Vector((0.0, 0.0, 0.0))
-    root.tail = Vector((0.0, 0.0, 0.45 * height_m))
+    root.tail = Vector((0.0, 0.0, 0.44 * height_m))
 
-    spine = eb.new("Spine")
-    spine.head = Vector((0.0, 0.0, 0.45 * height_m))
-    spine.tail = Vector((0.0, 0.0, 0.78 * height_m))
-    spine.parent = root
+    sp_lo = eb.new("SpineLower")
+    sp_lo.head = Vector((0.0, 0.0, 0.44 * height_m))
+    sp_lo.tail = Vector((0.0, 0.0, 0.62 * height_m))
+    sp_lo.parent = root
+
+    sp_up = eb.new("SpineUpper")
+    sp_up.head = Vector((0.0, 0.0, 0.62 * height_m))
+    sp_up.tail = Vector((0.0, 0.0, 0.78 * height_m))
+    sp_up.parent = sp_lo
 
     neck = eb.new("Neck")
     neck.head = Vector((0.0, 0.0, 0.78 * height_m))
     neck.tail = Vector((0.0, 0.0, 0.84 * height_m))
-    neck.parent = spine
+    neck.parent = sp_up
 
     head = eb.new("Head")
     head.head = Vector((0.0, 0.0, 0.84 * height_m))
     head.tail = Vector((0.0, 0.0, 0.99 * height_m))
     head.parent = neck
 
-    arm_r = eb.new("ArmR")
-    arm_r.head = Vector((shoulder_x * 0.94, 0.0, 0.75 * height_m))
-    arm_r.tail = tip_r
-    arm_r.parent = spine
+    uarm_r = eb.new("UpperArmR")
+    uarm_r.head = sh_r
+    uarm_r.tail = elb_r
+    uarm_r.parent = sp_up
 
-    arm_l = eb.new("ArmL")
-    arm_l.head = Vector((-shoulder_x * 0.94, 0.0, 0.75 * height_m))
-    arm_l.tail = tip_l
-    arm_l.parent = spine
+    farm_r = eb.new("ForeArmR")
+    farm_r.head = elb_r
+    farm_r.tail = wrs_r
+    farm_r.parent = uarm_r
+
+    hnd_r = eb.new("HandR")
+    hnd_r.head = wrs_r
+    hnd_r.tail = tip_r
+    hnd_r.parent = farm_r
+
+    uarm_l = eb.new("UpperArmL")
+    uarm_l.head = sh_l
+    uarm_l.tail = elb_l
+    uarm_l.parent = sp_up
+
+    farm_l = eb.new("ForeArmL")
+    farm_l.head = elb_l
+    farm_l.tail = wrs_l
+    farm_l.parent = uarm_l
+
+    hnd_l = eb.new("HandL")
+    hnd_l.head = wrs_l
+    hnd_l.tail = tip_l
+    hnd_l.parent = farm_l
+
+    leg_l = eb.new("LegL")
+    leg_l.head = Vector((-0.11, 0.0, 0.44 * height_m))
+    leg_l.tail = Vector((-0.11, 0.0, 0.04 * height_m))
+    leg_l.parent = root
+
+    leg_r = eb.new("LegR")
+    leg_r.head = Vector((0.11, 0.0, 0.44 * height_m))
+    leg_r.tail = Vector((0.11, 0.0, 0.04 * height_m))
+    leg_r.parent = root
 
     bpy.ops.object.mode_set(mode="OBJECT")
 
-    # Assign smooth vertex weights across all character meshes
+    bone_names = (
+        "Root", "SpineLower", "SpineUpper", "Neck", "Head",
+        "UpperArmR", "ForeArmR", "HandR",
+        "UpperArmL", "ForeArmL", "HandL",
+        "LegL", "LegR",
+    )
+    vec_r = tip_r - sh_r
+    len_sq_r = max(1e-6, vec_r.length_squared)
+    vec_l = tip_l - sh_l
+    len_sq_l = max(1e-6, vec_l.length_squared)
+
+    def weight_arm(vidx: int, vco: Vector, dist_in: float, u_val: float, sp_name: str, ua: str, fa: str, ha: str, vgs: dict) -> None:
+        t_sh = min(1.0, dist_in / 0.08)
+        if u_val < 0.40:
+            vgs[ua].add([vidx], t_sh, "REPLACE")
+            if t_sh < 1.0:
+                vgs[sp_name].add([vidx], 1.0 - t_sh, "REPLACE")
+        elif u_val < 0.48:
+            te = (u_val - 0.40) / 0.08
+            vgs[fa].add([vidx], te * t_sh, "REPLACE")
+            vgs[ua].add([vidx], (1.0 - te) * t_sh, "REPLACE")
+            if t_sh < 1.0:
+                vgs[sp_name].add([vidx], 1.0 - t_sh, "REPLACE")
+        elif u_val < 0.76:
+            vgs[fa].add([vidx], 1.0, "REPLACE")
+        elif u_val < 0.84:
+            tw = (u_val - 0.76) / 0.08
+            vgs[ha].add([vidx], tw, "REPLACE")
+            vgs[fa].add([vidx], 1.0 - tw, "REPLACE")
+        else:
+            vgs[ha].add([vidx], 1.0, "REPLACE")
+
     for m_obj in mesh_objs:
         me = m_obj.data
-        vgs = {name: (m_obj.vertex_groups.get(name) or m_obj.vertex_groups.new(name=name))
-               for name in ("Root", "Spine", "Neck", "Head", "ArmR", "ArmL")}
+        vgs = {name: (m_obj.vertex_groups.get(name) or m_obj.vertex_groups.new(name=name)) for name in bone_names}
         for v in me.vertices:
             x, z = v.co.x, v.co.z
             rz = z / height_m
@@ -494,22 +680,29 @@ def _build_auto_humanoid_rig(mesh_objs: list[bpy.types.Object], height_m: float,
             elif rz >= 0.78:
                 t = (rz - 0.78) / 0.06
                 vgs["Neck"].add([v.index], t, "REPLACE")
-                vgs["Spine"].add([v.index], 1.0 - t, "REPLACE")
-            elif x >= shoulder_x and 0.08 <= rz < 0.795:
-                t = min(1.0, (x - shoulder_x) / 0.075)
-                vgs["ArmR"].add([v.index], t, "REPLACE")
+                vgs["SpineUpper"].add([v.index], 1.0 - t, "REPLACE")
+            elif x >= shoulder_x and 0.06 <= rz < 0.795:
+                u = max(0.0, min(1.0, (v.co - sh_r).dot(vec_r) / len_sq_r))
+                weight_arm(v.index, v.co, x - shoulder_x, u, "SpineUpper", "UpperArmR", "ForeArmR", "HandR", vgs)
+            elif x <= -shoulder_x and 0.06 <= rz < 0.795:
+                u = max(0.0, min(1.0, (v.co - sh_l).dot(vec_l) / len_sq_l))
+                weight_arm(v.index, v.co, -x - shoulder_x, u, "SpineUpper", "UpperArmL", "ForeArmL", "HandL", vgs)
+            elif rz >= 0.62:
+                t = min(1.0, (rz - 0.62) / 0.05)
+                vgs["SpineUpper"].add([v.index], t, "REPLACE")
                 if t < 1.0:
-                    vgs["Spine"].add([v.index], 1.0 - t, "REPLACE")
-            elif x <= -shoulder_x and 0.08 <= rz < 0.795:
-                t = min(1.0, (-x - shoulder_x) / 0.075)
-                vgs["ArmL"].add([v.index], t, "REPLACE")
-                if t < 1.0:
-                    vgs["Spine"].add([v.index], 1.0 - t, "REPLACE")
-            elif rz >= 0.45:
-                t = min(1.0, (rz - 0.45) / 0.06)
-                vgs["Spine"].add([v.index], t, "REPLACE")
+                    vgs["SpineLower"].add([v.index], 1.0 - t, "REPLACE")
+            elif rz >= 0.44:
+                t = min(1.0, (rz - 0.44) / 0.06)
+                vgs["SpineLower"].add([v.index], t, "REPLACE")
                 if t < 1.0:
                     vgs["Root"].add([v.index], 1.0 - t, "REPLACE")
+            elif rz >= 0.06:
+                leg_name = "LegR" if x >= 0 else "LegL"
+                t_waist = min(1.0, (0.44 - rz) / 0.06)
+                vgs[leg_name].add([v.index], t_waist, "REPLACE")
+                if t_waist < 1.0:
+                    vgs["Root"].add([v.index], 1.0 - t_waist, "REPLACE")
             else:
                 vgs["Root"].add([v.index], 1.0, "REPLACE")
 
@@ -661,7 +854,7 @@ def import_custom_substitute(
         arm_obj = _build_auto_humanoid_rig(mesh_objs, actual_h, col)
 
     primary_mesh = max(mesh_objs, key=lambda m: len(m.data.vertices))
-    jaw_added = _add_jaw_open_shape_key(primary_mesh, mins, maxs)
+    shape_keys = _add_facial_horror_shape_keys(primary_mesh, mins, maxs)
 
     bones = _resolve_humanoid_bones(arm_obj)
     badge = _add_badge_prop(arm_obj, mesh_objs, bones.get("spine"), col)
@@ -670,7 +863,7 @@ def import_custom_substitute(
     anim_names, grab_tail = _build_nla_animations(arm_obj, bones)
 
     bpy.context.scene.frame_start = 1
-    bpy.context.scene.frame_end = 120
+    bpy.context.scene.frame_end = 144
 
     export_objs = [arm_obj] + mesh_objs
     select_only(export_objs)
@@ -706,7 +899,8 @@ def import_custom_substitute(
         "bytes": os.path.getsize(output_path),
         "height_m": round(actual_h, 3),
         "resized_images": resized_imgs,
-        "jaw_open_morph": jaw_added,
+        "joints": len(arm_obj.data.bones),
+        "shape_keys": shape_keys,
         "badge_attached": badge.name,
         "arm_grab_tail": grab_tail,
         "animations": anim_names,

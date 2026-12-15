@@ -810,7 +810,7 @@ async function bootstrap(): Promise<void> {
         const curYaw = grabSequence.startYaw + (grabSequence.targetYaw - grabSequence.startYaw) * ease;
         const curPitch = grabSequence.startPitch + (0.12 - grabSequence.startPitch) * ease;
         input.setLookAngles(curYaw, curPitch);
-      } else if (elapsedMs > 1420 && elapsedMs < 2150) {
+      } else if (elapsedMs > 1420 && elapsedMs < 2350) {
         input.setLookAngles(grabSequence.targetYaw, 0.12);
       }
       if (elapsedMs >= 1420 && !grabSequence.raspFired) {
@@ -820,14 +820,14 @@ async function bootstrap(): Promise<void> {
         bus.emit('atmosphere:jolt', { intensity: 1.0 });
         atmosphere.triggerShock(1.0);
       }
-      if (elapsedMs >= 2150 && !grabSequence.vanishFired) {
+      if (elapsedMs >= 2350 && !grabSequence.vanishFired) {
         grabSequence.vanishFired = true;
         bus.emit('audio:cue', { cue: 'blackout' });
         bus.emit('lighting:blackout', { durationMs: 300 });
         substitute.playGrabPose(false);
         substitute.setSighting(false);
       }
-      if (elapsedMs >= 2450) {
+      if (elapsedMs >= 2650) {
         grabSequence.active = false;
         if (!modalOpen && !chapterEnded) {
           input.setFrozen(false);

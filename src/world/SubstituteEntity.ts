@@ -1,17 +1,22 @@
-/** Manages The Substitute entity instance (loads rigged Blender .glb, IdleStillness & ShoulderGrab clips, and close-up rim light). */
+/** Manages The Substitute entity instance (loads 12-joint rigged Blender .glb, fluid IdleStillness / ShoulderGrab / HeadSnap crossfades, JawOpen + ScreamSplit screaming morphs, forward lunge, and close-up rim light). */
 import * as THREE from 'three';
 import type { AssetLoader } from '../core/AssetLoader.ts';
 
 export class SubstituteEntity {
   readonly group = new THREE.Group();
+  readonly modelPivot = new THREE.Group();
   private mixer: THREE.AnimationMixer | null = null;
   private idleAction: THREE.AnimationAction | null = null;
   private grabAction: THREE.AnimationAction | null = null;
   private snapAction: THREE.AnimationAction | null = null;
   private jawTargets: Array<{ mesh: THREE.Mesh; index: number }> = [];
+  private splitTargets: Array<{ mesh: THREE.Mesh; index: number }> = [];
   private jawTargetWeight = 0;
   private jawCurrentWeight = 0;
+  private splitTargetWeight = 0;
+  private splitCurrentWeight = 0;
   private revealSnapping = false;
+  private grabPoseActive = false;
   private readonly closeRimLight: THREE.PointLight;
   private baseYaw = 0;
   private elapsed = 0;
@@ -19,6 +24,8 @@ export class SubstituteEntity {
   constructor() {
     this.group.name = 'TheSubstitute';
     this.group.visible = false;
+    this.modelPivot.name = 'SubstituteModelPivot';
+    this.group.add(this.modelPivot);
 
     // Dedicated close-up cold overhead-side chiaroscuro light mounted above/front of -Z face for ShoulderGrab reveal
     this.closeRimLight = new THREE.PointLight(0x8ea6a2, 0, 4.2, 1.35);
@@ -30,17 +37,23 @@ export class SubstituteEntity {
     const loaded = await loader.loadModel('the_substitute');
     if (loaded) {
       this.jawTargets = [];
+      this.splitTargets = [];
       loaded.scene.traverse((child) => {
         if ((child as THREE.Mesh).isMesh) {
           const mesh = child as THREE.Mesh;
           mesh.frustumCulled = false;
-          const jawIdx = mesh.morphTargetDictionary?.['JawOpen'];
-          if (jawIdx !== undefined && mesh.morphTargetInfluences) {
-            this.jawTargets.push({ mesh, index: jawIdx });
+          const dict = mesh.morphTargetDictionary;
+          if (dict && mesh.morphTargetInfluences) {
+            if (dict['JawOpen'] !== undefined) {
+              this.jawTargets.push({ mesh, index: dict['JawOpen'] });
+            }
+            if (dict['ScreamSplit'] !== undefined) {
+              this.splitTargets.push({ mesh, index: dict['ScreamSplit'] });
+            }
           }
         }
       });
-      this.group.add(loaded.scene);
+      this.modelPivot.add(loaded.scene);
       if (loaded.animations.length > 0) {
         this.mixer = new THREE.AnimationMixer(loaded.scene);
         const idleClip =
@@ -71,7 +84,7 @@ export class SubstituteEntity {
     body.position.y = 0.86;
     const head = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.24, 14), skinMat);
     head.position.y = 1.96;
-    this.group.add(body, head);
+    this.modelPivot.add(body, head);
   }
 
   setSighting(visible: boolean, position?: [number, number, number], yaw = 0): void {
@@ -98,35 +111,37 @@ export class SubstituteEntity {
   }
 
   playGrabPose(active: boolean): void {
+    this.grabPoseActive = active;
     this.closeRimLight.intensity = active ? 2.2 : 0;
     if (!active) {
       this.jawTargetWeight = 0;
       this.jawCurrentWeight = 0;
+      this.splitTargetWeight = 0;
+      this.splitCurrentWeight = 0;
       this.revealSnapping = false;
+      this.modelPivot.position.set(0, 0, 0);
       this.snapAction?.stop();
-      for (const target of this.jawTargets) {
-        if (target.mesh.morphTargetInfluences) {
-          target.mesh.morphTargetInfluences[target.index] = 0;
-        }
-      }
+      this.applyMorphWeight(this.jawTargets, 0);
+      this.applyMorphWeight(this.splitTargets, 0);
     }
     if (!this.mixer) return;
     if (active && this.grabAction) {
-      this.idleAction?.stop();
-      this.grabAction.reset();
-      this.grabAction.setEffectiveWeight(1);
-      this.grabAction.play();
+      this.grabAction.reset().setEffectiveWeight(1).play();
+      if (this.idleAction) {
+        this.grabAction.crossFadeFrom(this.idleAction, 0.18, false);
+      }
     } else if (this.idleAction) {
-      this.grabAction?.stop();
-      this.idleAction.reset();
-      this.idleAction.setEffectiveWeight(1);
-      this.idleAction.play();
+      this.idleAction.reset().setEffectiveWeight(1).play();
+      if (this.grabAction) {
+        this.idleAction.crossFadeFrom(this.grabAction, 0.2, false);
+      }
     }
   }
 
-  /** Trigger violent close-up head snap and JawOpen unhinge morph on reveal scream. */
+  /** Trigger violent close-up head snap, lunging scream, and JawOpen + ScreamSplit unhinge morphs. */
   triggerRevealSnap(): void {
     this.jawTargetWeight = 1.0;
+    this.splitTargetWeight = 1.0;
     this.revealSnapping = true;
     if (this.snapAction) {
       this.snapAction.reset();
@@ -135,25 +150,41 @@ export class SubstituteEntity {
     }
   }
 
+  private applyMorphWeight(targets: ReadonlyArray<{ mesh: THREE.Mesh; index: number }>, weight: number): void {
+    for (const target of targets) {
+      if (target.mesh.morphTargetInfluences) {
+        target.mesh.morphTargetInfluences[target.index] = weight;
+      }
+    }
+  }
+
   update(dt: number, options?: { playerLooking?: boolean; highTension?: boolean }): void {
     this.mixer?.update(dt);
     this.elapsed += dt;
     if (!this.group.visible) return;
 
-    this.jawCurrentWeight += (this.jawTargetWeight - this.jawCurrentWeight) * Math.min(1, dt * 7.5);
-    for (const target of this.jawTargets) {
-      if (target.mesh.morphTargetInfluences) {
-        target.mesh.morphTargetInfluences[target.index] = this.jawCurrentWeight;
-      }
-    }
-
     if (this.revealSnapping) {
-      const shiverY = Math.sin(this.elapsed * 53) * Math.cos(this.elapsed * 37) * 0.035;
-      const shiverZ = Math.sin(this.elapsed * 41) * 0.032;
+      this.jawCurrentWeight += (this.jawTargetWeight - this.jawCurrentWeight) * Math.min(1, dt * 15);
+      this.splitCurrentWeight += (this.splitTargetWeight - this.splitCurrentWeight) * Math.min(1, dt * 14);
+      const chatter = 0.88 + 0.12 * Math.sin(this.elapsed * 52);
+      this.applyMorphWeight(this.jawTargets, Math.min(1, this.jawCurrentWeight * chatter));
+      this.applyMorphWeight(this.splitTargets, Math.min(1, this.splitCurrentWeight * chatter));
+
+      // Forward lunge straight toward camera + erratic flicker rim lighting
+      this.modelPivot.position.z += (-0.15 - this.modelPivot.position.z) * Math.min(1, dt * 9);
+      this.closeRimLight.intensity = 2.3 + Math.sin(this.elapsed * 46) * 0.65;
+
+      const shiverY = Math.sin(this.elapsed * 53) * Math.cos(this.elapsed * 37) * 0.042;
+      const shiverZ = Math.sin(this.elapsed * 41) * 0.036;
       this.group.rotation.y = this.baseYaw + shiverY;
       this.group.rotation.z = 0.07 + shiverZ;
       return;
     }
+
+    // Subtle living jaw/breathing micro-motion even when lurking down a hallway
+    const idleJaw = this.grabPoseActive ? 0.25 : 0.08 + 0.08 * Math.sin(this.elapsed * 2.1);
+    this.jawCurrentWeight += (idleJaw - this.jawCurrentWeight) * Math.min(1, dt * 4);
+    this.applyMorphWeight(this.jawTargets, this.jawCurrentWeight);
 
     const targetLean = options?.playerLooking ? 0.065 : 0;
     this.group.rotation.z += (targetLean - this.group.rotation.z) * Math.min(1, dt * 1.4);

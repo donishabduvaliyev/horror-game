@@ -300,13 +300,13 @@ describe('Three Communicating Directors', () => {
     expect(rimLight?.intensity).toBe(0);
   });
 
-  it('ramps JawOpen morph target & triggers HeadSnap on reveal scream, resetting cleanly on vanish', async () => {
+  it('ramps JawOpen & ScreamSplit morph targets, lunges modelPivot forward, & triggers HeadSnap on reveal scream, resetting cleanly on vanish', async () => {
     const geom = new THREE.BoxGeometry(0.4, 1.8, 0.2);
     const posAttr = geom.attributes.position!;
-    geom.morphAttributes.position = [posAttr.clone()];
+    geom.morphAttributes.position = [posAttr.clone(), posAttr.clone()];
     const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial());
-    mesh.morphTargetDictionary = { JawOpen: 0 };
-    mesh.morphTargetInfluences = [0];
+    mesh.morphTargetDictionary = { JawOpen: 0, ScreamSplit: 1 };
+    mesh.morphTargetInfluences = [0, 0];
 
     const rootScene = new THREE.Group();
     rootScene.add(mesh);
@@ -326,8 +326,12 @@ describe('Three Communicating Directors', () => {
     sub.triggerRevealSnap();
     sub.update(0.16);
     expect(mesh.morphTargetInfluences[0]).toBeGreaterThan(0.7);
+    expect(mesh.morphTargetInfluences[1]).toBeGreaterThan(0.7);
+    expect(sub.modelPivot.position.z).toBeLessThan(-0.08);
 
     sub.playGrabPose(false);
     expect(mesh.morphTargetInfluences[0]).toBe(0);
+    expect(mesh.morphTargetInfluences[1]).toBe(0);
+    expect(sub.modelPivot.position.z).toBe(0);
   });
 });
