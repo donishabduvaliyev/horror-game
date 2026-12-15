@@ -1,18 +1,67 @@
-/** Web Audio API soundscape loading ElevenLabs MP3s when present, with crisp procedural synthesis fallbacks. */
-import type { EventBus } from '../core/EventBus.ts';
+/**
+ * Pure real-audio soundscape with zero procedural synth sound effects.
+ * Plays user-supplied ElevenLabs MP3s & free CC0/Pixabay SFX resolved from `/assets/audio/available.json`
+ * (preventing 404 console errors when files haven't been dropped in yet), routed through a live Web Audio horror DSP rack:
+ * - Procedural hallway impulse-response ConvolverNode
+ * - Act I 1994 tape bandpass -> Stage 3/4 skull-presence EQ
+ * - Hellblade-style dual-voice pitch-shifted binaural whisper echo
+ * - Behind-the-door distance muffling & stereo panning for children's laughs/screams
+ */
+import type { EventBus, GameEventMap } from '../core/EventBus.ts';
 import type { RoomId } from '../core/GameState.ts';
+import type { NarrationStage } from '../directors/NarrationDirector.ts';
+
+type AudioCue = GameEventMap['audio:cue']['cue'];
+type NarrationPayload = GameEventMap['narration:play'];
+
+const EXTS = ['.mp3', '.ogg', '.wav'] as const;
+
+const CUE_BASE_PATHS: Record<AudioCue, readonly string[]> = {
+  pickup: ['/assets/audio/sfx/pickup'],
+  door: ['/assets/audio/sfx/door'],
+  shutter: ['/assets/audio/sfx/shutter', '/assets/audio/sfx_dslr_shutter_flash'],
+  footstep: ['/assets/audio/sfx/footstep', '/assets/audio/sfx_terrazzo_footstep'],
+  pa_chime: ['/assets/audio/sfx/pa_chime', '/assets/audio/sfx_pa_three_tone_chime'],
+  pa_voice: ['/assets/audio/sfx/pa_voice', '/assets/audio/pa_final_bell_call'],
+  chair_scrape: ['/assets/audio/sfx/chair_scrape', '/assets/audio/sfx_chair_scrape'],
+  chalk_scratch: ['/assets/audio/sfx/chalk_scratch'],
+  heartbeat: ['/assets/audio/sfx/heartbeat'],
+  stinger: ['/assets/audio/sfx/stinger'],
+  fluorescent_buzz: ['/assets/audio/sfx/fluorescent_buzz', '/assets/audio/sfx_fluorescent_hum_60hz'],
+  distant_knock: ['/assets/audio/sfx/distant_knock'],
+  shoulder_grab: ['/assets/audio/sfx/shoulder_grab'],
+  substitute_rasp: ['/assets/audio/sfx/substitute_rasp'],
+  blackout: ['/assets/audio/sfx/blackout', '/assets/audio/sfx_blackout_breaker'],
+  drive_wipers: ['/assets/audio/sfx/drive_wipers', '/assets/audio/sfx_night_drive_wipers'],
+  child_laugh: ['/assets/audio/sfx/child_laugh_01', '/assets/audio/sfx/child_laugh_02', '/assets/audio/sfx/child_laugh_03'],
+  child_scream: ['/assets/audio/sfx/child_scream_01', '/assets/audio/sfx/child_scream_02'],
+};
+
+interface AmbienceBed {
+  readonly source: AudioBufferSourceNode;
+  readonly gain: GainNode;
+}
 
 export class SpatialAudioEngine {
   private ctx: AudioContext | null = null;
-  private humGain: GainNode | null = null;
-  private rainGain: GainNode | null = null;
-  private droneGain: GainNode | null = null;
-  private currentTension = 0;
-  private lastRoomId: RoomId = 'apartment';
+  private reverbNode: ConvolverNode | null = null;
+  private reverbBus: GainNode | null = null;
+  private availableFiles: Set<string> | null = null;
+  private indexPromise: Promise<Set<string>> | null = null;
   private readonly bufferCache = new Map<string, AudioBuffer | null>();
 
+  private rainBed: AmbienceBed | null = null;
+  private hallBed: AmbienceBed | null = null;
+  private droneBed: AmbienceBed | null = null;
+  private bedsStarted = false;
+
+  private activeNarratorNodes: AudioBufferSourceNode[] = [];
+  private currentTension = 0;
+  private lastRoomId: RoomId = 'apartment';
+
   constructor(bus: EventBus) {
-    bus.on('audio:cue', ({ cue }) => this.playCue(cue));
+    bus.on('audio:cue', ({ cue }) => void this.playCue(cue));
+    bus.on('narration:play', (payload) => void this.playNarration(payload));
     bus.on('room:enter', ({ roomId }) => {
       this.lastRoomId = roomId;
       this.updateRoomAmbience(roomId);
@@ -22,437 +71,318 @@ export class SpatialAudioEngine {
 
   unlock(): void {
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
       this.ctx = new AudioCtx();
-      this.startAmbienceBeds();
+      this.initReverbBus();
     }
-    this.updateRoomAmbience(this.lastRoomId);
-    this.setTension(this.currentTension);
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
     }
+    void this.loadIndex().then(() => {
+      if (!this.bedsStarted) {
+        this.bedsStarted = true;
+        void this.startAvailableBeds();
+      } else {
+        this.updateRoomAmbience(this.lastRoomId);
+        this.setTension(this.currentTension);
+      }
+    });
   }
 
   setTension(tension: number): void {
     this.currentTension = tension;
-    if (!this.ctx || !this.droneGain) return;
+    if (!this.ctx || !this.droneBed) return;
     const norm = tension < 30 ? 0 : Math.min(1, (tension - 30) / 70);
-    this.droneGain.gain.setTargetAtTime(norm * 0.045, this.ctx.currentTime, 0.5);
+    this.droneBed.gain.gain.setTargetAtTime(norm * 0.24, this.ctx.currentTime, 0.5);
   }
 
-  private startAmbienceBeds(): void {
+  private async loadIndex(): Promise<Set<string>> {
+    if (this.availableFiles) return this.availableFiles;
+    if (!this.indexPromise) {
+      this.indexPromise = fetch('/assets/audio/available.json')
+        .then(async (res) => {
+          if (!res.ok) return new Set<string>();
+          const data = (await res.json()) as { files?: unknown };
+          const list = Array.isArray(data.files)
+            ? data.files.filter((x): x is string => typeof x === 'string')
+            : [];
+          return new Set(list);
+        })
+        .catch(() => new Set<string>())
+        .then((set) => {
+          this.availableFiles = set;
+          return set;
+        });
+    }
+    return this.indexPromise;
+  }
+
+  private resolveAvailable(basePaths: readonly string[]): string[] {
+    if (!this.availableFiles || this.availableFiles.size === 0) return [];
+    const found: string[] = [];
+    for (const base of basePaths) {
+      if (this.availableFiles.has(base)) {
+        found.push(base);
+        continue;
+      }
+      for (const ext of EXTS) {
+        const cand = `${base}${ext}`;
+        if (this.availableFiles.has(cand)) {
+          found.push(cand);
+          break;
+        }
+      }
+    }
+    return found;
+  }
+
+  private initReverbBus(): void {
     if (!this.ctx) return;
-    // 60Hz fluorescent ballast hum (kept subtle; silent in apartment)
-    const osc = this.ctx.createOscillator();
-    osc.type = 'sawtooth';
-    osc.frequency.value = 60;
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 180;
-    this.humGain = this.ctx.createGain();
-    this.humGain.gain.value = 0;
-    osc.connect(lp).connect(this.humGain).connect(this.ctx.destination);
-    osc.start();
+    const rate = this.ctx.sampleRate;
+    const length = Math.floor(rate * 1.9);
+    const impulse = this.ctx.createBuffer(2, length, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = impulse.getChannelData(ch);
+      for (let i = 0; i < length; i++) {
+        const decay = Math.pow(1 - i / length, 2.7);
+        data[i] = (Math.random() * 2 - 1) * decay;
+      }
+    }
+    this.reverbNode = this.ctx.createConvolver();
+    this.reverbNode.buffer = impulse;
+    this.reverbBus = this.ctx.createGain();
+    this.reverbBus.gain.value = 0.72;
+    this.reverbNode.connect(this.reverbBus).connect(this.ctx.destination);
+  }
 
-    // Soft filtered noise bed for evening rain on apartment/gate glass
-    const len = this.ctx.sampleRate * 2;
-    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * 0.35;
+  private async decodeBuffer(url: string): Promise<AudioBuffer | null> {
+    if (!this.ctx) return null;
+    const cached = this.bufferCache.get(url);
+    if (cached !== undefined) return cached;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) {
+        this.bufferCache.set(url, null);
+        return null;
+      }
+      const buf = await this.ctx.decodeAudioData(await res.arrayBuffer());
+      this.bufferCache.set(url, buf);
+      return buf;
+    } catch {
+      this.bufferCache.set(url, null);
+      return null;
+    }
+  }
 
-    const noise = this.ctx.createBufferSource();
-    noise.buffer = buf;
-    noise.loop = true;
-    const bp = this.ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 1100;
-    bp.Q.value = 0.7;
-    this.rainGain = this.ctx.createGain();
-    this.rainGain.gain.value = 0.035;
-    noise.connect(bp).connect(this.rainGain).connect(this.ctx.destination);
-    noise.start();
+  private async startAvailableBeds(): Promise<void> {
+    await this.loadIndex();
+    if (!this.ctx) return;
+    const spawnBed = async (bases: readonly string[]): Promise<AmbienceBed | null> => {
+      const matches = this.resolveAvailable(bases);
+      if (matches.length === 0) return null;
+      const buf = await this.decodeBuffer(matches[0]!);
+      if (!buf || !this.ctx) return null;
+      const source = this.ctx.createBufferSource();
+      source.buffer = buf;
+      source.loop = true;
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0;
+      source.connect(gain).connect(this.ctx.destination);
+      source.start();
+      return { source, gain };
+    };
 
-    // Sub-bass infrasound dread drone (silent in calm moments, swells cleanly with tension)
-    const drone = this.ctx.createOscillator();
-    drone.type = 'sine';
-    drone.frequency.value = 34;
-    const droneLp = this.ctx.createBiquadFilter();
-    droneLp.type = 'lowpass';
-    droneLp.frequency.value = 75;
-    this.droneGain = this.ctx.createGain();
-    this.droneGain.gain.value = 0;
-    drone.connect(droneLp).connect(this.droneGain).connect(this.ctx.destination);
-    drone.start();
+    const [rain, hall, drone] = await Promise.all([
+      spawnBed(['/assets/audio/sfx/amb_rain_window', '/assets/audio/sfx_rain_apartment_window']),
+      spawnBed(['/assets/audio/sfx/amb_school_hallway', '/assets/audio/sfx_fluorescent_hum_60hz']),
+      spawnBed(['/assets/audio/sfx/amb_dread_drone']),
+    ]);
+    this.rainBed = rain;
+    this.hallBed = hall;
+    this.droneBed = drone;
+    this.updateRoomAmbience(this.lastRoomId);
+    this.setTension(this.currentTension);
   }
 
   private updateRoomAmbience(roomId: RoomId): void {
-    if (!this.ctx || !this.humGain || !this.rainGain) return;
+    if (!this.ctx) return;
     const t = this.ctx.currentTime;
     const isOutdoorOrApt = roomId === 'apartment' || roomId === 'gate_entrance';
-    this.rainGain.gain.setTargetAtTime(isOutdoorOrApt ? (roomId === 'gate_entrance' ? 0.07 : 0.03) : 0.006, t, 0.3);
-    this.humGain.gain.setTargetAtTime(isOutdoorOrApt ? 0 : 0.014, t, 0.3);
+    if (this.rainBed) {
+      this.rainBed.gain.gain.setTargetAtTime(
+        isOutdoorOrApt ? (roomId === 'gate_entrance' ? 0.32 : 0.16) : 0.04,
+        t,
+        0.35,
+      );
+    }
+    if (this.hallBed) {
+      this.hallBed.gain.gain.setTargetAtTime(isOutdoorOrApt ? 0 : 0.18, t, 0.35);
+    }
   }
 
   private onBlackout(durationMs: number): void {
-    if (!this.ctx || !this.humGain) return;
+    if (!this.ctx || !this.hallBed) return;
     const t = this.ctx.currentTime;
-    this.humGain.gain.setValueAtTime(0, t);
-    this.humGain.gain.setValueAtTime(0.018, t + durationMs / 1000);
+    this.hallBed.gain.gain.setValueAtTime(0, t);
+    this.hallBed.gain.gain.setValueAtTime(0.2, t + durationMs / 1000);
   }
 
-  private async tryPlayFile(url: string, gainVal = 0.65): Promise<boolean> {
-    if (!this.ctx) return false;
-    let buf = this.bufferCache.get(url);
-    if (buf === undefined) {
+  private stopActiveNarrator(): void {
+    for (const src of this.activeNarratorNodes) {
       try {
-        const res = await fetch(url);
-        const contentType = res.headers.get('content-type') || '';
-        if (!res.ok || contentType.includes('text/html')) {
-          this.bufferCache.set(url, null);
-          return false;
-        }
-        const arr = await res.arrayBuffer();
-        buf = await this.ctx.decodeAudioData(arr);
-        this.bufferCache.set(url, buf);
+        src.stop();
       } catch {
-        this.bufferCache.set(url, null);
-        return false;
+        // already stopped
       }
     }
-    if (!buf) return false;
+    this.activeNarratorNodes = [];
+  }
+
+  private async playNarration(payload: NarrationPayload): Promise<void> {
+    if (!this.ctx) return;
+    await this.loadIndex();
+    const matches = this.resolveAvailable([payload.audioUrl]);
+    if (matches.length === 0) return;
+
+    const buf = await this.decodeBuffer(matches[0]!);
+    if (!buf || !this.ctx) return;
+
+    this.stopActiveNarrator();
+
+    const t = this.ctx.currentTime;
+    const stage: NarrationStage = payload.stage;
+    const pan = Math.max(-0.95, Math.min(0.95, payload.binauralPan ?? 0));
+
+    // Primary voice routed through stage-specific EQ & spatial panner
+    const mainSrc = this.ctx.createBufferSource();
+    mainSrc.buffer = buf;
+
+    let head: AudioNode = mainSrc;
+    if (stage === 1) {
+      // Warm 1994 clinical documentary tape coloration
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 175;
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 4300;
+      head.connect(hp).connect(lp);
+      head = lp;
+    } else if (stage === 2) {
+      // Deeper proximity warmth + slight unsettling downward shift
+      mainSrc.playbackRate.value = 0.96;
+      const ls = this.ctx.createBiquadFilter();
+      ls.type = 'lowshelf';
+      ls.frequency.value = 180;
+      ls.gain.value = 3.8;
+      head.connect(ls);
+      head = ls;
+    } else {
+      // Stage 3-4: Uncanny hyper-intimate skull presence
+      mainSrc.playbackRate.value = stage === 4 ? 0.94 : 0.96;
+      const pk = this.ctx.createBiquadFilter();
+      pk.type = 'peaking';
+      pk.frequency.value = 2850;
+      pk.Q.value = 1.2;
+      pk.gain.value = 4.2;
+      head.connect(pk);
+      head = pk;
+    }
+
+    const dryGain = this.ctx.createGain();
+    dryGain.gain.value = stage >= 3 ? 0.92 : 0.85;
+    const panner = this.ctx.createStereoPanner();
+    panner.pan.value = pan;
+    head.connect(dryGain).connect(panner).connect(this.ctx.destination);
+
+    if (this.reverbNode) {
+      const wetGain = this.ctx.createGain();
+      wetGain.gain.value = stage === 1 ? 0.14 : stage === 2 ? 0.24 : 0.34;
+      panner.connect(wetGain).connect(this.reverbNode);
+    }
+
+    mainSrc.start(t);
+    this.activeNarratorNodes.push(mainSrc);
+
+    // Hellblade-style dual-voice binaural shadow whisper in opposite ear (Stage 3-4)
+    if (payload.dualVoiceEcho) {
+      const echoSrc = this.ctx.createBufferSource();
+      echoSrc.buffer = buf;
+      echoSrc.playbackRate.value = 0.84;
+
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1450;
+      bp.Q.value = 0.85;
+
+      const echoGain = this.ctx.createGain();
+      echoGain.gain.value = 0.32;
+
+      const echoPan = this.ctx.createStereoPanner();
+      echoPan.pan.value = pan >= 0 ? -0.82 : 0.82;
+
+      echoSrc.connect(bp).connect(echoGain).connect(echoPan);
+      echoPan.connect(this.ctx.destination);
+      if (this.reverbNode) {
+        const echoWet = this.ctx.createGain();
+        echoWet.gain.value = 0.55;
+        echoPan.connect(echoWet).connect(this.reverbNode);
+      }
+      echoSrc.start(t + 0.115);
+      this.activeNarratorNodes.push(echoSrc);
+    }
+  }
+
+  private async playCue(cue: AudioCue): Promise<void> {
+    if (!this.ctx) return;
+    await this.loadIndex();
+    const candidates = this.resolveAvailable(CUE_BASE_PATHS[cue]);
+    if (candidates.length === 0) return;
+
+    const chosenUrl = candidates[Math.floor(Math.random() * candidates.length)]!;
+    const buf = await this.decodeBuffer(chosenUrl);
+    if (!buf || !this.ctx) return;
+
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
+
+    // Behind-the-door distant echoes for children laughing/screaming
+    if (cue === 'child_laugh' || cue === 'child_scream') {
+      src.playbackRate.value = 0.85 + Math.random() * 0.09;
+      const muffle = this.ctx.createBiquadFilter();
+      muffle.type = 'lowpass';
+      muffle.frequency.value = cue === 'child_scream' ? 1450 : 1050;
+
+      const g = this.ctx.createGain();
+      g.gain.value = cue === 'child_scream' ? 0.34 : 0.28;
+
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const pan = this.ctx.createStereoPanner();
+      pan.pan.value = side * (0.68 + Math.random() * 0.24);
+
+      src.connect(muffle).connect(g).connect(pan);
+      pan.connect(this.ctx.destination);
+      if (this.reverbNode) {
+        const wet = this.ctx.createGain();
+        wet.gain.value = 0.6;
+        pan.connect(wet).connect(this.reverbNode);
+      }
+      src.start();
+      return;
+    }
+
+    // Standard real SFX cues with subtle hallway reverb
     const g = this.ctx.createGain();
-    g.gain.value = gainVal;
+    g.gain.value = cue === 'footstep' ? 0.42 : cue === 'substitute_rasp' ? 0.82 : 0.65;
     src.connect(g).connect(this.ctx.destination);
+    if (this.reverbNode && cue !== 'pickup' && cue !== 'shutter' && cue !== 'drive_wipers') {
+      const wet = this.ctx.createGain();
+      wet.gain.value = cue === 'pa_voice' || cue === 'pa_chime' || cue === 'distant_knock' ? 0.42 : 0.22;
+      g.connect(wet).connect(this.reverbNode);
+    }
     src.start();
-    return true;
-  }
-
-  private playCue(
-    cue:
-      | 'pickup'
-      | 'door'
-      | 'shutter'
-      | 'footstep'
-      | 'pa_chime'
-      | 'pa_voice'
-      | 'chair_scrape'
-      | 'chalk_scratch'
-      | 'heartbeat'
-      | 'stinger'
-      | 'fluorescent_buzz'
-      | 'distant_knock'
-      | 'shoulder_grab'
-      | 'substitute_rasp'
-      | 'blackout'
-      | 'drive_wipers',
-  ): void {
-    if (!this.ctx) return;
-
-    const fileMap: Partial<Record<typeof cue, string>> = {
-      shutter: '/assets/audio/sfx_dslr_shutter_flash.mp3',
-      footstep: '/assets/audio/sfx_terrazzo_footstep.mp3',
-      pa_chime: '/assets/audio/sfx_pa_three_tone_chime.mp3',
-      pa_voice: '/assets/audio/pa_final_bell_call.mp3',
-      chair_scrape: '/assets/audio/sfx_chair_scrape.mp3',
-      blackout: '/assets/audio/sfx_blackout_breaker.mp3',
-      drive_wipers: '/assets/audio/sfx_night_drive_wipers.mp3',
-    };
-
-    const fileUrl = fileMap[cue];
-    if (fileUrl) {
-      void this.tryPlayFile(fileUrl).then((played) => {
-        if (!played) this.playSynthFallback(cue);
-      });
-      return;
-    }
-    this.playSynthFallback(cue);
-  }
-
-  private playSynthFallback(cue: string): void {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-
-    if (cue === 'footstep') {
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(115 + Math.random() * 18, t);
-      osc.frequency.exponentialRampToValueAtTime(48, t + 0.06);
-      g.gain.setValueAtTime(0.055, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
-      osc.connect(g).connect(this.ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.08);
-      return;
-    }
-
-    if (cue === 'shutter') {
-      // Mechanical mirror slap + subtle flash capacitor whine
-      const click = this.ctx.createOscillator();
-      const cg = this.ctx.createGain();
-      click.type = 'square';
-      click.frequency.setValueAtTime(920, t);
-      click.frequency.exponentialRampToValueAtTime(140, t + 0.045);
-      cg.gain.setValueAtTime(0.12, t);
-      cg.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
-      click.connect(cg).connect(this.ctx.destination);
-      click.start(t);
-      click.stop(t + 0.055);
-
-      const whine = this.ctx.createOscillator();
-      const wg = this.ctx.createGain();
-      whine.type = 'sine';
-      whine.frequency.setValueAtTime(2200, t + 0.06);
-      whine.frequency.exponentialRampToValueAtTime(6400, t + 0.9);
-      wg.gain.setValueAtTime(0.001, t + 0.06);
-      wg.gain.linearRampToValueAtTime(0.018, t + 0.2);
-      wg.gain.exponentialRampToValueAtTime(0.0005, t + 0.95);
-      whine.connect(wg).connect(this.ctx.destination);
-      whine.start(t + 0.06);
-      whine.stop(t + 1.0);
-      return;
-    }
-
-    if (cue === 'pa_chime') {
-      const notes = [523.25, 440.0, 349.23];
-      notes.forEach((freq, idx) => {
-        if (!this.ctx) return;
-        const osc = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        const bp = this.ctx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.value = 1100;
-        osc.type = 'sine';
-        osc.frequency.value = freq;
-        const start = t + idx * 0.42;
-        g.gain.setValueAtTime(0.001, start);
-        g.gain.linearRampToValueAtTime(0.11, start + 0.03);
-        g.gain.exponentialRampToValueAtTime(0.001, start + 0.65);
-        osc.connect(bp).connect(g).connect(this.ctx.destination);
-        osc.start(start);
-        osc.stop(start + 0.7);
-      });
-      return;
-    }
-
-    if (cue === 'drive_wipers') {
-      [0.35, 1.85].forEach((offset) => {
-        if (!this.ctx) return;
-        const osc = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(160, t + offset);
-        osc.frequency.linearRampToValueAtTime(240, t + offset + 0.18);
-        osc.frequency.linearRampToValueAtTime(135, t + offset + 0.42);
-        g.gain.setValueAtTime(0.001, t + offset);
-        g.gain.linearRampToValueAtTime(0.045, t + offset + 0.12);
-        g.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.46);
-        osc.connect(g).connect(this.ctx.destination);
-        osc.start(t + offset);
-        osc.stop(t + offset + 0.5);
-      });
-      return;
-    }
-
-    if (cue === 'chair_scrape') {
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      const bp = this.ctx.createBiquadFilter();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(260, t);
-      osc.frequency.exponentialRampToValueAtTime(115, t + 0.42);
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(620, t);
-      bp.Q.value = 3.2;
-      g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(0.09, t + 0.04);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.44);
-      osc.connect(bp).connect(g).connect(this.ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.46);
-      return;
-    }
-
-    if (cue === 'chalk_scratch') {
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      const hp = this.ctx.createBiquadFilter();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(2400, t);
-      osc.frequency.linearRampToValueAtTime(1750, t + 0.25);
-      hp.type = 'highpass';
-      hp.frequency.value = 1600;
-      g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(0.032, t + 0.04);
-      g.gain.exponentialRampToValueAtTime(0.0005, t + 0.34);
-      osc.connect(hp).connect(g).connect(this.ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.36);
-      return;
-    }
-
-    if (cue === 'heartbeat') {
-      [0, 0.22].forEach((offset, idx) => {
-        if (!this.ctx) return;
-        const osc = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(idx === 0 ? 58 : 48, t + offset);
-        osc.frequency.exponentialRampToValueAtTime(30, t + offset + 0.14);
-        g.gain.setValueAtTime(idx === 0 ? 0.14 : 0.10, t + offset);
-        g.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.16);
-        osc.connect(g).connect(this.ctx.destination);
-        osc.start(t + offset);
-        osc.stop(t + offset + 0.18);
-      });
-      return;
-    }
-
-    if (cue === 'stinger') {
-      [73.42, 103.83].forEach((freq, idx) => {
-        if (!this.ctx) return;
-        const osc = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        const bp = this.ctx.createBiquadFilter();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(freq, t);
-        bp.type = 'bandpass';
-        bp.frequency.setValueAtTime(idx === 0 ? 480 : 920, t);
-        bp.frequency.exponentialRampToValueAtTime(220, t + 0.85);
-        bp.Q.value = 2.6;
-        g.gain.setValueAtTime(0.001, t);
-        g.gain.linearRampToValueAtTime(0.11, t + 0.025);
-        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.88);
-        osc.connect(bp).connect(g).connect(this.ctx.destination);
-        osc.start(t);
-        osc.stop(t + 0.9);
-      });
-      return;
-    }
-
-    if (cue === 'fluorescent_buzz') {
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      const bp = this.ctx.createBiquadFilter();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(120, t);
-      bp.type = 'bandpass';
-      bp.frequency.value = 1100;
-      bp.Q.value = 2.0;
-      g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(0.04, t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-      osc.connect(bp).connect(g).connect(this.ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.24);
-      return;
-    }
-
-    if (cue === 'distant_knock') {
-      [0, 0.24, 0.50].forEach((offset) => {
-        if (!this.ctx) return;
-        const osc = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(102, t + offset);
-        osc.frequency.exponentialRampToValueAtTime(48, t + offset + 0.08);
-        g.gain.setValueAtTime(0.055, t + offset);
-        g.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.09);
-        osc.connect(g).connect(this.ctx.destination);
-        osc.start(t + offset);
-        osc.stop(t + offset + 0.11);
-      });
-      return;
-    }
-
-    if (cue === 'shoulder_grab') {
-      // Sudden physical shoulder thud + cloth-grip rush
-      const thud = this.ctx.createOscillator();
-      const tg = this.ctx.createGain();
-      thud.type = 'sine';
-      thud.frequency.setValueAtTime(78, t);
-      thud.frequency.exponentialRampToValueAtTime(34, t + 0.14);
-      tg.gain.setValueAtTime(0.18, t);
-      tg.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
-      thud.connect(tg).connect(this.ctx.destination);
-      thud.start(t);
-      thud.stop(t + 0.18);
-
-      const len = Math.floor(this.ctx.sampleRate * 0.35);
-      const nbuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-      const data = nbuf.getChannelData(0);
-      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
-      const nsrc = this.ctx.createBufferSource();
-      nsrc.buffer = nbuf;
-      const bp = this.ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(900, t);
-      bp.Q.value = 1.4;
-      const ng = this.ctx.createGain();
-      ng.gain.setValueAtTime(0.09, t);
-      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
-      nsrc.connect(bp).connect(ng).connect(this.ctx.destination);
-      nsrc.start(t);
-      return;
-    }
-
-    if (cue === 'substitute_rasp') {
-      // Hollow-throat vocalization + sweeping formant breath + dissonant sting
-      [88, 124].forEach((freq) => {
-        if (!this.ctx) return;
-        const osc = this.ctx.createOscillator();
-        const g = this.ctx.createGain();
-        const bp = this.ctx.createBiquadFilter();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(freq, t);
-        osc.frequency.linearRampToValueAtTime(freq * 0.86, t + 0.72);
-        bp.type = 'bandpass';
-        bp.frequency.setValueAtTime(440, t);
-        bp.frequency.linearRampToValueAtTime(1280, t + 0.25);
-        bp.frequency.exponentialRampToValueAtTime(310, t + 0.78);
-        bp.Q.value = 3.6;
-        g.gain.setValueAtTime(0.001, t);
-        g.gain.linearRampToValueAtTime(0.12, t + 0.05);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.80);
-        osc.connect(bp).connect(g).connect(this.ctx.destination);
-        osc.start(t);
-        osc.stop(t + 0.82);
-      });
-
-      const len = Math.floor(this.ctx.sampleRate * 0.75);
-      const nbuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-      const data = nbuf.getChannelData(0);
-      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-      const nsrc = this.ctx.createBufferSource();
-      nsrc.buffer = nbuf;
-      const rbp = this.ctx.createBiquadFilter();
-      rbp.type = 'bandpass';
-      rbp.frequency.setValueAtTime(750, t);
-      rbp.frequency.linearRampToValueAtTime(1450, t + 0.3);
-      rbp.Q.value = 2.4;
-      const rg = this.ctx.createGain();
-      rg.gain.setValueAtTime(0.001, t);
-      rg.gain.linearRampToValueAtTime(0.10, t + 0.06);
-      rg.gain.exponentialRampToValueAtTime(0.001, t + 0.72);
-      nsrc.connect(rbp).connect(rg).connect(this.ctx.destination);
-      nsrc.start(t);
-      return;
-    }
-
-    if (cue === 'blackout' || cue === 'door' || cue === 'pickup') {
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(cue === 'pickup' ? 420 : 180, t);
-      osc.frequency.exponentialRampToValueAtTime(cue === 'pickup' ? 680 : 52, t + 0.08);
-      g.gain.setValueAtTime(0.09, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-      osc.connect(g).connect(this.ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.1);
-    }
   }
 }

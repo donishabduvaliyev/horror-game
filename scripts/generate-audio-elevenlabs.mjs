@@ -92,11 +92,11 @@ async function run() {
           },
           body: JSON.stringify({
             text: clip.text,
-            model_id: clip.modelId || 'eleven_v4',
+            model_id: clip.modelId || 'eleven_v3',
             voice_settings: {
-              stability: 0.62,
-              similarity_boost: 0.78,
-              style: 0.08,
+              stability: clip.voiceSettings?.stability ?? 0.35,
+              similarity_boost: clip.voiceSettings?.similarity_boost ?? 0.82,
+              style: clip.voiceSettings?.style ?? 0.42,
               use_speaker_boost: true,
             },
           }),

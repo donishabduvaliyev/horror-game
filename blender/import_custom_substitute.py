@@ -158,9 +158,9 @@ def _resolve_humanoid_bones(arm_obj: bpy.types.Object) -> dict[str, str | None]:
 
 
 def _find_chest_badge_position(mesh_objs: list[bpy.types.Object]) -> tuple[float, float, float]:
-    """Raycast front-to-back (+Y -> -Y) onto upper-left chest to seat badge cleanly on lapel."""
+    """Raycast front-to-back (+Y -> -Y) onto upper-left open jacket lapel cleanly above bottom-right UI."""
     deps = bpy.context.evaluated_depsgraph_get()
-    target_x, target_z = -0.095, 1.43
+    target_x, target_z = -0.135, 1.59
     best_y = None
     for obj in mesh_objs:
         if "badge" in obj.name.lower():
@@ -176,7 +176,7 @@ def _find_chest_badge_position(mesh_objs: list[bpy.types.Object]) -> tuple[float
             if best_y is None or loc_w.y > best_y:
                 best_y = loc_w.y
     if best_y is None:
-        return (-0.092, 0.145, 1.43)
+        return (-0.135, 0.145, 1.59)
     return (target_x, best_y + 0.012, target_z)
 
 
@@ -189,6 +189,7 @@ def _add_badge_prop(arm_obj: bpy.types.Object | None, mesh_objs: list[bpy.types.
 
     pos = _find_chest_badge_position(mesh_objs)
     mat = _make_badge_material()
+    # 1994 school district badge anchored on left lapel facing +Y
     badge = create_box("Badge1994DMercer", (0.064, 0.005, 0.096), pos, mat, bevel=0.001, rotation_euler=(0.04, 0.0, 0.10), col=col)
 
     # Map clean front UV onto the +Y face (vertices with local +Y front face)
@@ -250,28 +251,43 @@ def _add_jaw_open_shape_key(primary_mesh: bpy.types.Object, mins: Vector, maxs: 
     return moved > 0
 
 
-def _probe_arm_forward_euler(arm_obj: bpy.types.Object, arm_bone_name: str, child_target_name: str | None) -> tuple[float, float, float]:
-    """Probe X/Y/Z Euler rotations across 80-95deg to swing arm_r strongly toward world +Y."""
+def _probe_arm_forward_euler(
+    arm_obj: bpy.types.Object,
+    arm_bone_name: str,
+    child_target_name: str | None,
+) -> tuple[tuple[float, float, float], list[float]]:
+    """Search Euler angles so the right arm/clawed hand swings strongly toward +Y and up into the 48deg close-up FOV."""
     pb = arm_obj.pose.bones[arm_bone_name]
     probe_name = child_target_name or arm_bone_name
+    pb.rotation_mode = "XYZ"
+
     best_euler = (math.radians(82.0), 0.0, 0.0)
-    best_y = -1e9
-    for axis in (0, 1, 2):
-        for sign in (1.0, -1.0):
-            cand = [0.0, 0.0, 0.0]
-            cand[axis] = math.radians(84.0 * sign)
-            pb.rotation_euler = tuple(cand)
-            bpy.context.view_layer.update()
-            eval_arm = arm_obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
-            tail_w = arm_obj.matrix_world @ eval_arm.pose.bones[probe_name].tail
-            if tail_w.y > best_y:
-                best_y = tail_w.y
-                best_euler = tuple(cand)
+    best_tail = [0.0, 0.0, 0.0]
+    best_score = -1e9
+    angles_x = (-120.0, -95.0, -70.0, -45.0, 0.0, 45.0, 70.0, 95.0, 120.0)
+    angles_y = (-60.0, -30.0, 0.0, 30.0, 60.0)
+    angles_z = (-75.0, -50.0, -25.0, 0.0, 25.0, 50.0, 75.0)
+    for ax in angles_x:
+        for ay in angles_y:
+            for az in angles_z:
+                if ax == 0.0 and ay == 0.0 and az == 0.0:
+                    continue
+                cand = (math.radians(ax), math.radians(ay), math.radians(az))
+                pb.rotation_euler = cand
+                bpy.context.view_layer.update()
+                eval_arm = arm_obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+                t = arm_obj.matrix_world @ eval_arm.pose.bones[probe_name].tail
+                score = t.y * 3.2 - abs(t.x - 0.16) * 2.2 - abs(t.z - 1.62) * 2.6
+                if score > best_score:
+                    best_score = score
+                    best_euler = cand
+                    best_tail = [round(float(t.x), 3), round(float(t.y), 3), round(float(t.z), 3)]
+
     pb.rotation_euler = (0.0, 0.0, 0.0)
-    return best_euler
+    return best_euler, best_tail
 
 
-def _build_nla_animations(arm_obj: bpy.types.Object, bones: dict[str, str | None]) -> list[str]:
+def _build_nla_animations(arm_obj: bpy.types.Object, bones: dict[str, str | None]) -> tuple[list[str], list[float]]:
     if not arm_obj.animation_data:
         arm_obj.animation_data_create()
     for tr in list(arm_obj.animation_data.nla_tracks):
@@ -313,7 +329,11 @@ def _build_nla_animations(arm_obj: bpy.types.Object, bones: dict[str, str | None
     # 2. ShoulderGrab
     grab = bpy.data.actions.new(name="ShoulderGrab")
     arm_obj.animation_data.action = grab
-    reach_eul = _probe_arm_forward_euler(arm_obj, arm_r, bones["forearm_r"]) if arm_r else (0.0, 0.0, 0.0)
+    reach_eul, grab_tail = (
+        _probe_arm_forward_euler(arm_obj, arm_r, bones["forearm_r"])
+        if arm_r
+        else ((0.0, 0.0, 0.0), [0.0, 0.0, 0.0])
+    )
     set_rot(arm_r, (0.0, 0.0, 0.0), 1)
     set_rot(spine, (0.0, 0.0, 0.0), 1)
     set_rot(head, (0.0, 0.0, 0.0), 1)
@@ -344,14 +364,214 @@ def _build_nla_animations(arm_obj: bpy.types.Object, bones: dict[str, str | None
     for pb in arm_obj.pose.bones:
         pb.rotation_euler = (0.0, 0.0, 0.0)
 
-    return ["IdleStillness", "ShoulderGrab", "HeadSnap"]
+    return ["IdleStillness", "ShoulderGrab", "HeadSnap"], grab_tail
+
+
+def _downscale_large_images(max_color: int = 1536, max_other: int = 1024) -> int:
+    """Shrink oversized embedded 4K AI textures so desktop browser GPU/network loads stay fast."""
+    resized = 0
+    color_imgs: set[str] = set()
+    for mat in bpy.data.materials:
+        if not mat.use_nodes or not mat.node_tree:
+            continue
+        for node in mat.node_tree.nodes:
+            if node.type == "TEX_IMAGE" and getattr(node, "image", None):
+                for out in node.outputs:
+                    for link in out.links:
+                        if "base color" in link.to_socket.name.lower() or "color" == link.to_socket.name.lower():
+                            color_imgs.add(node.image.name)
+
+    for img in bpy.data.images:
+        if img.name == "Badge1994DMercer":
+            continue
+        w, h = img.size[0], img.size[1]
+        if w <= 0 or h <= 0:
+            continue
+        limit = max_color if img.name in color_imgs else max_other
+        if max(w, h) > limit:
+            scale = limit / max(w, h)
+            img.scale(max(64, int(w * scale)), max(64, int(h * scale)))
+            resized += 1
+        if not img.packed_file:
+            try:
+                img.pack()
+            except Exception:
+                pass
+    return resized
+
+
+def _detect_torso_half_x(mesh_obj: bpy.types.Object, height_m: float) -> float:
+    """Detect A-pose ribcage/shoulder seam between central torso and angled arms."""
+    verts = mesh_obj.data.vertices
+    z_lo, z_hi = 0.50 * height_m, 0.72 * height_m
+    bins = [0] * 16  # 2cm bins covering x in [0.10, 0.42]
+    for v in verts:
+        if z_lo <= v.co.z <= z_hi and 0.10 <= abs(v.co.x) < 0.42:
+            b = int((abs(v.co.x) - 0.10) / 0.02)
+            if 0 <= b < 16:
+                bins[b] += 1
+    # Find lowest-density valley bin between 0.16 (idx 3) and 0.30 (idx 10)
+    min_idx = min(range(3, 11), key=lambda i: bins[i])
+    val = 0.10 + (min_idx + 0.5) * 0.02
+    return max(0.165, min(0.25, val))
+
+
+def _build_auto_humanoid_rig(mesh_objs: list[bpy.types.Object], height_m: float, col: bpy.types.Collection) -> bpy.types.Object:
+    """Create a 6-bone horror armature & smooth distance-blended vertex weights for an unrigged mesh."""
+    primary = max(mesh_objs, key=lambda m: len(m.data.vertices))
+    shoulder_x = _detect_torso_half_x(primary, height_m)
+
+    # Measure arm tip vectors from outermost A-pose vertices
+    def arm_tip(side: float) -> Vector:
+        cands = [
+            v.co for v in primary.data.vertices
+            if (v.co.x * side) > (shoulder_x + 0.04) and 0.08 * height_m < v.co.z < 0.80 * height_m
+        ]
+        if not cands:
+            return Vector((side * 0.58, 0.04, 0.38 * height_m))
+        cands.sort(key=lambda c: c.x * side, reverse=True)
+        top_slice = cands[: max(10, len(cands) // 25)]
+        avg = Vector((0.0, 0.0, 0.0))
+        for c in top_slice:
+            avg += c
+        return avg / len(top_slice)
+
+    tip_r = arm_tip(1.0)
+    tip_l = arm_tip(-1.0)
+
+    arm_data = bpy.data.armatures.new("SubstituteRig")
+    arm_obj = bpy.data.objects.new("SubstituteArmature", arm_data)
+    col.objects.link(arm_obj)
+
+    select_only([arm_obj])
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm_data.edit_bones
+
+    root = eb.new("Root")
+    root.head = Vector((0.0, 0.0, 0.0))
+    root.tail = Vector((0.0, 0.0, 0.45 * height_m))
+
+    spine = eb.new("Spine")
+    spine.head = Vector((0.0, 0.0, 0.45 * height_m))
+    spine.tail = Vector((0.0, 0.0, 0.78 * height_m))
+    spine.parent = root
+
+    neck = eb.new("Neck")
+    neck.head = Vector((0.0, 0.0, 0.78 * height_m))
+    neck.tail = Vector((0.0, 0.0, 0.84 * height_m))
+    neck.parent = spine
+
+    head = eb.new("Head")
+    head.head = Vector((0.0, 0.0, 0.84 * height_m))
+    head.tail = Vector((0.0, 0.0, 0.99 * height_m))
+    head.parent = neck
+
+    arm_r = eb.new("ArmR")
+    arm_r.head = Vector((shoulder_x * 0.94, 0.0, 0.75 * height_m))
+    arm_r.tail = tip_r
+    arm_r.parent = spine
+
+    arm_l = eb.new("ArmL")
+    arm_l.head = Vector((-shoulder_x * 0.94, 0.0, 0.75 * height_m))
+    arm_l.tail = tip_l
+    arm_l.parent = spine
+
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    # Assign smooth vertex weights across all character meshes
+    for m_obj in mesh_objs:
+        me = m_obj.data
+        vgs = {name: (m_obj.vertex_groups.get(name) or m_obj.vertex_groups.new(name=name))
+               for name in ("Root", "Spine", "Neck", "Head", "ArmR", "ArmL")}
+        for v in me.vertices:
+            x, z = v.co.x, v.co.z
+            rz = z / height_m
+            if rz >= 0.84:
+                t = min(1.0, (rz - 0.84) / 0.03)
+                vgs["Head"].add([v.index], t, "REPLACE")
+                if t < 1.0:
+                    vgs["Neck"].add([v.index], 1.0 - t, "REPLACE")
+            elif rz >= 0.78:
+                t = (rz - 0.78) / 0.06
+                vgs["Neck"].add([v.index], t, "REPLACE")
+                vgs["Spine"].add([v.index], 1.0 - t, "REPLACE")
+            elif x >= shoulder_x and 0.08 <= rz < 0.795:
+                t = min(1.0, (x - shoulder_x) / 0.075)
+                vgs["ArmR"].add([v.index], t, "REPLACE")
+                if t < 1.0:
+                    vgs["Spine"].add([v.index], 1.0 - t, "REPLACE")
+            elif x <= -shoulder_x and 0.08 <= rz < 0.795:
+                t = min(1.0, (-x - shoulder_x) / 0.075)
+                vgs["ArmL"].add([v.index], t, "REPLACE")
+                if t < 1.0:
+                    vgs["Spine"].add([v.index], 1.0 - t, "REPLACE")
+            elif rz >= 0.45:
+                t = min(1.0, (rz - 0.45) / 0.06)
+                vgs["Spine"].add([v.index], t, "REPLACE")
+                if t < 1.0:
+                    vgs["Root"].add([v.index], 1.0 - t, "REPLACE")
+            else:
+                vgs["Root"].add([v.index], 1.0, "REPLACE")
+
+        mod = m_obj.modifiers.new(name="Armature", type="ARMATURE")
+        mod.object = arm_obj
+        m_obj.parent = arm_obj
+        m_obj.matrix_parent_inverse = arm_obj.matrix_world.inverted()
+
+    return arm_obj
+
+
+def _auto_orient_to_plus_y(mesh_objs: list[bpy.types.Object], norm: bpy.types.Object, flip_front: bool, rotate_z_deg: float | None) -> None:
+    """Align unrigged/custom sculpt so arm span lies along X and front faces Blender +Y (glTF -Z)."""
+    if rotate_z_deg is not None:
+        norm.rotation_euler = (0.0, 0.0, math.radians(rotate_z_deg + (180.0 if flip_front else 0.0)))
+        bpy.context.view_layer.update()
+        return
+
+    mins, maxs = _world_bounds(mesh_objs)
+    span_x = maxs.x - mins.x
+    span_y = maxs.y - mins.y
+    rot_z = 0.0
+    if span_y > span_x * 1.25:
+        rot_z = math.pi * 0.5
+        norm.rotation_euler = (0.0, 0.0, rot_z)
+        bpy.context.view_layer.update()
+
+    # Check foot/toe overhang along Y (toes point in front direction relative to ankles)
+    primary = max(mesh_objs, key=lambda m: len(m.data.vertices))
+    mw = primary.matrix_world
+    mins, maxs = _world_bounds(mesh_objs)
+    h = max(0.1, maxs.z - mins.z)
+    toe_ys: list[float] = []
+    ankle_ys: list[float] = []
+    step = max(1, len(primary.data.vertices) // 6000)
+    for idx in range(0, len(primary.data.vertices), step):
+        v = primary.data.vertices[idx]
+        wz = (mw @ v.co).z
+        rz = (wz - mins.z) / h
+        wy = (mw @ v.co).y
+        if 0.0 <= rz <= 0.055:
+            toe_ys.append(wy)
+        elif 0.09 <= rz <= 0.16:
+            ankle_ys.append(wy)
+    if toe_ys and ankle_ys:
+        avg_toe_y = sum(toe_ys) / len(toe_ys)
+        avg_ankle_y = sum(ankle_ys) / len(ankle_ys)
+        if avg_toe_y < avg_ankle_y - 0.008:
+            rot_z += math.pi
+
+    if flip_front:
+        rot_z += math.pi
+    norm.rotation_euler = (0.0, 0.0, rot_z)
+    bpy.context.view_layer.update()
 
 
 def import_custom_substitute(
     input_path: str,
     output_path: str,
     flip_front: bool = False,
-    max_tris: int = 35000,
+    max_tris: int = 28000,
+    rotate_z_deg: float | None = None,
 ) -> dict:
     reset_scene()
     col = ensure_collection("the_substitute")
@@ -379,7 +599,8 @@ def import_custom_substitute(
     if not mesh_objs:
         raise RuntimeError(f"No mesh objects found in {input_path}")
 
-    # Normalize scale (~2.12m tall) & bottom-center pivot via top-level parent wrapper
+    # Normalize orientation, towering ~2.16m height, & bottom-center pivot via top-level parent wrapper
+    target_height = 2.16
     roots = [o for o in scene_objs if o.parent is None]
     norm = bpy.data.objects.new("SubstituteNormRoot", None)
     col.objects.link(norm)
@@ -387,13 +608,11 @@ def import_custom_substitute(
         r.parent = norm
         r.matrix_parent_inverse = Matrix.Identity(4)
 
-    if flip_front:
-        norm.rotation_euler = (0.0, 0.0, math.pi)
-    bpy.context.view_layer.update()
+    _auto_orient_to_plus_y(mesh_objs, norm, flip_front=flip_front, rotate_z_deg=rotate_z_deg)
 
     mins, maxs = _world_bounds(mesh_objs)
     cur_h = max(0.05, maxs.z - mins.z)
-    scale = 2.12 / cur_h
+    scale = target_height / cur_h
     norm.scale = (scale, scale, scale)
     bpy.context.view_layer.update()
 
@@ -405,40 +624,55 @@ def import_custom_substitute(
     ))
     bpy.context.view_layer.update()
 
-    select_only(roots)
+    # Clear all parents (including imported Tripo/glTF helper empties) while preserving world transforms
+    to_unparent = ([arm_obj] if arm_obj else []) + mesh_objs
+    select_only(to_unparent)
     bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
     bpy.data.objects.remove(norm, do_unlink=True)
+    for empty in [o for o in list(bpy.context.scene.objects) if o.type == "EMPTY"]:
+        bpy.data.objects.remove(empty, do_unlink=True)
     bpy.context.view_layer.update()
 
-    # Check triangle budget & optionally decimate primary high-poly AI sculpt
+    # For unrigged AI sculpts, apply transforms squarely to mesh geometry before decimation/rigging
+    if arm_obj is None:
+        select_only(mesh_objs)
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        bpy.context.view_layer.update()
+
+    # Check triangle budget & decimate high-poly AI sculpt BEFORE adding shape keys & skin weights
     from common import count_triangles  # noqa: E402
 
     total_tris = sum(count_triangles(m) for m in mesh_objs)
     if total_tris > max_tris:
         primary = max(mesh_objs, key=count_triangles)
-        ratio = max(0.15, min(0.95, (max_tris - 1200) / max(1, total_tris)))
+        ratio = max(0.005, min(0.95, (max_tris - 1200) / max(1, total_tris)))
         dec = primary.modifiers.new(name="DesktopDecimate", type="DECIMATE")
         dec.ratio = ratio
+        dec.use_collapse_triangulate = True
         select_only([primary])
         bpy.ops.object.modifier_apply(modifier=dec.name)
         total_tris = sum(count_triangles(m) for m in mesh_objs)
 
+    resized_imgs = _downscale_large_images()
+
     mins, maxs = _world_bounds(mesh_objs)
+    actual_h = max(0.5, float(maxs.z - mins.z))
+    if arm_obj is None:
+        arm_obj = _build_auto_humanoid_rig(mesh_objs, actual_h, col)
+
     primary_mesh = max(mesh_objs, key=lambda m: len(m.data.vertices))
     jaw_added = _add_jaw_open_shape_key(primary_mesh, mins, maxs)
 
-    bones = _resolve_humanoid_bones(arm_obj) if arm_obj else {}
+    bones = _resolve_humanoid_bones(arm_obj)
     badge = _add_badge_prop(arm_obj, mesh_objs, bones.get("spine"), col)
     mesh_objs.append(badge)
 
-    anim_names: list[str] = []
-    if arm_obj:
-        anim_names = _build_nla_animations(arm_obj, bones)
+    anim_names, grab_tail = _build_nla_animations(arm_obj, bones)
 
     bpy.context.scene.frame_start = 1
     bpy.context.scene.frame_end = 120
 
-    export_objs = ([arm_obj] if arm_obj else []) + mesh_objs
+    export_objs = [arm_obj] + mesh_objs
     select_only(export_objs)
     raw_kwargs = {
         "filepath": output_path,
@@ -446,25 +680,35 @@ def import_custom_substitute(
         "use_selection": True,
         "export_yup": True,
         "export_apply": False,
-        "export_skins": arm_obj is not None,
+        "export_skins": True,
         "export_morph": True,
         "export_morph_normal": True,
         "export_normals": True,
         "export_animations": len(anim_names) > 0,
+        "export_draco_mesh_compression_enable": True,
+        "export_draco_mesh_compression_level": 6,
     }
     valid_props = set(bpy.ops.export_scene.gltf.get_rna_type().properties.keys())
     safe_kwargs = {k: v for k, v in raw_kwargs.items() if k in valid_props}
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
-    bpy.ops.export_scene.gltf(**safe_kwargs)
+    try:
+        bpy.ops.export_scene.gltf(**safe_kwargs)
+    except Exception:
+        # Fallback if Draco conflicts with morph/skin on a given Blender build
+        safe_kwargs.pop("export_draco_mesh_compression_enable", None)
+        safe_kwargs.pop("export_draco_mesh_compression_level", None)
+        bpy.ops.export_scene.gltf(**safe_kwargs)
 
     report = {
         "input": input_path,
         "output": output_path,
         "tris": sum(count_triangles(m) for m in mesh_objs),
         "bytes": os.path.getsize(output_path),
-        "height_m": round(float(maxs.z - mins.z), 3),
+        "height_m": round(actual_h, 3),
+        "resized_images": resized_imgs,
         "jaw_open_morph": jaw_added,
         "badge_attached": badge.name,
+        "arm_grab_tail": grab_tail,
         "animations": anim_names,
         "matched_bones": {k: v for k, v in bones.items() if v is not None},
     }
@@ -478,7 +722,8 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--input", default=None, help="Path to raw .glb/.fbx")
     parser.add_argument("--output", default=os.path.join(ROOT_DIR, "public", "assets", "models", "the_substitute.glb"))
     parser.add_argument("--flip-front", action="store_true", help="Rotate character 180deg around Z before exporting")
-    parser.add_argument("--max-tris", type=int, default=35000)
+    parser.add_argument("--rotate-z", type=float, default=None, help="Explicit Z rotation in degrees before exporting")
+    parser.add_argument("--max-tris", type=int, default=28000)
     return parser.parse_args(argv)
 
 
@@ -497,4 +742,10 @@ if __name__ == "__main__":
         raise FileNotFoundError(
             "No custom Substitute file found. Drop assets/custom/the_substitute_raw.glb (or .fbx) first, or pass --input <file>."
         )
-    import_custom_substitute(inp, args.output, flip_front=args.flip_front, max_tris=args.max_tris)
+    import_custom_substitute(
+        inp,
+        args.output,
+        flip_front=args.flip_front,
+        max_tris=args.max_tris,
+        rotate_z_deg=args.rotate_z,
+    )

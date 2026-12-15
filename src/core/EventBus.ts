@@ -55,6 +55,15 @@ export type GameEventMap = {
   'atmosphere:jolt': { intensity: number };
   'shoulder:grab': { durationMs: number };
   'drive:start': { durationMs: number };
+  'narration:play': {
+    id: string;
+    text: string;
+    stage: 1 | 2 | 3 | 4;
+    audioUrl: string;
+    durationMs: number;
+    binauralPan?: number;
+    dualVoiceEcho?: boolean;
+  };
   'chapter:end': { title: string; subtitle: string };
   'audio:cue': {
     cue:
@@ -73,7 +82,9 @@ export type GameEventMap = {
       | 'shoulder_grab'
       | 'substitute_rasp'
       | 'blackout'
-      | 'drive_wipers';
+      | 'drive_wipers'
+      | 'child_laugh'
+      | 'child_scream';
   };
 };
 

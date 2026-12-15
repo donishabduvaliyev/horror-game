@@ -5,6 +5,7 @@ import { createInitialGameState, type RoomId } from './core/GameState.ts';
 import { AssetLoader } from './core/AssetLoader.ts';
 import { HorrorDirector } from './directors/HorrorDirector.ts';
 import { SpatialDirector } from './directors/SpatialDirector.ts';
+import { NarrationDirector } from './directors/NarrationDirector.ts';
 import { CollisionSystem } from './world/CollisionSystem.ts';
 import { RoomFactory, type RoomBuildResult } from './world/RoomFactory.ts';
 import { AtmosphereController } from './world/AtmosphereController.ts';
@@ -46,6 +47,7 @@ async function bootstrap(): Promise<void> {
 
   const horrorDirector = new HorrorDirector(bus, createInitialGameState());
   const spatialDirector = new SpatialDirector();
+  const narrationDirector = new NarrationDirector(bus);
   const collision = new CollisionSystem();
   const loader = new AssetLoader();
   const roomFactory = new RoomFactory(loader);
@@ -61,6 +63,9 @@ async function bootstrap(): Promise<void> {
   let lastHeartbeatAt = 0;
   let lastBuzzAt = 0;
   let lastKnockAt = 0;
+  let lastChildEchoAt = 0;
+  let lastEchoRollAt = 0;
+  let lastMovedAt = performance.now();
   const grabSequence = {
     active: false,
     startedAt: 0,
@@ -211,6 +216,9 @@ async function bootstrap(): Promise<void> {
     hasSavedShift: canContinueSave,
     onBeginClick: () => {
       started = true;
+      narrationDirector.reset();
+      lastMovedAt = performance.now();
+      lastChildEchoAt = 0;
       saveStore.clearAll();
       photoSystem.hydratePhotos([]);
       horrorDirector.setState(createInitialGameState());
@@ -230,6 +238,8 @@ async function bootstrap(): Promise<void> {
     onContinueClick: () => {
       if (!savedSnapshot) return;
       started = true;
+      narrationDirector.reset();
+      lastMovedAt = performance.now();
       horrorDirector.setState(savedSnapshot);
       void saveStore.loadPhotos().then((photos) => {
         photoSystem.hydratePhotos(photos);
@@ -248,6 +258,9 @@ async function bootstrap(): Promise<void> {
       const res = photoSystem.markPhotoOpened(photoId);
       if (!res) return null;
       horrorDirector.onPhotoInspected(photoId);
+      if (res.photo.hasDisappearingAnomaly) {
+        narrationDirector.onPhotoAnomalyInspected(Date.now());
+      }
       void saveStore.savePhoto(res.photo);
       return res.displayUrl;
     },
@@ -368,6 +381,10 @@ async function bootstrap(): Promise<void> {
       substitute.setSighting(false);
     }
 
+    if (started && !demoGrabMode) {
+      narrationDirector.onRoomEntered(roomId, fromDoorId, latest, Date.now());
+    }
+
     const canTriggerRollCall =
       started &&
       !modalOpen &&
@@ -431,6 +448,7 @@ async function bootstrap(): Promise<void> {
       input.exitLock();
       if (focused.id === 'hall_register') {
         horrorDirector.openMasterRegister();
+        narrationDirector.onMasterRegisterOpened(Date.now());
       } else {
         horrorDirector.onRegisterInspected();
       }
@@ -538,6 +556,7 @@ async function bootstrap(): Promise<void> {
           await enterRoom('infinite_corridor', focused.doorId);
         } else {
           hud.showToast('Wrong turn — the hallway repeats (Loop 0/3).');
+          narrationDirector.onLoopReset(Date.now());
           await enterRoom('infinite_corridor', focused.doorId);
         }
         return;
@@ -626,6 +645,7 @@ async function bootstrap(): Promise<void> {
   bus.on('shoulder:grab', () => {
     closeViewfinder();
     input.setFrozen(true);
+    narrationDirector.onShoulderGrab(Date.now());
 
     const fwd = player.getForwardXZ();
     const candidates = [
@@ -707,6 +727,11 @@ async function bootstrap(): Promise<void> {
 
     const snap = input.getMovementSnapshot();
     const isMoving = snap.forward !== 0 || snap.strafe !== 0;
+    if (isMoving || !started || modalOpen || grabSequence.active || inDriveTransition) {
+      lastMovedAt = now;
+    } else if (!chapterEnded && !rollCallState.active) {
+      narrationDirector.onIdleCheck(st.currentRoom, now - lastMovedAt, Date.now());
+    }
     const breath = AtmosphereController.computeBreathingRig(timeSec, st.tension, isMoving);
     const shock = atmosphere.sampleShock(dt, timeSec);
     player.update(dt, () => bus.emit('audio:cue', { cue: 'footstep' }), {
@@ -864,6 +889,23 @@ async function bootstrap(): Promise<void> {
         }
       }
 
+      // Distant children laughing & screaming echoes (rare, silence-gated, never in apartment)
+      if (!modalOpen && !grabSequence.active && !rollCallState.active && now - lastEchoRollAt >= 4000) {
+        lastEchoRollAt = now;
+        const echoCue = NarrationDirector.shouldTriggerChildEcho(
+          st.currentRoom,
+          st.tension,
+          st.layer,
+          now,
+          lastChildEchoAt,
+          Math.random(),
+        );
+        if (echoCue) {
+          lastChildEchoAt = now;
+          bus.emit('audio:cue', { cue: echoCue });
+        }
+      }
+
       // Interior corridor window peek vanish with earned stinger
       if (windowPeekActive && activeRoom.windowPeekAnchor && substitute.group.visible) {
         const wc = activeRoom.windowPeekAnchor.windowCenter;
@@ -877,6 +919,7 @@ async function bootstrap(): Promise<void> {
           bus.emit('audio:cue', { cue: 'chalk_scratch' });
           bus.emit('audio:cue', { cue: 'stinger' });
           bus.emit('atmosphere:jolt', { intensity: 0.7 });
+          narrationDirector.onWindowPeekVanished(Date.now());
         }
       }
 

@@ -20,8 +20,10 @@ export class HudController {
   private readonly modalOverlay: HTMLDivElement;
   private readonly paBanner: HTMLDivElement;
   private readonly rollCallBanner: HTMLDivElement;
+  private readonly narrationBox: HTMLDivElement;
   private readonly endScreen: HTMLDivElement;
   private toastTimer: number | null = null;
+  private narrationTimer: number | null = null;
 
   constructor(
     root: HTMLElement,
@@ -86,6 +88,7 @@ export class HudController {
 
     this.paBanner = this.el('div', 'tla-pa hidden');
     this.rollCallBanner = this.el('div', 'tla-rollcall hidden');
+    this.narrationBox = this.el('div', 'tla-narration hidden stage-1');
     this.modalOverlay = this.el('div', 'tla-modal hidden');
     this.endScreen = this.el('div', 'tla-end hidden');
 
@@ -126,6 +129,7 @@ export class HudController {
       this.driveOverlay,
       this.paBanner,
       this.rollCallBanner,
+      this.narrationBox,
       this.modalOverlay,
       this.endScreen,
       this.startOverlay,
@@ -234,6 +238,11 @@ export class HudController {
     });
 
     bus.on('ending:triggered', ({ title, subtitle, epilogue, badgeLine, stats }) => {
+      if (this.narrationTimer !== null) {
+        clearTimeout(this.narrationTimer);
+        this.narrationTimer = null;
+      }
+      this.narrationBox.classList.add('hidden');
       this.modalOverlay.classList.add('hidden');
       this.endScreen.innerHTML = `
         <div class="tla-end-inner">
@@ -267,6 +276,18 @@ export class HudController {
     bus.on('atmosphere:jolt', () => {
       this.joltOverlay.classList.add('fire');
       window.setTimeout(() => this.joltOverlay.classList.remove('fire'), 210);
+    });
+
+    bus.on('narration:play', ({ text, stage, durationMs }) => {
+      if (this.narrationTimer !== null) {
+        clearTimeout(this.narrationTimer);
+      }
+      this.narrationBox.className = `tla-narration stage-${stage}`;
+      this.narrationBox.textContent = text;
+      this.narrationTimer = window.setTimeout(() => {
+        this.narrationBox.classList.add('hidden');
+        this.narrationTimer = null;
+      }, durationMs);
     });
 
     bus.on('gallery:toggle', ({ open }) => {
@@ -630,6 +651,13 @@ export class HudController {
       .tla-sw-btn.engaged { background: #967f4c; border-color: #d9c084; color: #12120f; }
       .tla-breaker-seq { padding: 10px; background: #101315; border: 1px solid #2e3438; font-size: 12px; color: #c7b27c; margin-bottom: 12px; }
       .tla-breaker-foot { display: flex; justify-content: space-between; gap: 10px; }
+      .tla-narration { position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100vw - 660px)); padding: 9px 16px; border-radius: 4px; text-align: center; font-size: 13px; line-height: 1.48; pointer-events: none; transition: opacity 260ms ease, color 300ms ease, border-color 300ms ease; z-index: 8; }
+      @media (max-width: 1180px) { .tla-narration { left: 20px; transform: none; max-width: calc(100vw - 352px); text-align: left; } }
+      .tla-narration.stage-1 { background: rgba(12,14,16,0.80); border-bottom: 1px solid rgba(199,178,124,0.42); color: #e2d9c6; font-family: Georgia, serif; font-style: italic; }
+      .tla-narration.stage-2 { background: rgba(12,15,17,0.86); border-bottom: 1px solid rgba(142,166,162,0.48); color: #b9c9c5; font-family: Georgia, serif; letter-spacing: 0.02em; }
+      .tla-narration.stage-3 { background: rgba(18,10,12,0.90); border-bottom: 1px solid rgba(176,68,68,0.58); color: #e8c6c6; font-family: Georgia, serif; font-style: italic; text-shadow: -2px 0 6px rgba(155,35,35,0.42), 2px 0 6px rgba(60,80,95,0.35); }
+      .tla-narration.stage-4 { background: rgba(20,6,8,0.93); border-bottom: 1px solid rgba(212,62,62,0.72); color: #f4cccc; font-family: Georgia, serif; letter-spacing: 0.03em; text-shadow: -3px 0 8px rgba(180,25,25,0.55); animation: narTremor 0.14s steps(2) infinite; }
+      @keyframes narTremor { 0% { margin-left: 0; } 50% { margin-left: 1px; } 100% { margin-left: -1px; } }
       @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
     `;
     document.head.appendChild(style);

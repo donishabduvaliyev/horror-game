@@ -55,6 +55,8 @@ const res = spawnSync(
   [
     '--background',
     '--factory-startup',
+    '--python-exit-code',
+    '1',
     '--python',
     resolve(ROOT, 'blender/import_custom_substitute.py'),
     '--',
