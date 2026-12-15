@@ -12,6 +12,7 @@
     "test:coverage": "vitest run --coverage",
     "models:build": "node scripts/build-blender-models.mjs",
     "models:optimize": "node scripts/optimize-glb.mjs",
+    "substitute:import": "node scripts/import-custom-substitute.mjs",
     "assets:images": "node scripts/generate-images-nanobanana.mjs",
     "assets:audio": "node scripts/generate-audio-elevenlabs.mjs"
   },

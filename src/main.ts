@@ -790,6 +790,7 @@ async function bootstrap(): Promise<void> {
       }
       if (elapsedMs >= 1420 && !grabSequence.raspFired) {
         grabSequence.raspFired = true;
+        substitute.triggerRevealSnap();
         bus.emit('audio:cue', { cue: 'substitute_rasp' });
         bus.emit('atmosphere:jolt', { intensity: 1.0 });
         atmosphere.triggerShock(1.0);

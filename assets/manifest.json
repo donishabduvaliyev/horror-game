@@ -188,10 +188,10 @@
       "id": "the_substitute",
       "outputPath": "public/assets/models/the_substitute.glb",
       "rawPath": "assets/raw/models/the_substitute.glb",
-      "source": "blender/build_substitute.py",
+      "source": "blender/build_substitute.py (or blender/import_custom_substitute.py)",
       "license": "CC0-Original",
-      "maxTris": 9500,
-      "maxBytes": 450000
+      "maxTris": 35000,
+      "maxBytes": 8500000
     }
   ],
   "images": [

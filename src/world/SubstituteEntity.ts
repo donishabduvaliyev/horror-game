@@ -7,6 +7,11 @@ export class SubstituteEntity {
   private mixer: THREE.AnimationMixer | null = null;
   private idleAction: THREE.AnimationAction | null = null;
   private grabAction: THREE.AnimationAction | null = null;
+  private snapAction: THREE.AnimationAction | null = null;
+  private jawTargets: Array<{ mesh: THREE.Mesh; index: number }> = [];
+  private jawTargetWeight = 0;
+  private jawCurrentWeight = 0;
+  private revealSnapping = false;
   private readonly closeRimLight: THREE.PointLight;
   private baseYaw = 0;
   private elapsed = 0;
@@ -24,9 +29,15 @@ export class SubstituteEntity {
   async init(loader: AssetLoader): Promise<void> {
     const loaded = await loader.loadModel('the_substitute');
     if (loaded) {
+      this.jawTargets = [];
       loaded.scene.traverse((child) => {
         if ((child as THREE.Mesh).isMesh) {
-          child.frustumCulled = false;
+          const mesh = child as THREE.Mesh;
+          mesh.frustumCulled = false;
+          const jawIdx = mesh.morphTargetDictionary?.['JawOpen'];
+          if (jawIdx !== undefined && mesh.morphTargetInfluences) {
+            this.jawTargets.push({ mesh, index: jawIdx });
+          }
         }
       });
       this.group.add(loaded.scene);
@@ -35,6 +46,7 @@ export class SubstituteEntity {
         const idleClip =
           loaded.animations.find((c) => /idle/i.test(c.name)) ?? loaded.animations[0]!;
         const grabClip = loaded.animations.find((c) => /grab/i.test(c.name));
+        const snapClip = loaded.animations.find((c) => /snap|twitch/i.test(c.name));
 
         this.idleAction = this.mixer.clipAction(idleClip);
         this.idleAction.play();
@@ -43,6 +55,11 @@ export class SubstituteEntity {
           this.grabAction = this.mixer.clipAction(grabClip);
           this.grabAction.setLoop(THREE.LoopOnce, 1);
           this.grabAction.clampWhenFinished = true;
+        }
+        if (snapClip) {
+          this.snapAction = this.mixer.clipAction(snapClip);
+          this.snapAction.setLoop(THREE.LoopOnce, 1);
+          this.snapAction.clampWhenFinished = true;
         }
       }
       return;
@@ -82,6 +99,17 @@ export class SubstituteEntity {
 
   playGrabPose(active: boolean): void {
     this.closeRimLight.intensity = active ? 2.2 : 0;
+    if (!active) {
+      this.jawTargetWeight = 0;
+      this.jawCurrentWeight = 0;
+      this.revealSnapping = false;
+      this.snapAction?.stop();
+      for (const target of this.jawTargets) {
+        if (target.mesh.morphTargetInfluences) {
+          target.mesh.morphTargetInfluences[target.index] = 0;
+        }
+      }
+    }
     if (!this.mixer) return;
     if (active && this.grabAction) {
       this.idleAction?.stop();
@@ -96,10 +124,36 @@ export class SubstituteEntity {
     }
   }
 
+  /** Trigger violent close-up head snap and JawOpen unhinge morph on reveal scream. */
+  triggerRevealSnap(): void {
+    this.jawTargetWeight = 1.0;
+    this.revealSnapping = true;
+    if (this.snapAction) {
+      this.snapAction.reset();
+      this.snapAction.setEffectiveWeight(1);
+      this.snapAction.play();
+    }
+  }
+
   update(dt: number, options?: { playerLooking?: boolean; highTension?: boolean }): void {
     this.mixer?.update(dt);
     this.elapsed += dt;
     if (!this.group.visible) return;
+
+    this.jawCurrentWeight += (this.jawTargetWeight - this.jawCurrentWeight) * Math.min(1, dt * 7.5);
+    for (const target of this.jawTargets) {
+      if (target.mesh.morphTargetInfluences) {
+        target.mesh.morphTargetInfluences[target.index] = this.jawCurrentWeight;
+      }
+    }
+
+    if (this.revealSnapping) {
+      const shiverY = Math.sin(this.elapsed * 53) * Math.cos(this.elapsed * 37) * 0.035;
+      const shiverZ = Math.sin(this.elapsed * 41) * 0.032;
+      this.group.rotation.y = this.baseYaw + shiverY;
+      this.group.rotation.z = 0.07 + shiverZ;
+      return;
+    }
 
     const targetLean = options?.playerLooking ? 0.065 : 0;
     this.group.rotation.z += (targetLean - this.group.rotation.z) * Math.min(1, dt * 1.4);

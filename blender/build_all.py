@@ -25,7 +25,16 @@ def main() -> None:
     report = {}
     report.update(build_all_props(raw_dir))
     report.update(build_all_architecture(raw_dir))
-    report.update(build_substitute(raw_dir))
+
+    custom_candidates = (
+        os.path.join(ROOT_DIR, "assets", "custom", "the_substitute_raw.glb"),
+        os.path.join(ROOT_DIR, "assets", "custom", "the_substitute_raw.fbx"),
+    )
+    existing_custom = next((p for p in custom_candidates if os.path.exists(p)), None)
+    if existing_custom and os.path.exists(os.path.join(pub_dir, "the_substitute.glb")):
+        print(f"Using existing custom Substitute model ({existing_custom}); run 'npm run substitute:import' to rebuild it.")
+    else:
+        report.update(build_substitute(raw_dir))
 
     for asset_id, info in report.items():
         dst = os.path.join(pub_dir, f"{asset_id}.glb")

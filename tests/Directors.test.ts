@@ -299,4 +299,35 @@ describe('Three Communicating Directors', () => {
     sub.playGrabPose(false);
     expect(rimLight?.intensity).toBe(0);
   });
+
+  it('ramps JawOpen morph target & triggers HeadSnap on reveal scream, resetting cleanly on vanish', async () => {
+    const geom = new THREE.BoxGeometry(0.4, 1.8, 0.2);
+    const posAttr = geom.attributes.position!;
+    geom.morphAttributes.position = [posAttr.clone()];
+    const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial());
+    mesh.morphTargetDictionary = { JawOpen: 0 };
+    mesh.morphTargetInfluences = [0];
+
+    const rootScene = new THREE.Group();
+    rootScene.add(mesh);
+    const idleClip = new THREE.AnimationClip('IdleStillness', 1, []);
+    const snapClip = new THREE.AnimationClip('HeadSnap', 1, []);
+
+    const sub = new SubstituteEntity();
+    await sub.init({
+      loadModel: async () => ({
+        scene: rootScene,
+        animations: [idleClip, snapClip],
+      }),
+    } as never);
+
+    sub.setSighting(true, [0, 0, 2], 0);
+    sub.playGrabPose(true);
+    sub.triggerRevealSnap();
+    sub.update(0.16);
+    expect(mesh.morphTargetInfluences[0]).toBeGreaterThan(0.7);
+
+    sub.playGrabPose(false);
+    expect(mesh.morphTargetInfluences[0]).toBe(0);
+  });
 });
