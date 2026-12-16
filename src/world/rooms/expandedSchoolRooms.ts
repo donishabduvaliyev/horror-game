@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import type { RoomId } from '../../core/GameState.ts';
 import type { RoomVariantDelta } from '../../directors/MemoryDirector.ts';
+import { getTranslations } from '../../i18n/I18nManager.ts';
+import type { Language } from '../../i18n/types.ts';
 import { ProceduralTextures } from '../ProceduralTextures.ts';
 import type { RoomBuildResult, RoomFactory, InteractableTarget } from '../RoomFactory.ts';
 import type { BoxCollider } from '../CollisionSystem.ts';
@@ -68,7 +70,9 @@ export async function buildExpandedSchoolRoom(
   placeFramedDoor: FramedDoorFn,
   addFluorescentPool: FluorescentPoolFn,
   fromDoorId: string | null = null,
+  lang: Language = 'en',
 ): Promise<RoomBuildResult> {
+  const t = getTranslations(lang);
   const root = new THREE.Group();
   root.name = `Room_${roomId}`;
   const colliders: BoxCollider[] = [];
@@ -115,7 +119,7 @@ export async function buildExpandedSchoolRoom(
     const clue205 = new THREE.Mesh(
       new THREE.PlaneGeometry(1.85, 0.92),
       new THREE.MeshBasicMaterial({
-        map: ProceduralTextures.createHiddenClueOverlay(['SWITCH ORDER:', '204 -> 205 -> 206']),
+        map: ProceduralTextures.createHiddenClueOverlay(t.world3d.hiddenClues.room205Lines),
         transparent: true,
       }),
     );
@@ -127,7 +131,7 @@ export async function buildExpandedSchoolRoom(
     const exitDoor = await placeFramedDoor(factory, root, [4.18, 0, 2.5], -Math.PI / 2);
     interactables.push({
       id: 'exit_205',
-      prompt: '[E] Exit Room 205 to Main Corridor',
+      prompt: t.prompts.exit205,
       object: exitDoor,
       kind: 'door',
       doorId: 'exit_205',
@@ -149,7 +153,7 @@ export async function buildExpandedSchoolRoom(
         id: 'clue_205_chalk',
         object: clue205,
         center: new THREE.Vector3(0, 1.65, -3.925),
-        caption: 'Hidden chalk note: Switch order 204 -> 205 -> 206',
+        caption: t.world3d.hiddenClues.room205Caption,
       },
       windowPeekAnchor: {
         position: [4.85, 0, -0.4],
@@ -201,10 +205,7 @@ export async function buildExpandedSchoolRoom(
     const clue206 = new THREE.Mesh(
       new THREE.PlaneGeometry(1.9, 0.95),
       new THREE.MeshBasicMaterial({
-        map: ProceduralTextures.createHiddenClueOverlay([
-          '1968 · 1979 · 1988 · 1994',
-          'HE PARKS OUTSIDE EVERY NIGHT',
-        ]),
+        map: ProceduralTextures.createHiddenClueOverlay(t.world3d.hiddenClues.room206Lines),
         transparent: true,
       }),
     );
@@ -217,7 +218,7 @@ export async function buildExpandedSchoolRoom(
     const exitDoor = await placeFramedDoor(factory, root, [-4.08, 0, 2.5], Math.PI / 2);
     interactables.push({
       id: 'exit_206',
-      prompt: '[E] Exit Room 206 to Main Corridor',
+      prompt: t.prompts.exit206,
       object: exitDoor,
       kind: 'door',
       doorId: 'exit_206',
@@ -239,7 +240,7 @@ export async function buildExpandedSchoolRoom(
         id: 'clue_206_code',
         object: clue206,
         center: new THREE.Vector3(0, 2.35, 3.85),
-        caption: 'Hidden inscription: 1968 · 1979 · 1988 · 1994 — "He parks outside every night"',
+        caption: t.world3d.hiddenClues.room206Caption,
       },
     };
   }
@@ -272,7 +273,7 @@ export async function buildExpandedSchoolRoom(
     root.add(memoMesh);
     interactables.push({
       id: 'staff_memo',
-      prompt: '[E] Read Staff Incident Memo (Nov 14, 1994)',
+      prompt: t.prompts.readStaffMemo,
       object: memoMesh,
       kind: 'note',
     });
@@ -299,9 +300,7 @@ export async function buildExpandedSchoolRoom(
     root.add(breakerGroup);
     interactables.push({
       id: 'faculty_breaker',
-      prompt: delta.breakerSolved
-        ? '[E] Breaker Panel (NORTH WING UNLOCKED)'
-        : '[E] Inspect Municipal Breaker Panel (Rooms 204 / 205 / 206)',
+      prompt: delta.breakerSolved ? t.prompts.breakerUnlocked : t.prompts.breakerInspect,
       object: breakerGroup,
       kind: 'breaker',
     });
@@ -311,7 +310,7 @@ export async function buildExpandedSchoolRoom(
       new THREE.PlaneGeometry(1.4, 0.72),
       new THREE.MeshBasicMaterial({
         map: ProceduralTextures.createHiddenClueOverlay(
-          ['ROLL CALL PROTOCOL:', 'KILL LIGHT · DO NOT ANSWER'],
+          t.world3d.hiddenClues.facultyLines,
           '#e27676',
         ),
         transparent: true,
@@ -325,7 +324,7 @@ export async function buildExpandedSchoolRoom(
     const exitDoor = await placeFramedDoor(factory, root, [3.28, 0, 1.6], -Math.PI / 2);
     interactables.push({
       id: 'exit_faculty',
-      prompt: '[E] Exit Faculty Office to Main Corridor',
+      prompt: t.prompts.exitFaculty,
       object: exitDoor,
       kind: 'door',
       doorId: 'exit_faculty',
@@ -342,7 +341,7 @@ export async function buildExpandedSchoolRoom(
         id: 'clue_faculty_date',
         object: clueFaculty,
         center: new THREE.Vector3(1.5, 1.55, -3.02),
-        caption: 'Red-ink warning: Turn off flashlight and never answer roll call',
+        caption: t.world3d.hiddenClues.facultyCaption,
       },
       breakerLed: ledMesh,
     };
@@ -367,7 +366,7 @@ export async function buildExpandedSchoolRoom(
       new THREE.MeshStandardMaterial({
         map: ProceduralTextures.createWingBanner(
           delta.infiniteWingLabel,
-          `ROOM ${delta.infiniteRoomNumber} · LOOP ${delta.loopProgress}/3`,
+          t.world3d.wingBannerSubtitle(delta.infiniteRoomNumber, delta.loopProgress),
         ),
         roughness: 0.6,
       }),
@@ -393,8 +392,8 @@ export async function buildExpandedSchoolRoom(
       id: 'inf_north_door',
       prompt:
         delta.loopProgress >= 3
-          ? '[E] Enter The Attendance Hall'
-          : `[E] Proceed North (Wing Depth ${Math.max(1, delta.loopDepth)} — ${delta.loopProgress}/3)`,
+          ? t.prompts.enterAttendanceHall
+          : t.prompts.proceedNorth(Math.max(1, delta.loopDepth), delta.loopProgress),
       object: northDoor,
       kind: 'door',
       doorId: 'inf_north_door',
@@ -403,7 +402,7 @@ export async function buildExpandedSchoolRoom(
     const southDoor = await placeFramedDoor(factory, root, [0, 0, 10.88], 0);
     interactables.push({
       id: 'inf_south_door',
-      prompt: '[E] Turn Back South (Anomaly Escape)',
+      prompt: t.prompts.turnBackSouth,
       object: southDoor,
       kind: 'door',
       doorId: 'inf_south_door',
@@ -413,7 +412,7 @@ export async function buildExpandedSchoolRoom(
     addDoorPlaque(root, delta.infiniteRoomNumber, [1.69, 1.85, 1.18], -Math.PI / 2);
     interactables.push({
       id: 'inf_side_classroom',
-      prompt: `[E] Inspect Classroom ${delta.infiniteRoomNumber}`,
+      prompt: t.prompts.inspectClassroomNum(delta.infiniteRoomNumber),
       object: sideDoor,
       kind: 'door',
       doorId: 'inf_side_classroom',
@@ -466,7 +465,7 @@ export async function buildExpandedSchoolRoom(
     const exitDoor = await placeFramedDoor(factory, root, [-4.38, 0, 2.6], Math.PI / 2);
     interactables.push({
       id: 'inf_exit_classroom',
-      prompt: '[E] Return to North Wing Corridor',
+      prompt: t.prompts.returnNorthWing,
       object: exitDoor,
       kind: 'door',
       doorId: 'inf_exit_classroom',
@@ -534,7 +533,7 @@ export async function buildExpandedSchoolRoom(
   colliders.push({ minX: -2.95, maxX: -2.25, minZ: -6.1, maxZ: -5.5 });
   interactables.push({
     id: 'hall_register',
-    prompt: '[E] Inspect Master Attendance Register',
+    prompt: t.prompts.inspectMasterRegister,
     object: hallReg,
     kind: 'register',
   });
@@ -546,7 +545,7 @@ export async function buildExpandedSchoolRoom(
   addFluorescentPool(root, lights, 0, 3.8, -5.35, 3.2, 0xffe1a8);
   interactables.push({
     id: 'hall_empty_seat',
-    prompt: '[E] Sit in the Empty Seat (Seat 21)',
+    prompt: t.prompts.sitEmptySeat21,
     object: seatChair,
     kind: 'seat',
   });
@@ -556,9 +555,7 @@ export async function buildExpandedSchoolRoom(
   await factory.placeProp(root, 'exit_sign', [5.2, 4.6, -9.6], 0);
   interactables.push({
     id: 'hall_exit_door',
-    prompt: delta.hallExitUnlocked
-      ? '[E] Step Out Through School Exit Door'
-      : '[E] Exit Door (Locked — Resolve Line 21 in Register)',
+    prompt: delta.hallExitUnlocked ? t.prompts.stepOutExitDoor : t.prompts.hallExitLocked,
     object: hallExit,
     kind: 'door',
     doorId: 'hall_exit_door',
@@ -567,7 +564,7 @@ export async function buildExpandedSchoolRoom(
   const backDoor = await placeFramedDoor(factory, root, [0, 0, 9.88], 0);
   interactables.push({
     id: 'hall_back_corridor',
-    prompt: '[E] Return to North Wing',
+    prompt: t.prompts.returnNorthWing,
     object: backDoor,
     kind: 'door',
     doorId: 'hall_back_corridor',

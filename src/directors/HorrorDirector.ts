@@ -1,6 +1,8 @@
 /** Deterministic Chapter I pacing director: enforces silence intervals, triggers PA call, sighting, blackout, and reveal. */
 import type { EventBus } from '../core/EventBus.ts';
 import type { Chapter1Beat, EndingId, GameStateSnapshot, RoomId, ShotTargetId } from '../core/GameState.ts';
+import { getTranslations } from '../i18n/I18nManager.ts';
+import type { Language } from '../i18n/types.ts';
 import { MemoryDirector } from './MemoryDirector.ts';
 
 export class HorrorDirector {
@@ -8,11 +10,17 @@ export class HorrorDirector {
   static readonly BREAKER_SOLUTION: readonly string[] = ['204', '205', '206'];
 
   private readonly bus: EventBus;
+  private readonly getLanguage: () => Language;
   private state: GameStateSnapshot;
 
-  constructor(bus: EventBus, initialState: GameStateSnapshot) {
+  constructor(
+    bus: EventBus,
+    initialState: GameStateSnapshot,
+    getLanguage: () => Language = () => 'en',
+  ) {
     this.bus = bus;
     this.state = initialState;
+    this.getLanguage = getLanguage;
   }
 
   getState(): GameStateSnapshot {
@@ -156,6 +164,7 @@ export class HorrorDirector {
       corridorShifted: this.state.layer >= 2,
       blackoutOccurred: isReveal || this.state.beat === 'REGISTER_REVEAL',
       inBlackout: false,
+      lang: this.getLanguage(),
     });
 
     this.bus.emit('register:open', {
@@ -182,7 +191,7 @@ export class HorrorDirector {
     this.setState(next);
     this.bus.emit('audio:cue', { cue: 'pa_chime' });
     this.bus.emit('pa:announcement', {
-      text: 'Final bell. All remaining students report to homeroom two-zero-four for last attendance.',
+      text: getTranslations(this.getLanguage()).director.paAnnouncement,
     });
     this.bus.emit('audio:cue', { cue: 'pa_voice' });
     return next;
@@ -231,9 +240,10 @@ export class HorrorDirector {
       updatedAt: Date.now(),
     };
     this.setState(next);
+    const t = getTranslations(this.getLanguage());
     this.bus.emit('chapter:end', {
-      title: 'THE LAST ATTENDANCE',
-      subtitle: 'END OF CHAPTER I',
+      title: t.endings.chapterEndTitle,
+      subtitle: t.endings.chapterEndSubtitle,
     });
     return next;
   }
@@ -348,7 +358,7 @@ export class HorrorDirector {
     this.bus.emit('audio:cue', { cue: 'pa_voice' });
     this.bus.emit('rollcall:start', {
       durationMs,
-      prompt: 'Final bell. Homeroom check... Mercer, Daniel?',
+      prompt: getTranslations(this.getLanguage()).director.rollCallPrompt,
     });
     return next;
   }
@@ -378,12 +388,13 @@ export class HorrorDirector {
       this.bus.emit('atmosphere:jolt', { intensity: 0.95 });
     }
 
+    const t = getTranslations(this.getLanguage());
     const message =
       outcome === 'silent_dark'
-        ? 'The PA speaker clicks dead. Staying still in the dark saved you.'
+        ? t.director.rollCallSilentDark
         : outcome === 'answered'
-          ? 'You answered when your name was called. Something in the hall just marked you PRESENT.'
-          : 'You moved or left your flashlight on — something heard you in the corridor.';
+          ? t.director.rollCallAnswered
+          : t.director.rollCallMovedOrLit;
 
     this.bus.emit('rollcall:resolved', { outcome, message });
     return next;
@@ -429,6 +440,7 @@ export class HorrorDirector {
       corridorShifted: true,
       blackoutOccurred: true,
       inBlackout: false,
+      lang: this.getLanguage(),
     });
     this.bus.emit('register:open', {
       entries: [...delta.registerLines],
@@ -476,37 +488,14 @@ export class HorrorDirector {
     };
     this.setState(next);
 
-    const copyMap: Record<
-      EndingId,
-      { title: string; subtitle: string; epilogue: string }
-    > = {
-      A_DISMISSED: {
-        title: 'DISMISSED',
-        subtitle: 'ENDING A OF 3 · ESCAPE',
-        epilogue:
-          'You push through into cold rain, sure you beat the building—until you wipe your brow and see fresh white chalk dust on your fingertips. Your phone shows zero service since Nov 14, 1994, Martin Halstead’s text is gone, and inside your final Attendance Hall photo, the figure at the blackboard is you—meaning someone else was sitting in Seat 21 holding your camera.',
-      },
-      B_PRESENT: {
-        title: 'PRESENT',
-        subtitle: 'ENDING B OF 3 · ASSIMILATED',
-        epilogue:
-          'The dismissal bell rings once. You sit down at Desk 21 only to realize you already know every name in the register by heart—including your own handwriting beside them. Down the hall, a door opens, footsteps walk away into the rain, and tomorrow another car will park outside the gate.',
-      },
-      C_NEW_TEACHER: {
-        title: 'THE NEW TEACHER',
-        subtitle: 'ENDING C OF 3 · CYCLE BROKEN',
-        epilogue:
-          'Writing "DISMISSED" on the teacher line freezes the entire building. When you step out into the night street, your keys scrape a laminated card beside your wallet—your own 1994 staff badge—and a whisper answers from the dark empty seat behind the wheel: "Class is dismissed, Mr. Mercer."',
-      },
-    };
-
-    const copy = copyMap[endingId];
+    const t = getTranslations(this.getLanguage());
+    const copy = t.endings[endingId];
     this.bus.emit('ending:triggered', {
       endingId,
       title: copy.title,
       subtitle: copy.subtitle,
       epilogue: copy.epilogue,
-      badgeLine: 'ALDERBROOK NO. 14 · STAFF ID: D. MERCER — SUBSTITUTE INSTRUCTOR (NOV 14, 1994)',
+      badgeLine: t.endings.badgeLine,
       stats: {
         clues: this.state.ledger.hiddenCluesFound.length,
         loopDepth: this.state.ledger.loopDepth,

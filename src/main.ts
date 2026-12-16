@@ -16,6 +16,8 @@ import { PlayerController } from './player/PlayerController.ts';
 import { PhotoAnomalySystem } from './camera-tool/PhotoAnomalySystem.ts';
 import { SpatialAudioEngine } from './audio/SpatialAudioEngine.ts';
 import { SaveStore } from './persistence/SaveStore.ts';
+import { SettingsStore, type GameSettings } from './persistence/SettingsStore.ts';
+import { I18nManager } from './i18n/I18nManager.ts';
 import { HudController } from './ui/HudController.ts';
 
 async function bootstrap(): Promise<void> {
@@ -39,22 +41,33 @@ async function bootstrap(): Promise<void> {
 
   const bus = new EventBus();
   const saveStore = new SaveStore();
+  const settingsStore = new SettingsStore();
+  let currentSettings: GameSettings = settingsStore.load();
+  const i18n = new I18nManager(currentSettings.language);
   const savedSnapshot = saveStore.loadState();
   const canContinueSave =
     savedSnapshot !== null &&
     savedSnapshot.beat !== 'APARTMENT_INTRO' &&
     savedSnapshot.beat !== 'CHAPTER_1_END';
 
-  const horrorDirector = new HorrorDirector(bus, createInitialGameState());
+  const horrorDirector = new HorrorDirector(bus, createInitialGameState(), () => i18n.getLang());
   const spatialDirector = new SpatialDirector();
-  const narrationDirector = new NarrationDirector(bus);
+  const narrationDirector = new NarrationDirector(bus, () => i18n.getLang());
   const collision = new CollisionSystem();
   const loader = new AssetLoader();
   const roomFactory = new RoomFactory(loader);
   const photoSystem = new PhotoAnomalySystem();
   const audio = new SpatialAudioEngine(bus);
+  audio.setVolumes({
+    master: currentSettings.masterVolume,
+    narration: currentSettings.narrationVolume,
+    sfx: currentSettings.sfxVolume,
+  });
+  audio.setLanguage(currentSettings.language);
+
   const atmosphere = new AtmosphereController();
   const substitute = new SubstituteEntity();
+  substitute.setLanguage(currentSettings.language);
   await substitute.init(loader);
   scene.add(substitute.group);
 
@@ -77,6 +90,7 @@ async function bootstrap(): Promise<void> {
   };
   let viewfinderOpen = false;
   let modalOpen = false;
+  let pauseOpen = false;
   let phoneVisible = true;
   let inBlackout = false;
   let started = false;
@@ -86,6 +100,7 @@ async function bootstrap(): Promise<void> {
   let blackoutArmed = false;
   let focusedTargetId: string | null = null;
   let windowPeekActive = false;
+  let currentFromDoorId: string | null = null;
   const rollCallState = {
     active: false,
     startedAt: 0,
@@ -123,27 +138,42 @@ async function bootstrap(): Promise<void> {
 
     if (horrorDirector.getState().beat === 'REGISTER_REVEAL' && !guidedPastReveal) {
       guidedPastReveal = true;
-      hud.showToast(
-        'Your name is on Line 21. Find the Faculty Office breaker panel to unlock the North Wing.',
-      );
+      hud.showToast(i18n.t().toasts.line21Guidance);
     }
 
-    if (started && !inDriveTransition && !chapterEnded) {
+    if (started && !pauseOpen && !inDriveTransition && !chapterEnded) {
       input.setFrozen(false);
       input.requestLock();
+    }
+  }
+
+  function setPaused(open: boolean): void {
+    if (!started || inDriveTransition || chapterEnded) return;
+    pauseOpen = open;
+    if (open) {
+      closeViewfinder();
+      input.setFrozen(true);
+      input.exitLock();
+      hud.setPauseVisible(true);
+    } else {
+      hud.setPauseVisible(false);
+      if (!modalOpen) {
+        input.setFrozen(false);
+        input.requestLock();
+      }
     }
   }
 
   const input = new InputController(canvas, {
     onInteract: () => void handleInteract(),
     onToggleFlashlight: () => {
-      if (!started || inDriveTransition || chapterEnded) return;
+      if (!started || pauseOpen || inDriveTransition || chapterEnded) return;
       if (horrorDirector.getState().currentRoom === 'apartment') return;
       player.toggleFlashlight();
       emitInventory();
     },
     onToggleViewfinder: () => {
-      if (!started || inDriveTransition || chapterEnded || modalOpen) return;
+      if (!started || pauseOpen || inDriveTransition || chapterEnded || modalOpen) return;
       if (!horrorDirector.getState().ledger.pickedUpCamera) return;
       viewfinderOpen = !viewfinderOpen;
       camera.fov = viewfinderOpen ? 46 : 64;
@@ -153,7 +183,7 @@ async function bootstrap(): Promise<void> {
     },
     onShutter: () => void handleShutter(),
     onToggleGallery: () => {
-      if (!started || inDriveTransition || chapterEnded) return;
+      if (!started || pauseOpen || inDriveTransition || chapterEnded) return;
       if (modalOpen) {
         closeActiveModal();
         return;
@@ -165,17 +195,36 @@ async function bootstrap(): Promise<void> {
       bus.emit('gallery:toggle', { open: true });
     },
     onTogglePhone: () => {
-      if (!started || inDriveTransition || chapterEnded) return;
+      if (!started || pauseOpen || inDriveTransition || chapterEnded) return;
       phoneVisible = !phoneVisible;
       bus.emit('phone:toggle', { open: phoneVisible });
     },
     onAnswerRollCall: () => {
-      if (!started || !rollCallState.active || chapterEnded) return;
+      if (!started || pauseOpen || !rollCallState.active || chapterEnded) return;
       clearRollCallTimers();
       horrorDirector.resolveRollCallTest('answered');
       saveStore.saveState(horrorDirector.getState());
     },
+    onEscape: () => {
+      if (hud.isSettingsOpen()) {
+        hud.closeSettings();
+        return;
+      }
+      if (modalOpen) {
+        closeActiveModal();
+        return;
+      }
+      if (started && !inDriveTransition && !chapterEnded && !grabSequence.active) {
+        setPaused(!pauseOpen);
+      }
+    },
+    onPointerLockLost: () => {
+      if (started && !pauseOpen && !modalOpen && !inDriveTransition && !chapterEnded && !grabSequence.active) {
+        setPaused(true);
+      }
+    },
   });
+  input.setSensitivity(currentSettings.mouseSensitivity);
   input.setFrozen(true);
 
   function emitInventory(): void {
@@ -212,10 +261,51 @@ async function bootstrap(): Promise<void> {
   const demoGrabMode = urlParams.get('demo') === 'grab';
   const initialRoom: RoomId = requestedRoomRaw && allowedRooms.has(requestedRoomRaw) ? requestedRoomRaw : 'apartment';
 
+  async function rebuildCurrentRoomForLanguage(): Promise<void> {
+    const st = horrorDirector.getState();
+    const savedPos = player.position.clone();
+    const savedAngles = input.getLookAngles();
+    const subVisible = substitute.group.visible;
+    const subPos: [number, number, number] = [
+      substitute.group.position.x,
+      substitute.group.position.y,
+      substitute.group.position.z,
+    ];
+    const subYaw = substitute.group.rotation.y;
+
+    if (activeRoom) {
+      scene.remove(activeRoom.root);
+      RoomFactory.disposeRoomGroup(activeRoom.root);
+    }
+    const delta = spatialDirector.computeActiveDelta(st.currentRoom, st, inBlackout, i18n.getLang());
+    activeRoom = await buildChapter1Room(
+      st.currentRoom,
+      roomFactory,
+      delta,
+      {
+        pickedUpKeys: st.ledger.pickedUpKeys,
+        pickedUpCamera: st.ledger.pickedUpCamera,
+      },
+      currentFromDoorId,
+      i18n.getLang(),
+    );
+    scene.add(activeRoom.root);
+    baseLightIntensities = activeRoom.lights.map((l) => l.intensity);
+    collision.setColliders(activeRoom.colliders);
+    player.setSpawn(savedPos, savedAngles.yaw);
+    input.setLookAngles(savedAngles.yaw, savedAngles.pitch);
+    if (subVisible) {
+      substitute.setSighting(true, subPos, subYaw);
+    }
+  }
+
   const hud = new HudController(hudRoot, bus, {
+    i18n,
+    initialSettings: currentSettings,
     hasSavedShift: canContinueSave,
     onBeginClick: () => {
       started = true;
+      pauseOpen = false;
       narrationDirector.reset();
       lastMovedAt = performance.now();
       lastChildEchoAt = 0;
@@ -228,7 +318,7 @@ async function bootstrap(): Promise<void> {
       void enterRoom(initialRoom, null, initialRoom === 'apartment').then(() => {
         if (demoGrabMode) {
           window.setTimeout(() => {
-            if (!chapterEnded && !modalOpen) {
+            if (!chapterEnded && !modalOpen && !pauseOpen) {
               horrorDirector.triggerShoulderGrabEvent(Date.now(), true);
             }
           }, 550);
@@ -236,18 +326,54 @@ async function bootstrap(): Promise<void> {
       });
     },
     onContinueClick: () => {
-      if (!savedSnapshot) return;
+      const latestSaved = saveStore.loadState() ?? savedSnapshot;
+      if (!latestSaved) return;
       started = true;
+      pauseOpen = false;
       narrationDirector.reset();
       lastMovedAt = performance.now();
-      horrorDirector.setState(savedSnapshot);
+      horrorDirector.setState(latestSaved);
       void saveStore.loadPhotos().then((photos) => {
         photoSystem.hydratePhotos(photos);
       });
       audio.unlock();
       input.setFrozen(false);
       input.requestLock();
-      void enterRoom(savedSnapshot.currentRoom);
+      void enterRoom(latestSaved.currentRoom);
+    },
+    onResumeClick: () => setPaused(false),
+    onMainMenuClick: () => {
+      clearRollCallTimers();
+      closeViewfinder();
+      modalOpen = false;
+      pauseOpen = false;
+      started = false;
+      input.setFrozen(true);
+      input.exitLock();
+      const latest = horrorDirector.getState();
+      if (latest.beat !== 'APARTMENT_INTRO' && latest.beat !== 'CHAPTER_1_END') {
+        saveStore.saveState(latest);
+      }
+      const canCont =
+        latest.beat !== 'APARTMENT_INTRO' && latest.beat !== 'CHAPTER_1_END';
+      hud.setStartMenuVisible(true, canCont);
+    },
+    onSettingsChange: (nextSettings) => {
+      const langChanged = nextSettings.language !== currentSettings.language;
+      currentSettings = settingsStore.save(nextSettings);
+      audio.setVolumes({
+        master: currentSettings.masterVolume,
+        narration: currentSettings.narrationVolume,
+        sfx: currentSettings.sfxVolume,
+      });
+      input.setSensitivity(currentSettings.mouseSensitivity);
+      if (langChanged) {
+        i18n.setLang(currentSettings.language);
+        audio.setLanguage(currentSettings.language);
+        substitute.setLanguage(currentSettings.language);
+        void rebuildCurrentRoomForLanguage();
+      }
+      hud.applySettings(currentSettings);
     },
     onRestartClick: () => {
       saveStore.clearAll();
@@ -265,7 +391,12 @@ async function bootstrap(): Promise<void> {
       return res.displayUrl;
     },
     getPhotos: () => photoSystem.getPhotos(),
-    getShotList: () => photoSystem.getShotListStatus(horrorDirector.getState().ledger.photographedTargets),
+    getShotList: () => {
+      const labels = i18n.t().gallery.shotLabels;
+      return photoSystem
+        .getShotListStatus(horrorDirector.getState().ledger.photographedTargets)
+        .map((item) => ({ ...item, label: labels[item.id] ?? item.label }));
+    },
     getHiddenCluesCount: () => horrorDirector.getState().ledger.hiddenCluesFound.length,
     onBreakerAttempt: (seq) => {
       const res = horrorDirector.attemptBreakerSequence(seq);
@@ -276,7 +407,7 @@ async function bootstrap(): Promise<void> {
         mat.emissive.setHex(0x26b850);
       }
       if (res.solved) {
-        hud.showToast('North Wing magnetic lock disengaged! Return to Archive Stairwell.');
+        hud.showToast(i18n.t().toasts.breakerSolved);
       }
       return { solved: res.solved };
     },
@@ -290,13 +421,14 @@ async function bootstrap(): Promise<void> {
         input.exitLock();
         return;
       }
+      const t = i18n.t();
       if (action === 'sign_dismissed') {
         substitute.setSighting(false);
         closeActiveModal();
-        hud.showToast('Ledger altered ("DISMISSED"). Step through the North-East Exit Door.');
+        hud.showToast(t.toasts.ledgerDismissed);
       } else if (action === 'cross_out') {
         closeActiveModal();
-        hud.showToast('Line 21 struck out. Reach the North-East Exit Door!');
+        hud.showToast(t.toasts.line21StruckOut);
       }
     },
   });
@@ -304,6 +436,7 @@ async function bootstrap(): Promise<void> {
   async function enterRoom(roomId: RoomId, fromDoorId: string | null = null, persist = true): Promise<void> {
     clearRollCallTimers();
     windowPeekActive = false;
+    currentFromDoorId = fromDoorId;
     if (activeRoom) {
       scene.remove(activeRoom.root);
       RoomFactory.disposeRoomGroup(activeRoom.root);
@@ -318,7 +451,8 @@ async function bootstrap(): Promise<void> {
     }
 
     const latest = horrorDirector.getState();
-    const delta = spatialDirector.computeActiveDelta(roomId, latest, inBlackout);
+    const lang = i18n.getLang();
+    const delta = spatialDirector.computeActiveDelta(roomId, latest, inBlackout, lang);
 
     if (roomId === 'gate_entrance') {
       scene.background = new THREE.Color(0x080c14);
@@ -345,6 +479,7 @@ async function bootstrap(): Promise<void> {
         pickedUpCamera: latest.ledger.pickedUpCamera,
       },
       fromDoorId,
+      lang,
     );
     scene.add(activeRoom.root);
     baseLightIntensities = activeRoom.lights.map((l) => l.intensity);
@@ -419,16 +554,17 @@ async function bootstrap(): Promise<void> {
   }
 
   async function handleInteract(): Promise<void> {
-    if (!started || inDriveTransition || chapterEnded || !activeRoom || modalOpen) return;
+    if (!started || pauseOpen || inDriveTransition || chapterEnded || !activeRoom || modalOpen) return;
     const focused = player.findFocusedInteractable(activeRoom.interactables);
     if (!focused) return;
+    const t = i18n.t();
 
     if (focused.kind === 'keys') {
       horrorDirector.onItemPicked('keys');
       focused.object.visible = false;
       emitInventory();
       saveStore.saveState(horrorDirector.getState());
-      hud.showToast('Picked up Alderbrook keys (Gate Code 0419).');
+      hud.showToast(t.toasts.pickedKeys);
       return;
     }
 
@@ -437,7 +573,7 @@ async function bootstrap(): Promise<void> {
       focused.object.visible = false;
       emitInventory();
       saveStore.saveState(horrorDirector.getState());
-      hud.showToast('Picked up Inspection DSLR. Press [RMB] or [C] to aim.');
+      hud.showToast(t.toasts.pickedCamera);
       return;
     }
 
@@ -459,9 +595,7 @@ async function bootstrap(): Promise<void> {
     if (focused.kind === 'note') {
       horrorDirector.onStaffMemoRead();
       saveStore.saveState(horrorDirector.getState());
-      hud.showToast(
-        'Staff Memo (1994): "The substitute arrived carrying a 35mm camera, insisting on a 6am demolition. Rule: go NORTH if all 20 seats & lights look normal—otherwise turn back SOUTH (3x)."',
-      );
+      hud.showToast(t.toasts.staffMemo);
       return;
     }
 
@@ -488,7 +622,7 @@ async function bootstrap(): Promise<void> {
       const curState = horrorDirector.getState();
       if (curState.currentRoom === 'apartment') {
         if (!horrorDirector.canLeaveApartment()) {
-          hud.showToast('Grab your keys and DSLR camera from the desk first.');
+          hud.showToast(t.toasts.needGearFirst);
           return;
         }
         closeViewfinder();
@@ -509,18 +643,14 @@ async function bootstrap(): Promise<void> {
         focused.doorId === 'enter_infinite_wing' &&
         !curState.ledger.breakerSolved
       ) {
-        hud.showToast(
-          'North Wing magnetic lock engaged. Solve the 3-Clock Breaker Panel in Faculty Office.',
-        );
+        hud.showToast(t.toasts.breakerLocked);
         return;
       }
 
       if (curState.currentRoom === 'attendance_hall' && focused.doorId === 'hall_exit_door') {
         const l = curState.ledger;
         if (!l.crossedOutName && !l.alteredMasterRegister && !l.paResponses.includes('answered')) {
-          hud.showToast(
-            'The exit bar is locked until you resolve Line 21 in the Master Register.',
-          );
+          hud.showToast(t.toasts.hallExitLocked);
           return;
         }
         closeViewfinder();
@@ -539,7 +669,7 @@ async function bootstrap(): Promise<void> {
       ) {
         bus.emit('audio:cue', { cue: 'door' });
         if (curState.ledger.loopProgress >= 3 && focused.doorId === 'inf_north_door') {
-          hud.showToast('The corridor breaks open — The Attendance Hall lies ahead.');
+          hud.showToast(t.toasts.hallBreaksOpen);
           await enterRoom('attendance_hall', focused.doorId);
           return;
         }
@@ -547,15 +677,13 @@ async function bootstrap(): Promise<void> {
           focused.doorId === 'inf_north_door' ? 'north' : 'south',
         );
         if (stepRes.unlockedAttendanceHall) {
-          hud.showToast('The corridor finally breaks open — Attendance Hall unlocked.');
+          hud.showToast(t.toasts.hallUnlocked);
           await enterRoom('attendance_hall', focused.doorId);
         } else if (stepRes.correct) {
-          hud.showToast(
-            `Wing cleared (${stepRes.state.ledger.loopProgress}/3). Deeper into the North Wing...`,
-          );
+          hud.showToast(t.toasts.wingCleared(stepRes.state.ledger.loopProgress));
           await enterRoom('infinite_corridor', focused.doorId);
         } else {
-          hud.showToast('Wrong turn — the hallway repeats (Loop 0/3).');
+          hud.showToast(t.toasts.wrongTurn);
           narrationDirector.onLoopReset(Date.now());
           await enterRoom('infinite_corridor', focused.doorId);
         }
@@ -574,7 +702,7 @@ async function bootstrap(): Promise<void> {
           focused.doorId === 'reception_exit_door' &&
           nextRoom === 'main_corridor'
         ) {
-          hud.showToast('The front doors opened back into the Main Corridor...');
+          hud.showToast(t.toasts.frontDoorsLooped);
         }
         await enterRoom(nextRoom, focused.doorId);
       }
@@ -582,18 +710,13 @@ async function bootstrap(): Promise<void> {
   }
 
   async function handleShutter(): Promise<void> {
-    if (!started || inDriveTransition || chapterEnded || !viewfinderOpen || !activeRoom) return;
+    if (!started || pauseOpen || inDriveTransition || chapterEnded || !viewfinderOpen || !activeRoom) return;
     bus.emit('audio:cue', { cue: 'shutter' });
 
+    const labels = i18n.t().gallery.shotLabels;
     const zone = activeRoom.shotTargetZone;
     const matched = zone && photoSystem.isTargetFramed(camera, zone.center) ? zone.id : null;
-    const labelMap: Record<string, string> = {
-      reception: 'Reception Hall',
-      main_corridor: 'Main Corridor',
-      classroom_204: 'Classroom 204',
-      archive_door: '2nd-Floor Archive Door',
-    };
-    const label = matched ? labelMap[matched]! : 'School Interior';
+    const label = matched ? labels[matched] : labels.fallback;
 
     const stateBefore = horrorDirector.getState();
     const isFirst204 =
@@ -611,7 +734,7 @@ async function bootstrap(): Promise<void> {
         ? clue!.object
         : undefined;
     const clueMeta = clueMatched && clue ? { id: clue.id, caption: clue.caption } : undefined;
-    const finalLabel = matched ? label : clueMatched ? 'Hidden Evidence (DSLR Lens)' : label;
+    const finalLabel = matched ? label : clueMatched ? labels.hiddenEvidence : label;
 
     const captured = photoSystem.capturePhoto(
       () => {
@@ -646,6 +769,7 @@ async function bootstrap(): Promise<void> {
     closeViewfinder();
     input.setFrozen(true);
     narrationDirector.onShoulderGrab(Date.now());
+    bus.emit('audio:cue', { cue: 'substitute_breath' });
 
     const fwd = player.getForwardXZ();
     const candidates = [
@@ -727,7 +851,7 @@ async function bootstrap(): Promise<void> {
 
     const snap = input.getMovementSnapshot();
     const isMoving = snap.forward !== 0 || snap.strafe !== 0;
-    if (isMoving || !started || modalOpen || grabSequence.active || inDriveTransition) {
+    if (isMoving || !started || pauseOpen || modalOpen || grabSequence.active || inDriveTransition) {
       lastMovedAt = now;
     } else if (!chapterEnded && !rollCallState.active) {
       narrationDirector.onIdleCheck(st.currentRoom, now - lastMovedAt, Date.now());
@@ -829,15 +953,15 @@ async function bootstrap(): Promise<void> {
       }
       if (elapsedMs >= 2650) {
         grabSequence.active = false;
-        if (!modalOpen && !chapterEnded) {
+        if (!modalOpen && !pauseOpen && !chapterEnded) {
           input.setFrozen(false);
         }
         saveStore.saveState(horrorDirector.getState());
-        hud.showToast('A freezing hand gripped your shoulder—yet the hallway behind you is empty.');
+        hud.showToast(i18n.t().toasts.shoulderGrabAfter);
       }
     }
 
-    if (activeRoom && started && !inDriveTransition && !chapterEnded) {
+    if (activeRoom && started && !pauseOpen && !inDriveTransition && !chapterEnded) {
       const focused = grabSequence.active
         ? null
         : player.findFocusedInteractable(activeRoom.interactables);

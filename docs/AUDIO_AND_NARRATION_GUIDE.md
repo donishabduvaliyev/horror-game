@@ -14,7 +14,7 @@ All cheap procedural Web Audio synths have been removed from [SpatialAudioEngine
   - **Stage 2 (Lines 05–09 — Cold & Unsettling):** Stability `28–32%` · Similarity `84%` · Style Exaggeration `44–50%` · Speaker Boost **ON**
   - **Stage 3–4 (Lines 10–16 — Gaslighting, Binaural Whispers & Mask Off):** Stability `22–28%` · Similarity `85–88%` · Style Exaggeration `52–62%` · Speaker Boost **ON**
 
-Drop downloaded MP3 files into `public/assets/audio/narration/` using the exact filenames below (OR generate all 16 automatically via `ELEVENLABS_API_KEY=... npm run assets:audio`).
+Drop downloaded MP3 files into `public/assets/audio/narration/` (or `public/assets/audio/narration/uz/` for Uzbek — see [AUDIO_AND_NARRATION_GUIDE_UZ.md](file:///Users/a1/Desktop/horror-game/docs/AUDIO_AND_NARRATION_GUIDE_UZ.md)) using the exact filenames below (OR generate all 16 automatically via `ELEVENLABS_API_KEY=... npm run assets:audio`).
 
 | Exact Filename (`public/assets/audio/narration/...`) | Stage | Trigger Moment | Copy-Paste ElevenLabs Text (with Eleven v3 Tags) |
 | --- | --- | --- | --- |

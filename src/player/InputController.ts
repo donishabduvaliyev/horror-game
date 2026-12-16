@@ -14,6 +14,8 @@ export interface InputCallbacks {
   onToggleGallery: () => void;
   onTogglePhone: () => void;
   onAnswerRollCall?: () => void;
+  onEscape?: () => void;
+  onPointerLockLost?: () => void;
 }
 
 export class InputController {
@@ -22,6 +24,7 @@ export class InputController {
   private readonly callbacks: InputCallbacks;
   private yaw = 0;
   private pitch = 0;
+  private sensitivityMultiplier = 1.0;
   private pointerLocked = false;
   private frozen = false;
 
@@ -29,6 +32,11 @@ export class InputController {
     this.canvas = canvas;
     this.callbacks = callbacks;
     this.bindEvents();
+  }
+
+  setSensitivity(multiplier: number): void {
+    if (!Number.isFinite(multiplier)) return;
+    this.sensitivityMultiplier = Math.max(0.4, Math.min(2.0, multiplier));
   }
 
   setLookAngles(yaw: number, pitch = 0): void {
@@ -85,8 +93,13 @@ export class InputController {
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
       this.keys.add(e.code);
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        this.callbacks.onEscape?.();
+        return;
+      }
       if (this.frozen) {
-        if (e.code === 'Tab' || e.code === 'Escape') {
+        if (e.code === 'Tab') {
           e.preventDefault();
           this.callbacks.onToggleGallery();
         }
@@ -108,12 +121,16 @@ export class InputController {
     });
 
     document.addEventListener('pointerlockchange', () => {
+      const wasLocked = this.pointerLocked;
       this.pointerLocked = document.pointerLockElement === this.canvas;
+      if (wasLocked && !this.pointerLocked) {
+        this.callbacks.onPointerLockLost?.();
+      }
     });
 
     window.addEventListener('mousemove', (e) => {
       if (!this.pointerLocked || this.frozen) return;
-      const sensitivity = 0.0021;
+      const sensitivity = 0.0021 * this.sensitivityMultiplier;
       this.yaw -= e.movementX * sensitivity;
       this.pitch = Math.max(-1.35, Math.min(1.35, this.pitch - e.movementY * sensitivity));
     });

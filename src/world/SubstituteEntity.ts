@@ -1,6 +1,8 @@
 /** Manages The Substitute entity instance (loads 12-joint rigged Blender .glb, fluid IdleStillness / ShoulderGrab / HeadSnap crossfades, JawOpen + ScreamSplit screaming morphs, forward lunge, and close-up rim light). */
 import * as THREE from 'three';
 import type { AssetLoader } from '../core/AssetLoader.ts';
+import type { Language } from '../i18n/types.ts';
+import { ProceduralTextures } from './ProceduralTextures.ts';
 
 export class SubstituteEntity {
   readonly group = new THREE.Group();
@@ -11,6 +13,8 @@ export class SubstituteEntity {
   private snapAction: THREE.AnimationAction | null = null;
   private jawTargets: Array<{ mesh: THREE.Mesh; index: number }> = [];
   private splitTargets: Array<{ mesh: THREE.Mesh; index: number }> = [];
+  private badgeMeshes: THREE.Mesh[] = [];
+  private currentLang: Language = 'en';
   private jawTargetWeight = 0;
   private jawCurrentWeight = 0;
   private splitTargetWeight = 0;
@@ -38,10 +42,14 @@ export class SubstituteEntity {
     if (loaded) {
       this.jawTargets = [];
       this.splitTargets = [];
+      this.badgeMeshes = [];
       loaded.scene.traverse((child) => {
         if ((child as THREE.Mesh).isMesh) {
           const mesh = child as THREE.Mesh;
           mesh.frustumCulled = false;
+          if (mesh.name.toLowerCase().includes('badge1994dmercer')) {
+            this.badgeMeshes.push(mesh);
+          }
           const dict = mesh.morphTargetDictionary;
           if (dict && mesh.morphTargetInfluences) {
             if (dict['JawOpen'] !== undefined) {
@@ -53,6 +61,7 @@ export class SubstituteEntity {
           }
         }
       });
+      this.setLanguage(this.currentLang);
       this.modelPivot.add(loaded.scene);
       if (loaded.animations.length > 0) {
         this.mixer = new THREE.AnimationMixer(loaded.scene);
@@ -85,6 +94,21 @@ export class SubstituteEntity {
     const head = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.24, 14), skinMat);
     head.position.y = 1.96;
     this.modelPivot.add(body, head);
+  }
+
+  setLanguage(lang: Language): void {
+    this.currentLang = lang;
+    if (this.badgeMeshes.length === 0) return;
+    const tex = ProceduralTextures.createStaffBadgeTexture(lang);
+    for (const mesh of this.badgeMeshes) {
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const m of mats) {
+        if (m && 'map' in m) {
+          (m as THREE.MeshStandardMaterial).map = tex;
+          m.needsUpdate = true;
+        }
+      }
+    }
   }
 
   setSighting(visible: boolean, position?: [number, number, number], yaw = 0): void {

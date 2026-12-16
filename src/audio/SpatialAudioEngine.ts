@@ -10,6 +10,7 @@
 import type { EventBus, GameEventMap } from '../core/EventBus.ts';
 import type { RoomId } from '../core/GameState.ts';
 import type { NarrationStage } from '../directors/NarrationDirector.ts';
+import type { Language } from '../i18n/types.ts';
 
 type AudioCue = GameEventMap['audio:cue']['cue'];
 type NarrationPayload = GameEventMap['narration:play'];
@@ -23,17 +24,29 @@ const CUE_BASE_PATHS: Record<AudioCue, readonly string[]> = {
   footstep: ['/assets/audio/sfx/footstep', '/assets/audio/sfx_terrazzo_footstep'],
   pa_chime: ['/assets/audio/sfx/pa_chime', '/assets/audio/sfx_pa_three_tone_chime'],
   pa_voice: ['/assets/audio/sfx/pa_voice', '/assets/audio/pa_final_bell_call'],
-  chair_scrape: ['/assets/audio/sfx/chair_scrape', '/assets/audio/sfx_chair_scrape'],
+  chair_scrape: ['/assets/audio/sfx/chair_scrape', '/assets/audio/sfx/chair_scrape_02', '/assets/audio/sfx_chair_scrape'],
   chalk_scratch: ['/assets/audio/sfx/chalk_scratch'],
   heartbeat: ['/assets/audio/sfx/heartbeat'],
-  stinger: ['/assets/audio/sfx/stinger'],
-  fluorescent_buzz: ['/assets/audio/sfx/fluorescent_buzz', '/assets/audio/sfx_fluorescent_hum_60hz'],
+  stinger: ['/assets/audio/sfx/stinger', '/assets/audio/sfx/stinger_02'],
+  fluorescent_buzz: [
+    '/assets/audio/sfx/fluorescent_buzz',
+    '/assets/audio/sfx/fluorescent_buzz_02',
+    '/assets/audio/sfx/fluorescent_buzz_03',
+    '/assets/audio/sfx/fluorescent_buzz_04',
+    '/assets/audio/sfx_fluorescent_hum_60hz',
+  ],
   distant_knock: ['/assets/audio/sfx/distant_knock'],
   shoulder_grab: ['/assets/audio/sfx/shoulder_grab'],
+  substitute_breath: ['/assets/audio/sfx/substitute_breath'],
   substitute_rasp: ['/assets/audio/sfx/substitute_rasp'],
   blackout: ['/assets/audio/sfx/blackout', '/assets/audio/sfx_blackout_breaker'],
-  drive_wipers: ['/assets/audio/sfx/drive_wipers', '/assets/audio/sfx_night_drive_wipers'],
-  child_laugh: ['/assets/audio/sfx/child_laugh_01', '/assets/audio/sfx/child_laugh_02', '/assets/audio/sfx/child_laugh_03'],
+  drive_wipers: ['/assets/audio/sfx/drive_wipers', '/assets/audio/sfx_night_drive_wipers', '/assets/audio/sfx/amb_rain_window'],
+  child_laugh: [
+    '/assets/audio/sfx/child_laugh_01',
+    '/assets/audio/sfx/child_laugh_02',
+    '/assets/audio/sfx/child_laugh_03',
+    '/assets/audio/sfx/child_laugh_04',
+  ],
   child_scream: ['/assets/audio/sfx/child_scream_01', '/assets/audio/sfx/child_scream_02'],
 };
 
@@ -44,18 +57,31 @@ interface AmbienceBed {
 
 export class SpatialAudioEngine {
   private ctx: AudioContext | null = null;
+  private masterBus: GainNode | null = null;
+  private narrationBus: GainNode | null = null;
+  private sfxBus: GainNode | null = null;
   private reverbNode: ConvolverNode | null = null;
   private reverbBus: GainNode | null = null;
+  private narrationReverbNode: ConvolverNode | null = null;
+  private narrationReverbBus: GainNode | null = null;
   private availableFiles: Set<string> | null = null;
   private indexPromise: Promise<Set<string>> | null = null;
   private readonly bufferCache = new Map<string, AudioBuffer | null>();
 
+  private masterVolume = 0.9;
+  private narrationVolume = 1.0;
+  private sfxVolume = 0.9;
+  private currentLang: Language = 'en';
+
   private rainBed: AmbienceBed | null = null;
   private hallBed: AmbienceBed | null = null;
+  private humBed: AmbienceBed | null = null;
+  private deepHallBed: AmbienceBed | null = null;
   private droneBed: AmbienceBed | null = null;
   private bedsStarted = false;
 
   private activeNarratorNodes: AudioBufferSourceNode[] = [];
+  private readonly activeCueUntil = new Map<AudioCue, number>();
   private currentTension = 0;
   private lastRoomId: RoomId = 'apartment';
 
@@ -67,6 +93,23 @@ export class SpatialAudioEngine {
       this.updateRoomAmbience(roomId);
     });
     bus.on('lighting:blackout', ({ durationMs }) => this.onBlackout(durationMs));
+  }
+
+  setVolumes(vols: { master: number; narration: number; sfx: number }): void {
+    this.masterVolume = Math.max(0, Math.min(1, vols.master));
+    this.narrationVolume = Math.max(0, Math.min(1, vols.narration));
+    this.sfxVolume = Math.max(0, Math.min(1, vols.sfx));
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.masterBus?.gain.setTargetAtTime(this.masterVolume, t, 0.05);
+    this.narrationBus?.gain.setTargetAtTime(this.narrationVolume, t, 0.05);
+    this.sfxBus?.gain.setTargetAtTime(this.sfxVolume, t, 0.05);
+  }
+
+  setLanguage(lang: Language): void {
+    if (this.currentLang === lang) return;
+    this.currentLang = lang;
+    this.stopActiveNarrator();
   }
 
   unlock(): void {
@@ -141,6 +184,18 @@ export class SpatialAudioEngine {
 
   private initReverbBus(): void {
     if (!this.ctx) return;
+    this.masterBus = this.ctx.createGain();
+    this.masterBus.gain.value = this.masterVolume;
+    this.masterBus.connect(this.ctx.destination);
+
+    this.narrationBus = this.ctx.createGain();
+    this.narrationBus.gain.value = this.narrationVolume;
+    this.narrationBus.connect(this.masterBus);
+
+    this.sfxBus = this.ctx.createGain();
+    this.sfxBus.gain.value = this.sfxVolume;
+    this.sfxBus.connect(this.masterBus);
+
     const rate = this.ctx.sampleRate;
     const length = Math.floor(rate * 1.9);
     const impulse = this.ctx.createBuffer(2, length, rate);
@@ -155,7 +210,13 @@ export class SpatialAudioEngine {
     this.reverbNode.buffer = impulse;
     this.reverbBus = this.ctx.createGain();
     this.reverbBus.gain.value = 0.72;
-    this.reverbNode.connect(this.reverbBus).connect(this.ctx.destination);
+    this.reverbNode.connect(this.reverbBus).connect(this.sfxBus);
+
+    this.narrationReverbNode = this.ctx.createConvolver();
+    this.narrationReverbNode.buffer = impulse;
+    this.narrationReverbBus = this.ctx.createGain();
+    this.narrationReverbBus.gain.value = 0.72;
+    this.narrationReverbNode.connect(this.narrationReverbBus).connect(this.narrationBus);
   }
 
   private async decodeBuffer(url: string): Promise<AudioBuffer | null> {
@@ -190,18 +251,22 @@ export class SpatialAudioEngine {
       source.loop = true;
       const gain = this.ctx.createGain();
       gain.gain.value = 0;
-      source.connect(gain).connect(this.ctx.destination);
+      source.connect(gain).connect(this.sfxBus ?? this.ctx.destination);
       source.start();
       return { source, gain };
     };
 
-    const [rain, hall, drone] = await Promise.all([
+    const [rain, hall, hum, deepHall, drone] = await Promise.all([
       spawnBed(['/assets/audio/sfx/amb_rain_window', '/assets/audio/sfx_rain_apartment_window']),
-      spawnBed(['/assets/audio/sfx/amb_school_hallway', '/assets/audio/sfx_fluorescent_hum_60hz']),
+      spawnBed(['/assets/audio/sfx/amb_school_hallway']),
+      spawnBed(['/assets/audio/sfx/amb_fluorescent_hum', '/assets/audio/sfx_fluorescent_hum_60hz']),
+      spawnBed(['/assets/audio/sfx/amb_school_deep']),
       spawnBed(['/assets/audio/sfx/amb_dread_drone']),
     ]);
     this.rainBed = rain;
     this.hallBed = hall;
+    this.humBed = hum;
+    this.deepHallBed = deepHall;
     this.droneBed = drone;
     this.updateRoomAmbience(this.lastRoomId);
     this.setTension(this.currentTension);
@@ -211,23 +276,44 @@ export class SpatialAudioEngine {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     const isOutdoorOrApt = roomId === 'apartment' || roomId === 'gate_entrance';
+    const isDeepZone =
+      roomId === 'infinite_corridor' ||
+      roomId === 'infinite_classroom' ||
+      roomId === 'attendance_hall' ||
+      roomId === 'classroom_205' ||
+      roomId === 'classroom_206' ||
+      roomId === 'archive_door';
+
     if (this.rainBed) {
       this.rainBed.gain.gain.setTargetAtTime(
-        isOutdoorOrApt ? (roomId === 'gate_entrance' ? 0.32 : 0.16) : 0.04,
+        isOutdoorOrApt ? (roomId === 'gate_entrance' ? 0.30 : 0.15) : 0.03,
         t,
         0.35,
       );
     }
     if (this.hallBed) {
-      this.hallBed.gain.gain.setTargetAtTime(isOutdoorOrApt ? 0 : 0.18, t, 0.35);
+      this.hallBed.gain.gain.setTargetAtTime(isOutdoorOrApt ? 0 : 0.16, t, 0.35);
+    }
+    if (this.humBed) {
+      this.humBed.gain.gain.setTargetAtTime(isOutdoorOrApt ? 0 : 0.075, t, 0.35);
+    }
+    if (this.deepHallBed) {
+      this.deepHallBed.gain.gain.setTargetAtTime(!isOutdoorOrApt && isDeepZone ? 0.19 : 0, t, 0.45);
     }
   }
 
   private onBlackout(durationMs: number): void {
-    if (!this.ctx || !this.hallBed) return;
+    if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.hallBed.gain.gain.setValueAtTime(0, t);
-    this.hallBed.gain.gain.setValueAtTime(0.2, t + durationMs / 1000);
+    const durSec = durationMs / 1000;
+    for (const [bed, target] of [
+      [this.hallBed, 0.16],
+      [this.humBed, 0.075],
+    ] as const) {
+      if (!bed) continue;
+      bed.gain.gain.setValueAtTime(0, t);
+      bed.gain.gain.setValueAtTime(target, t + durSec);
+    }
   }
 
   private stopActiveNarrator(): void {
@@ -296,12 +382,13 @@ export class SpatialAudioEngine {
     dryGain.gain.value = stage >= 3 ? 0.92 : 0.85;
     const panner = this.ctx.createStereoPanner();
     panner.pan.value = pan;
-    head.connect(dryGain).connect(panner).connect(this.ctx.destination);
+    const narOut = this.narrationBus ?? this.ctx.destination;
+    head.connect(dryGain).connect(panner).connect(narOut);
 
-    if (this.reverbNode) {
+    if (this.narrationReverbNode) {
       const wetGain = this.ctx.createGain();
       wetGain.gain.value = stage === 1 ? 0.14 : stage === 2 ? 0.24 : 0.34;
-      panner.connect(wetGain).connect(this.reverbNode);
+      panner.connect(wetGain).connect(this.narrationReverbNode);
     }
 
     mainSrc.start(t);
@@ -325,11 +412,11 @@ export class SpatialAudioEngine {
       echoPan.pan.value = pan >= 0 ? -0.82 : 0.82;
 
       echoSrc.connect(bp).connect(echoGain).connect(echoPan);
-      echoPan.connect(this.ctx.destination);
-      if (this.reverbNode) {
+      echoPan.connect(narOut);
+      if (this.narrationReverbNode) {
         const echoWet = this.ctx.createGain();
         echoWet.gain.value = 0.55;
-        echoPan.connect(echoWet).connect(this.reverbNode);
+        echoPan.connect(echoWet).connect(this.narrationReverbNode);
       }
       echoSrc.start(t + 0.115);
       this.activeNarratorNodes.push(echoSrc);
@@ -338,6 +425,9 @@ export class SpatialAudioEngine {
 
   private async playCue(cue: AudioCue): Promise<void> {
     if (!this.ctx) return;
+    const nowMs = performance.now();
+    if (nowMs < (this.activeCueUntil.get(cue) ?? 0)) return;
+
     await this.loadIndex();
     const candidates = this.resolveAvailable(CUE_BASE_PATHS[cue]);
     if (candidates.length === 0) return;
@@ -345,6 +435,18 @@ export class SpatialAudioEngine {
     const chosenUrl = candidates[Math.floor(Math.random() * candidates.length)]!;
     const buf = await this.decodeBuffer(chosenUrl);
     if (!buf || !this.ctx) return;
+
+    // Prevent long multi-second horror cues from stacking harshly over themselves
+    if (
+      cue === 'heartbeat' ||
+      cue === 'fluorescent_buzz' ||
+      cue === 'substitute_breath' ||
+      cue === 'stinger' ||
+      cue === 'pa_voice'
+    ) {
+      const capMs = cue === 'heartbeat' || cue === 'fluorescent_buzz' ? 4800 : 7500;
+      this.activeCueUntil.set(cue, performance.now() + Math.min(buf.duration * 1000 * 0.9, capMs));
+    }
 
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
@@ -363,8 +465,9 @@ export class SpatialAudioEngine {
       const pan = this.ctx.createStereoPanner();
       pan.pan.value = side * (0.68 + Math.random() * 0.24);
 
+      const sfxOut = this.sfxBus ?? this.ctx.destination;
       src.connect(muffle).connect(g).connect(pan);
-      pan.connect(this.ctx.destination);
+      pan.connect(sfxOut);
       if (this.reverbNode) {
         const wet = this.ctx.createGain();
         wet.gain.value = 0.6;
@@ -374,15 +477,50 @@ export class SpatialAudioEngine {
       return;
     }
 
-    // Standard real SFX cues with subtle hallway reverb
+    if (cue === 'footstep') {
+      src.playbackRate.value = 0.93 + Math.random() * 0.14;
+    }
+
+    // Close-behind breath cue during the initial Shoulder-Grab slow turn
+    if (cue === 'substitute_breath') {
+      const g = this.ctx.createGain();
+      g.gain.value = 0.46;
+      const pan = this.ctx.createStereoPanner();
+      pan.pan.value = -0.35;
+      src.connect(g).connect(pan).connect(this.sfxBus ?? this.ctx.destination);
+      if (this.reverbNode) {
+        const wet = this.ctx.createGain();
+        wet.gain.value = 0.28;
+        pan.connect(wet).connect(this.reverbNode);
+      }
+      src.start();
+      return;
+    }
+
+    // Standard real SFX cues with subtle hallway reverb & clean trim on drive transition
     const g = this.ctx.createGain();
-    g.gain.value = cue === 'footstep' ? 0.42 : cue === 'substitute_rasp' ? 0.82 : 0.65;
-    src.connect(g).connect(this.ctx.destination);
+    g.gain.value =
+      cue === 'footstep'
+        ? 0.4
+        : cue === 'substitute_rasp'
+          ? 0.85
+          : cue === 'fluorescent_buzz'
+            ? 0.34
+            : cue === 'heartbeat'
+              ? 0.5
+              : 0.65;
+    src.connect(g).connect(this.sfxBus ?? this.ctx.destination);
     if (this.reverbNode && cue !== 'pickup' && cue !== 'shutter' && cue !== 'drive_wipers') {
       const wet = this.ctx.createGain();
       wet.gain.value = cue === 'pa_voice' || cue === 'pa_chime' || cue === 'distant_knock' ? 0.42 : 0.22;
       g.connect(wet).connect(this.reverbNode);
     }
-    src.start();
+    const now = this.ctx.currentTime;
+    src.start(now);
+    if (cue === 'drive_wipers' && buf.duration > 3.5) {
+      g.gain.setValueAtTime(0.45, now + 2.4);
+      g.gain.linearRampToValueAtTime(0.001, now + 3.4);
+      src.stop(now + 3.45);
+    }
   }
 }

@@ -80,6 +80,7 @@ export type GameEventMap = {
       | 'fluorescent_buzz'
       | 'distant_knock'
       | 'shoulder_grab'
+      | 'substitute_breath'
       | 'substitute_rasp'
       | 'blackout'
       | 'drive_wipers'

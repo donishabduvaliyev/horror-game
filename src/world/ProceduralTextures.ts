@@ -1,5 +1,7 @@
-/** Cached Canvas2D PBR textures (albedo + linear roughness/bump) until Nano Banana assets are generated. */
+/** Cached Canvas2D PBR textures & dynamic bilingual 3D signage/badges. */
 import * as THREE from 'three';
+import { getTranslations } from '../i18n/I18nManager.ts';
+import type { Language } from '../i18n/types.ts';
 
 const textureCache = new Map<string, THREE.CanvasTexture>();
 
@@ -10,6 +12,25 @@ function createCanvas(width = 512, height = width): [HTMLCanvasElement, CanvasRe
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('2D canvas unavailable');
   return [canvas, ctx];
+}
+
+function drawFittedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  fontBuilder: (px: number) => string,
+  startPx: number,
+  minPx: number,
+): void {
+  let px = startPx;
+  ctx.font = fontBuilder(px);
+  while (px > minPx && ctx.measureText(text).width > maxWidth) {
+    px -= 2;
+    ctx.font = fontBuilder(px);
+  }
+  ctx.fillText(text, x, y, maxWidth);
 }
 
 function finalizeTexture(
@@ -259,10 +280,18 @@ export class ProceduralTextures {
     ctx.fillRect(0, 0, 512, 512);
     ctx.fillStyle = 'rgba(235, 236, 226, 0.14)';
     ctx.fillRect(40, 140, 420, 90);
-    ctx.font = 'bold 34px Georgia, serif';
     ctx.fillStyle = 'rgba(232, 234, 222, 0.78)';
     ctx.textAlign = 'center';
-    ctx.fillText(text, 256, 250);
+    drawFittedText(
+      ctx,
+      text,
+      256,
+      250,
+      456,
+      (px) => `bold ${px}px Georgia, serif`,
+      34,
+      17,
+    );
     return finalizeTexture(key, canvas, 1, 1, true);
   }
 
@@ -386,8 +415,8 @@ export class ProceduralTextures {
     return finalizeTexture(key, canvas, repeatX, repeatY, true);
   }
 
-  static createSchoolSign(): THREE.CanvasTexture {
-    const key = 'school_sign';
+  static createSchoolSign(text = 'ALDERBROOK MUNICIPAL SCHOOL NO. 14'): THREE.CanvasTexture {
+    const key = `school_sign:${text}`;
     const cached = textureCache.get(key);
     if (cached) return cached;
 
@@ -400,16 +429,31 @@ export class ProceduralTextures {
     ctx.strokeRect(10, 10, 1004, 108);
 
     ctx.fillStyle = '#c8c2af';
-    ctx.font = 'bold 42px Georgia, serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('ALDERBROOK MUNICIPAL SCHOOL NO. 14', 512, 65);
+    drawFittedText(
+      ctx,
+      text,
+      512,
+      65,
+      956,
+      (px) => `bold ${px}px Georgia, serif`,
+      42,
+      22,
+    );
 
     return finalizeTexture(key, canvas, 1, 1, true);
   }
 
-  static createClosureNotice(): THREE.CanvasTexture {
-    const key = 'closure_notice';
+  static createClosureNotice(
+    lines: readonly [string, string, string, string] = [
+      'CITY ARCHIVE NOTICE',
+      'CLOSED NOV 1994',
+      'DEMOLITION SCHEDULED',
+      'AUTHORIZED ARCHIVE SURVEY ONLY',
+    ],
+  ): THREE.CanvasTexture {
+    const key = `closure_notice:${lines.join('|')}`;
     const cached = textureCache.get(key);
     if (cached) return cached;
 
@@ -424,18 +468,14 @@ export class ProceduralTextures {
     ctx.strokeRect(16, 16, 480, 352);
 
     ctx.fillStyle = '#d9cfab';
-    ctx.font = 'bold 28px Arial, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('CITY ARCHIVE NOTICE', 256, 56);
+    drawFittedText(ctx, lines[0], 256, 56, 456, (px) => `bold ${px}px Georgia, serif`, 28, 17);
 
     ctx.fillStyle = '#1d1f20';
-    ctx.font = 'bold 34px Arial, sans-serif';
-    ctx.fillText('CLOSED NOV 1994', 256, 175);
-    ctx.font = 'bold 26px Arial, sans-serif';
-    ctx.fillText('DEMOLITION SCHEDULED', 256, 245);
-    ctx.font = '20px monospace';
+    drawFittedText(ctx, lines[1], 256, 175, 452, (px) => `bold ${px}px Georgia, serif`, 34, 20);
+    drawFittedText(ctx, lines[2], 256, 245, 452, (px) => `bold ${px}px Georgia, serif`, 26, 16);
     ctx.fillStyle = '#353839';
-    ctx.fillText('AUTHORIZED ARCHIVE SURVEY ONLY', 256, 320);
+    drawFittedText(ctx, lines[3], 256, 320, 452, (px) => `bold ${px}px monospace`, 20, 13);
 
     return finalizeTexture(key, canvas, 1, 1, true);
   }
@@ -453,10 +493,18 @@ export class ProceduralTextures {
     ctx.strokeRect(6, 6, 244, 84);
 
     ctx.fillStyle = '#d4d0c2';
-    ctx.font = 'bold 34px Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, 128, 49);
+    drawFittedText(
+      ctx,
+      label,
+      128,
+      49,
+      232,
+      (px) => `bold ${px}px 'IBM Plex Mono', monospace`,
+      34,
+      16,
+    );
 
     return finalizeTexture(key, canvas, 1, 1, true);
   }
@@ -474,13 +522,29 @@ export class ProceduralTextures {
     ctx.strokeRect(8, 8, 496, 112);
 
     ctx.fillStyle = '#cfd5ce';
-    ctx.font = 'bold 28px Arial, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(title, 256, 52);
+    drawFittedText(
+      ctx,
+      title,
+      256,
+      52,
+      472,
+      (px) => `bold ${px}px Georgia, serif`,
+      28,
+      16,
+    );
 
     ctx.fillStyle = '#9aa8a0';
-    ctx.font = 'bold 21px monospace';
-    ctx.fillText(subtitle, 256, 94);
+    drawFittedText(
+      ctx,
+      subtitle,
+      256,
+      94,
+      472,
+      (px) => `bold ${px}px monospace`,
+      21,
+      13,
+    );
 
     return finalizeTexture(key, canvas, 1, 1, true);
   }
@@ -502,11 +566,76 @@ export class ProceduralTextures {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     lines.forEach((line, i) => {
-      ctx.font = i === 0 ? 'bold 26px monospace' : 'bold 34px Georgia, serif';
       const y = lines.length === 1 ? 128 : 88 + i * 74;
-      ctx.fillText(line, 256, y);
+      drawFittedText(
+        ctx,
+        line,
+        256,
+        y,
+        444,
+        (px) => (i === 0 ? `bold ${px}px monospace` : `bold ${px}px Georgia, serif`),
+        i === 0 ? 26 : 32,
+        14,
+      );
     });
 
     return finalizeTexture(key, canvas, 1, 1, true);
+  }
+
+  /** Laminated 1994 chest ID card texture for The Substitute's lapel badge. */
+  static createStaffBadgeTexture(lang: Language): THREE.CanvasTexture {
+    const key = `staff_badge:${lang}`;
+    const cached = textureCache.get(key);
+    if (cached) return cached;
+
+    const badgeText = getTranslations(lang).world3d.staffBadge;
+    const [canvas, ctx] = createCanvas(256, 384);
+
+    // Aged 1994 laminated cardstock
+    ctx.fillStyle = '#ddd4bc';
+    ctx.fillRect(0, 0, 256, 384);
+    ctx.strokeStyle = '#3c3932';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(10, 10, 236, 364);
+
+    // Top municipal header strip
+    ctx.fillStyle = '#1b242c';
+    ctx.fillRect(14, 14, 228, 66);
+    ctx.fillStyle = '#e2dac6';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    drawFittedText(ctx, badgeText.header, 128, 48, 204, (px) => `bold ${px}px monospace`, 20, 13);
+
+    // Dark faded portrait box
+    ctx.fillStyle = '#252629';
+    ctx.fillRect(68, 100, 120, 132);
+    ctx.strokeStyle = '#5c5548';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(68, 100, 120, 132);
+    ctx.fillStyle = '#141517';
+    ctx.beginPath();
+    ctx.arc(128, 148, 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(92, 178, 72, 52);
+
+    // 1994 + D. MERCER
+    ctx.fillStyle = '#1e1b18';
+    ctx.font = 'bold 26px monospace';
+    ctx.fillText('D. MERCER', 128, 266);
+    ctx.fillStyle = '#4e483f';
+    ctx.font = 'bold 18px monospace';
+    ctx.fillText('NOV 14, 1994', 128, 298);
+
+    // Red stamp role footer (SUBSTITUTE / O‘RINBOSAR)
+    ctx.fillStyle = '#7c2020';
+    ctx.fillRect(24, 322, 208, 44);
+    ctx.fillStyle = '#efe6d5';
+    drawFittedText(ctx, badgeText.role, 128, 345, 188, (px) => `bold ${px}px monospace`, 22, 13);
+
+    const tex = finalizeTexture(key, canvas, 1, 1, true);
+    // glTF/GLB meshes use top-left UV origin (flipY = false)
+    tex.flipY = false;
+    tex.needsUpdate = true;
+    return tex;
   }
 }

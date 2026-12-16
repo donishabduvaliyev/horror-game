@@ -1,6 +1,8 @@
 /** Predatory unreliable narrator director: calm trust-building guidance (Stage 1) -> psychological cracks (Stage 2) -> gaslighting & dual-voice psychosis (Stage 3) -> mask off (Stage 4), plus distant children echo gating. */
 import type { EventBus } from '../core/EventBus.ts';
 import type { GameStateSnapshot, RoomId } from '../core/GameState.ts';
+import { getTranslations } from '../i18n/I18nManager.ts';
+import type { Language } from '../i18n/types.ts';
 
 export type NarrationStage = 1 | 2 | 3 | 4;
 
@@ -19,42 +21,42 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     id: 'nar_01_apartment',
     stage: 1,
     text: 'Just a routine survey before sunrise, Daniel. Keys and camera are on the desk—nothing to hurry for.',
-    durationMs: 6200,
+    durationMs: 7800,
     binauralPan: 0,
   },
   nar_02_gate: {
     id: 'nar_02_gate',
     stage: 1,
     text: 'Alderbrook closed November fourteenth, nineteen ninety-four. Look close—someone left a second-floor light burning for you.',
-    durationMs: 6800,
+    durationMs: 9700,
     binauralPan: 0,
   },
   nar_03_reception: {
     id: 'nar_03_reception',
     stage: 1,
     text: 'Twenty desks on the charter, yet they kept buying chalk after closing day. Check the ledger if you want, then head down the main corridor.',
-    durationMs: 7400,
+    durationMs: 8800,
     binauralPan: -0.08,
   },
   nar_04_corridor_first: {
     id: 'nar_04_corridor_first',
     stage: 1,
     text: 'Straight ahead to Classroom two-zero-four. Notice how warm the air still feels—as if the bell only rang a minute ago.',
-    durationMs: 6600,
+    durationMs: 9300,
     binauralPan: 0.1,
   },
   nar_05_room204_entry: {
     id: 'nar_05_room204_entry',
     stage: 2,
     text: 'Count the desks before you raise your lens, Daniel. Twenty for the roll… tell me if you notice why there is one spare chair.',
-    durationMs: 6800,
+    durationMs: 8800,
     binauralPan: -0.18,
   },
   nar_06_chair_anomaly: {
     id: 'nar_06_chair_anomaly',
     stage: 2,
     text: 'You turned around and it was gone. Still sure your camera is only showing things inside the room?',
-    durationMs: 6400,
+    durationMs: 8300,
     binauralPan: 0.25,
     priority: true,
   },
@@ -62,21 +64,21 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     id: 'nar_07_corridor_shifted',
     stage: 2,
     text: 'Funny how hallways stretch when you look away. Two-zero-five and two-zero-six were not locked yesterday—go see who sits there.',
-    durationMs: 7000,
+    durationMs: 10000,
     binauralPan: -0.22,
   },
   nar_08_hesitation: {
     id: 'nar_08_hesitation',
     stage: 2,
     text: 'Why did you stop walking? We can both hear the footsteps behind that door… unless you would rather stay here in the dark.',
-    durationMs: 6800,
+    durationMs: 8500,
     binauralPan: 0.35,
   },
   nar_09_room205_peek: {
     id: 'nar_09_room205_peek',
     stage: 2,
     text: 'Relax—that was only your reflection in the observation glass. Did it take a little too long to step out of frame?',
-    durationMs: 6500,
+    durationMs: 9500,
     binauralPan: -0.35,
     priority: true,
   },
@@ -84,7 +86,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     id: 'nar_10_exit_lie',
     stage: 3,
     text: 'You have enough photographs for Halcyon. Turn back toward Reception right now—the front courtyard doors are open. I promise.',
-    durationMs: 7200,
+    durationMs: 9300,
     binauralPan: -0.45,
     dualVoiceEcho: true,
   },
@@ -92,7 +94,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     id: 'nar_11_exit_mock',
     stage: 3,
     text: 'Oh, Daniel… you really believed the street was still outside that glass. Why did you think anyone leaves before the bell?',
-    durationMs: 7000,
+    durationMs: 10300,
     binauralPan: 0.5,
     dualVoiceEcho: true,
     priority: true,
@@ -101,7 +103,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     id: 'nar_12_infinite_wing',
     stage: 3,
     text: 'North if it looks normal, south when it lies—read carefully. Three right turns to wake up… though I so enjoy watching you circle.',
-    durationMs: 7400,
+    durationMs: 11800,
     binauralPan: -0.5,
     dualVoiceEcho: true,
   },
@@ -109,7 +111,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     id: 'nar_13_loop_reset',
     stage: 3,
     text: 'Wrong door. Did you forget what you saw five steps ago, or are you starting to remember why you came back here every night?',
-    durationMs: 7000,
+    durationMs: 9600,
     binauralPan: 0.55,
     dualVoiceEcho: true,
     priority: true,
@@ -118,7 +120,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     id: 'nar_14_pre_grab',
     stage: 4,
     text: "Don't turn around, Daniel… I'm standing right behind you. Just stand still and let me mark you present.",
-    durationMs: 4200,
+    durationMs: 9600,
     binauralPan: -0.78,
     dualVoiceEcho: true,
     priority: true,
@@ -127,7 +129,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     id: 'nar_15_hall_entry',
     stage: 4,
     text: 'Twenty-one desks waiting in the dark. Look at your jacket cuff, Daniel—white chalk dust. I never had to look far to find you.',
-    durationMs: 7400,
+    durationMs: 10400,
     binauralPan: 0.2,
     dualVoiceEcho: true,
     priority: true,
@@ -136,7 +138,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     id: 'nar_16_register_final',
     stage: 4,
     text: 'There is the ledger. Cross your own name out and walk into the rain… or take seat twenty-one and stop pretending you ever went home.',
-    durationMs: 7600,
+    durationMs: 11000,
     binauralPan: -0.25,
     dualVoiceEcho: true,
     priority: true,
@@ -145,12 +147,14 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
 
 export class NarrationDirector {
   private readonly bus: EventBus;
+  private readonly getLanguage: () => Language;
   private readonly playedIds = new Set<string>();
   private lastPlayedAtMs = -Infinity;
   private readonly minGapMs = 11_000;
 
-  constructor(bus: EventBus) {
+  constructor(bus: EventBus, getLanguage: () => Language = () => 'en') {
     this.bus = bus;
+    this.getLanguage = getLanguage;
   }
 
   reset(): void {
@@ -169,13 +173,20 @@ export class NarrationDirector {
       return false;
     }
 
+    const lang = this.getLanguage();
+    const localizedText = getTranslations(lang).narration[spec.id] ?? spec.text;
+    const audioUrl =
+      lang === 'uz'
+        ? `/assets/audio/narration/uz/${spec.id}`
+        : `/assets/audio/narration/${spec.id}`;
+
     this.playedIds.add(id);
     this.lastPlayedAtMs = nowMs;
     this.bus.emit('narration:play', {
       id: spec.id,
-      text: spec.text,
+      text: localizedText,
       stage: spec.stage,
-      audioUrl: `/assets/audio/narration/${spec.id}`,
+      audioUrl,
       durationMs: spec.durationMs,
       binauralPan: spec.binauralPan,
       dualVoiceEcho: spec.dualVoiceEcho,

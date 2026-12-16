@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import type { RoomId } from '../../core/GameState.ts';
 import type { RoomVariantDelta } from '../../directors/MemoryDirector.ts';
+import { getTranslations } from '../../i18n/I18nManager.ts';
+import type { Language } from '../../i18n/types.ts';
 import { ProceduralTextures } from '../ProceduralTextures.ts';
 import type { RoomBuildResult, RoomFactory, InteractableTarget } from '../RoomFactory.ts';
 import type { BoxCollider } from '../CollisionSystem.ts';
@@ -42,7 +44,9 @@ export async function buildChapter1Room(
   delta: RoomVariantDelta,
   stateFlags: { pickedUpKeys: boolean; pickedUpCamera: boolean },
   fromDoorId: string | null = null,
+  lang: Language = 'en',
 ): Promise<RoomBuildResult> {
+  const t = getTranslations(lang);
   const root = new THREE.Group();
   root.name = `Room_${roomId}`;
   const colliders: BoxCollider[] = [];
@@ -130,7 +134,7 @@ export async function buildChapter1Room(
       const keysObj = await factory.placeProp(root, 'key_ring', [1.06, 0.762, -1.98], 0.4, 1.6);
       interactables.push({
         id: 'apt_keys',
-        prompt: '[E] Pick up Alderbrook Keys (Code: 0419)',
+        prompt: t.prompts.aptKeys,
         object: keysObj,
         kind: 'keys',
       });
@@ -140,7 +144,7 @@ export async function buildChapter1Room(
       const camObj = await factory.placeProp(root, 'dslr_camera', [0.76, 0.76, -2.12], Math.PI + 0.32);
       interactables.push({
         id: 'apt_camera',
-        prompt: '[E] Pick up Inspection DSLR Camera',
+        prompt: t.prompts.aptCamera,
         object: camObj,
         kind: 'camera',
       });
@@ -149,7 +153,7 @@ export async function buildChapter1Room(
     const frontDoor = await placeFramedDoor(factory, root, [0, 0, 2.59], 0);
     interactables.push({
       id: 'apt_front_door',
-      prompt: '[E] Drive to Alderbrook Municipal School No. 14',
+      prompt: t.prompts.aptDrive,
       object: frontDoor,
       kind: 'door',
       doorId: 'apt_front_door',
@@ -166,7 +170,7 @@ export async function buildChapter1Room(
   }
 
   if (roomId === 'gate_entrance') {
-    return buildGateEntranceRoom(factory, placeFramedDoor);
+    return buildGateEntranceRoom(factory, placeFramedDoor, lang);
   }
 
   // Shared School PBR Materials (ambientCG photogrammetry scans with procedural fallback)
@@ -241,6 +245,7 @@ export async function buildChapter1Room(
       placeFramedDoor,
       addFluorescentPool,
       fromDoorId,
+      lang,
     );
   }
 
@@ -265,7 +270,7 @@ export async function buildChapter1Room(
     const regObj = await factory.placeProp(root, 'attendance_register', [-1.72, 0.764, -0.55], -Math.PI / 2 + 0.15);
     interactables.push({
       id: 'attendance_register',
-      prompt: '[E] Inspect 1994 Attendance Register',
+      prompt: t.prompts.inspectRegister,
       object: regObj,
       kind: 'register',
     });
@@ -273,7 +278,7 @@ export async function buildChapter1Room(
     const hallDoor = await placeFramedDoor(factory, root, [0, 0, -3.68], 0);
     interactables.push({
       id: 'to_main_corridor',
-      prompt: '[E] Enter Main Corridor',
+      prompt: t.prompts.enterMainCorridor,
       object: hallDoor,
       kind: 'door',
       doorId: 'to_main_corridor',
@@ -282,7 +287,7 @@ export async function buildChapter1Room(
     const frontExitDoor = await placeFramedDoor(factory, root, [0, 0, 3.68], Math.PI);
     interactables.push({
       id: 'reception_exit_door',
-      prompt: delta.receptionExitTrapped ? '[E] Try Front Exit Doors' : '[E] Exit to Courtyard Gate',
+      prompt: delta.receptionExitTrapped ? t.prompts.tryFrontExitDoors : t.prompts.exitToGate,
       object: frontExitDoor,
       kind: 'door',
       doorId: 'reception_exit_door',
@@ -344,7 +349,7 @@ export async function buildChapter1Room(
     const backDoor = await placeFramedDoor(factory, root, [0, 0, 12.88], 0);
     interactables.push({
       id: 'back_to_reception',
-      prompt: '[E] Return to Reception Hall',
+      prompt: t.prompts.returnReception,
       object: backDoor,
       kind: 'door',
       doorId: 'back_to_reception',
@@ -354,7 +359,7 @@ export async function buildChapter1Room(
     addDoorPlaque(root, '204', [1.69, 1.85, 4.18], -Math.PI / 2);
     interactables.push({
       id: 'door_204',
-      prompt: '[E] Enter Classroom 204',
+      prompt: t.prompts.enter204,
       object: door204,
       kind: 'door',
       doorId: 'door_204',
@@ -364,7 +369,7 @@ export async function buildChapter1Room(
     addDoorPlaque(root, '205', [-1.69, 1.85, 0.32], Math.PI / 2);
     interactables.push({
       id: 'door_205',
-      prompt: '[E] Enter Classroom 205 (Observation)',
+      prompt: t.prompts.enter205,
       object: door205,
       kind: 'door',
       doorId: 'door_205',
@@ -374,27 +379,27 @@ export async function buildChapter1Room(
     addDoorPlaque(root, '206', [1.69, 1.85, -4.82], -Math.PI / 2);
     interactables.push({
       id: 'door_206',
-      prompt: '[E] Enter Classroom 206 (Exam Room)',
+      prompt: t.prompts.enter206,
       object: door206,
       kind: 'door',
       doorId: 'door_206',
     });
 
     const doorFaculty = await placeFramedDoor(factory, root, [-1.78, 0, -8.0], Math.PI / 2);
-    addDoorPlaque(root, 'FACULTY', [-1.69, 1.85, -8.68], Math.PI / 2, 0.48, 0.14);
+    addDoorPlaque(root, t.world3d.plaqueFaculty, [-1.69, 1.85, -8.68], Math.PI / 2, 0.48, 0.14);
     interactables.push({
       id: 'door_faculty',
-      prompt: '[E] Enter Faculty Office',
+      prompt: t.prompts.enterFaculty,
       object: doorFaculty,
       kind: 'door',
       doorId: 'door_faculty',
     });
 
     const archiveDoor = await placeFramedDoor(factory, root, [0, 0, -12.88], 0);
-    addDoorPlaque(root, 'ARCHIVE', [0.8, 1.85, -12.78], 0, 0.46, 0.14);
+    addDoorPlaque(root, t.world3d.plaqueArchive, [0.8, 1.85, -12.78], 0, 0.46, 0.14);
     interactables.push({
       id: 'stair_archive_door',
-      prompt: '[E] Check 2nd-Floor Archive Stairwell',
+      prompt: t.prompts.checkArchiveStairwell,
       object: archiveDoor,
       kind: 'door',
       doorId: 'stair_archive_door',
@@ -478,7 +483,7 @@ export async function buildChapter1Room(
     const exitDoor = await placeFramedDoor(factory, root, [-4.38, 0, 2.6], Math.PI / 2);
     interactables.push({
       id: 'exit_204',
-      prompt: '[E] Exit to Main Corridor',
+      prompt: t.prompts.exitToMainCorridor,
       object: exitDoor,
       kind: 'door',
       doorId: 'exit_204',
@@ -502,7 +507,7 @@ export async function buildChapter1Room(
         id: 'clue_204_chair',
         object: anomalyChair,
         center: new THREE.Vector3(-0.85, 0.8, -3.05),
-        caption: 'Extra chair beside teacher desk (visible only in camera)',
+        caption: t.world3d.hiddenClues.room204Caption,
       },
     };
   }
@@ -517,10 +522,10 @@ export async function buildChapter1Room(
   await factory.placeProp(root, 'bulletin_board', [-1.97, 1.55, -0.4], -Math.PI / 2);
   await factory.placeProp(root, 'exit_sign', [0, 3.08, 1.95], 0);
   const northWingDoor = await placeFramedDoor(factory, root, [0, 0, -2.18], Math.PI);
-  addDoorPlaque(root, 'NORTH WING', [0.82, 1.85, -2.12], 0, 0.54, 0.14);
+  addDoorPlaque(root, t.world3d.plaqueNorthWing, [0.82, 1.85, -2.12], 0, 0.54, 0.14);
   interactables.push({
     id: 'enter_infinite_wing',
-    prompt: '[E] Enter North Wing Corridor (Unmapped)',
+    prompt: t.prompts.enterNorthWing,
     object: northWingDoor,
     kind: 'door',
     doorId: 'enter_infinite_wing',
@@ -538,7 +543,7 @@ export async function buildChapter1Room(
 
   interactables.push({
     id: 'archive_register',
-    prompt: '[E] Inspect 1994 Attendance Register',
+    prompt: t.prompts.inspectRegister,
     object: regLanding,
     kind: 'register',
   });
@@ -546,7 +551,7 @@ export async function buildChapter1Room(
   const backCorridor = await placeFramedDoor(factory, root, [0, 0, 2.18], 0);
   interactables.push({
     id: 'back_from_archive',
-    prompt: '[E] Return to Main Corridor',
+    prompt: t.prompts.returnMainCorridor,
     object: backCorridor,
     kind: 'door',
     doorId: 'back_from_archive',

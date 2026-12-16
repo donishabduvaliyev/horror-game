@@ -53,7 +53,9 @@ const EXPECTED_NARRATION = Array.from({ length: 16 }, (_, idx) => {
 const EXPECTED_SFX = [
   'amb_rain_window',
   'amb_school_hallway',
+  'amb_school_deep',
   'amb_dread_drone',
+  'amb_fluorescent_hum',
   'footstep',
   'door',
   'pickup',
@@ -61,23 +63,30 @@ const EXPECTED_SFX = [
   'pa_chime',
   'pa_voice',
   'chair_scrape',
+  'chair_scrape_02',
   'chalk_scratch',
   'heartbeat',
   'stinger',
+  'stinger_02',
   'fluorescent_buzz',
+  'fluorescent_buzz_02',
+  'fluorescent_buzz_03',
+  'fluorescent_buzz_04',
   'distant_knock',
   'shoulder_grab',
+  'substitute_breath',
   'substitute_rasp',
   'blackout',
-  'drive_wipers',
   'child_laugh_01',
   'child_laugh_02',
   'child_laugh_03',
+  'child_laugh_04',
   'child_scream_01',
   'child_scream_02',
 ];
 
 mkdirSync(resolve(AUDIO_DIR, 'narration'), { recursive: true });
+mkdirSync(resolve(AUDIO_DIR, 'narration/uz'), { recursive: true });
 mkdirSync(resolve(AUDIO_DIR, 'sfx'), { recursive: true });
 
 const files = walkAudioFiles(AUDIO_DIR);
@@ -86,12 +95,16 @@ writeFileSync(INDEX_PATH, `${JSON.stringify({ files }, null, 2)}\n`, 'utf8');
 const presentSet = new Set(files.map((f) => f.replace(/\.(mp3|ogg|wav)$/i, '')));
 const presentNar = EXPECTED_NARRATION.filter((id) => presentSet.has(`/assets/audio/narration/${id}`));
 const missingNar = EXPECTED_NARRATION.filter((id) => !presentSet.has(`/assets/audio/narration/${id}`));
+const presentNarUz = EXPECTED_NARRATION.filter((id) => presentSet.has(`/assets/audio/narration/uz/${id}`));
+const missingNarUz = EXPECTED_NARRATION.filter((id) => !presentSet.has(`/assets/audio/narration/uz/${id}`));
 const presentSfx = EXPECTED_SFX.filter((id) => presentSet.has(`/assets/audio/sfx/${id}`));
 const missingSfx = EXPECTED_SFX.filter((id) => !presentSet.has(`/assets/audio/sfx/${id}`));
 
 console.log(`Updated ${relative(ROOT, INDEX_PATH)} (${files.length} audio file(s) indexed).`);
-console.log(`ElevenLabs Narration: ${presentNar.length}/${EXPECTED_NARRATION.length} present`);
-if (missingNar.length) console.log(`  Missing narration: ${missingNar.join(', ')}`);
-console.log(`Real Free SFX:        ${presentSfx.length}/${EXPECTED_SFX.length} present`);
-if (missingSfx.length) console.log(`  Missing SFX:       ${missingSfx.join(', ')}`);
-console.log('Guide: docs/AUDIO_AND_NARRATION_GUIDE.md');
+console.log(`ElevenLabs Narration (EN): ${presentNar.length}/${EXPECTED_NARRATION.length} present`);
+if (missingNar.length) console.log(`  Missing EN narration: ${missingNar.join(', ')}`);
+console.log(`ElevenLabs Narration (UZ): ${presentNarUz.length}/${EXPECTED_NARRATION.length} present`);
+if (missingNarUz.length) console.log(`  Missing UZ narration: ${missingNarUz.join(', ')}`);
+console.log(`Real Free SFX:             ${presentSfx.length}/${EXPECTED_SFX.length} present`);
+if (missingSfx.length) console.log(`  Missing SFX:          ${missingSfx.join(', ')}`);
+console.log('Guides: docs/AUDIO_AND_NARRATION_GUIDE.md | docs/AUDIO_AND_NARRATION_GUIDE_UZ.md');

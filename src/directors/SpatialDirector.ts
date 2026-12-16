@@ -1,6 +1,7 @@
 /** Coordinates RoomGraph topology, occlusion-turn checks, and doorway threshold swaps. */
 import * as THREE from 'three';
 import type { GameStateSnapshot, RoomId } from '../core/GameState.ts';
+import type { Language } from '../i18n/types.ts';
 import { MemoryDirector, type RoomVariantDelta } from './MemoryDirector.ts';
 import { RoomGraph } from './RoomGraph.ts';
 
@@ -54,6 +55,7 @@ export class SpatialDirector {
     roomId: RoomId,
     state: GameStateSnapshot,
     inBlackout = false,
+    lang: Language = 'en',
   ): RoomVariantDelta {
     const corridorShifted =
       state.layer >= 2 ||
@@ -74,6 +76,7 @@ export class SpatialDirector {
       corridorShifted,
       blackoutOccurred,
       inBlackout,
+      lang,
     });
   }
 }

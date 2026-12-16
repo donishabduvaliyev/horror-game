@@ -1,5 +1,7 @@
 /** Lightweight rainy night street and 2-story exterior of Alderbrook Municipal School No. 14. */
 import * as THREE from 'three';
+import { getTranslations } from '../../i18n/I18nManager.ts';
+import type { Language } from '../../i18n/types.ts';
 import { ProceduralTextures } from '../ProceduralTextures.ts';
 import type { RoomBuildResult, RoomFactory, InteractableTarget } from '../RoomFactory.ts';
 import type { BoxCollider } from '../CollisionSystem.ts';
@@ -48,7 +50,9 @@ function addCylinder(
 export async function buildGateEntranceRoom(
   factory: RoomFactory,
   placeFramedDoor: FramedDoorFn,
+  lang: Language = 'en',
 ): Promise<RoomBuildResult> {
+  const t = getTranslations(lang);
   const root = new THREE.Group();
   root.name = 'Room_gate_entrance';
   const colliders: BoxCollider[] = [];
@@ -149,7 +153,10 @@ export async function buildGateEntranceRoom(
   addBox(root, [0.82, 0.62, 0.03], [2.25, 1.28, 1.85], concreteMat);
   const noticeFace = new THREE.Mesh(
     new THREE.PlaneGeometry(0.76, 0.57),
-    new THREE.MeshStandardMaterial({ map: ProceduralTextures.createClosureNotice(), roughness: 0.72 }),
+    new THREE.MeshStandardMaterial({
+      map: ProceduralTextures.createClosureNotice(t.world3d.closureNotice),
+      roughness: 0.72,
+    }),
   );
   noticeFace.position.set(2.25, 1.28, 1.87);
   own(root, noticeFace);
@@ -206,7 +213,10 @@ export async function buildGateEntranceRoom(
 
   const signPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(4.2, 0.50),
-    new THREE.MeshStandardMaterial({ map: ProceduralTextures.createSchoolSign(), roughness: 0.65 }),
+    new THREE.MeshStandardMaterial({
+      map: ProceduralTextures.createSchoolSign(t.world3d.schoolSign),
+      roughness: 0.65,
+    }),
   );
   signPlane.position.set(0, 3.30, -3.94);
   own(root, signPlane);
@@ -255,7 +265,7 @@ export async function buildGateEntranceRoom(
   const entryDoor = await placeFramedDoor(factory, root, [0, 0, -5.90], 0);
   interactables.push({
     id: 'school_main_doors',
-    prompt: '[E] Unlock Entrance (Gate Code 0419)',
+    prompt: t.prompts.gateUnlock,
     object: entryDoor,
     kind: 'door',
     doorId: 'school_main_doors',
