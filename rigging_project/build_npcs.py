@@ -1,11 +1,11 @@
-"""Milestone 1 Blender Pipeline: Build shared low-poly rigged Student & Teacher GLBs + 1994 CRT Archive Terminal GLB."""
+"""Milestone 1 Blender Pipeline: Build shared low-poly rigged Student & Teacher GLBs (5k-8k tris) + 1994 CRT Archive Terminal GLB."""
 import math
 import random
 from pathlib import Path
 
 import bpy
 import bmesh
-from mathutils import Euler, Quaternion, Vector
+from mathutils import Vector
 
 PROJECT_DIR = Path(__file__).resolve().parent
 MODELS_DIR = PROJECT_DIR.parent / "public" / "assets" / "models"
@@ -17,11 +17,9 @@ def clear_scene() -> None:
 
 
 def make_packed_atlas(name: str = "NpcMicroAtlas", size: int = 1024) -> bpy.types.Image:
-    """Create a 1024x1024 subtle woven fabric & skin micro-grain diffuse map packed inside the GLB."""
+    """Create a 1024x1024 subtle woven fabric & skin micro-grain JPEG atlas packed inside the GLB."""
     img = bpy.data.images.new(name, width=size, height=size, alpha=False)
     rng = random.Random(1994)
-    # Generate at 256 then upscale bilinearly or fill fast in chunks -> fast tileable weave
-    tile = 128
     buf = [0.0] * (size * size * 4)
     for y in range(size):
         wy = (y % 4) / 4.0
@@ -37,11 +35,29 @@ def make_packed_atlas(name: str = "NpcMicroAtlas", size: int = 1024) -> bpy.type
             buf[idx + 2] = val
             buf[idx + 3] = 1.0
     img.pixels.foreach_set(buf)
-    img.pack()
-    return img
+    tmp_jpg = RENDER_DIR / f"{name}.jpg"
+    img.filepath_raw = str(tmp_jpg)
+    img.file_format = "JPEG"
+    img.save()
+    packed = bpy.data.images.load(str(tmp_jpg))
+    packed.name = name
+    packed.pack()
+    try:
+        tmp_jpg.unlink()
+    except OSError:
+        pass
+    return packed
 
 
-def make_mat(name: str, rgba: tuple[float, float, float, float], roughness: float = 0.78, metallic: float = 0.0, atlas: bpy.types.Image | None = None, emission: tuple[float, float, float] | None = None, emission_strength: float = 0.0) -> bpy.types.Material:
+def make_mat(
+    name: str,
+    rgba: tuple[float, float, float, float],
+    roughness: float = 0.78,
+    metallic: float = 0.0,
+    atlas: bpy.types.Image | None = None,
+    emission: tuple[float, float, float] | None = None,
+    emission_strength: float = 0.0,
+) -> bpy.types.Material:
     mat = bpy.data.materials.new(name=name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -74,9 +90,10 @@ def add_cylinder_limb(
     r0: float,
     r1: float,
     segs: int = 10,
-    rings: int = 4,
+    rings: int = 3,
     mat_idx: int = 0,
     elliptic_x: float = 1.0,
+    cap_ends: bool = True,
 ) -> None:
     vec = p1 - p0
     length = vec.length
@@ -96,8 +113,7 @@ def add_cylinder_limb(
         for si in range(segs):
             ang = (si / segs) * math.pi * 2.0
             pt = c + x_axis * (math.cos(ang) * r * elliptic_x) + y_axis * (math.sin(ang) * r)
-            v = bm.verts.new(pt)
-            loop.append(v)
+            loop.append(bm.verts.new(pt))
         ring_verts.append(loop)
 
     for ri in range(rings):
@@ -108,15 +124,15 @@ def add_cylinder_limb(
             f = bm.faces.new((a[si], a[ns], b[ns], b[si]))
             f.material_index = mat_idx
 
-    # Cap ends with central fan to keep low-poly & manifold
-    c0 = bm.verts.new(p0)
-    c1 = bm.verts.new(p1)
-    for si in range(segs):
-        ns = (si + 1) % segs
-        f0 = bm.faces.new((ring_verts[0][ns], ring_verts[0][si], c0))
-        f0.material_index = mat_idx
-        f1 = bm.faces.new((ring_verts[-1][si], ring_verts[-1][ns], c1))
-        f1.material_index = mat_idx
+    if cap_ends:
+        c0 = bm.verts.new(p0)
+        c1 = bm.verts.new(p1)
+        for si in range(segs):
+            ns = (si + 1) % segs
+            f0 = bm.faces.new((ring_verts[0][ns], ring_verts[0][si], c0))
+            f0.material_index = mat_idx
+            f1 = bm.faces.new((ring_verts[-1][si], ring_verts[-1][ns], c1))
+            f1.material_index = mat_idx
 
 
 def add_rounded_box(
@@ -124,7 +140,7 @@ def add_rounded_box(
     center: Vector,
     size: Vector,
     mat_idx: int,
-    subdiv: int = 2,
+    subdiv: int = 1,
     taper_top: float = 1.0,
 ) -> None:
     ret = bmesh.ops.create_cube(bm, size=1.0)
@@ -136,8 +152,7 @@ def add_rounded_box(
         v.co.y = v.co.y * s_y + center.y
         v.co.z = v.co.z * size.z + center.z
     edges = list({e for v in verts for e in v.link_edges})
-    faces = list({f for v in verts for f in v.link_faces})
-    for f in faces:
+    for f in {f for v in verts for f in v.link_faces}:
         f.material_index = mat_idx
     if subdiv > 0:
         bmesh.ops.subdivide_edges(bm, edges=edges, cuts=subdiv, use_grid_fill=True)
@@ -148,8 +163,8 @@ def add_uv_sphere(
     center: Vector,
     radii: Vector,
     mat_idx: int,
-    u_segs: int = 16,
-    v_rings: int = 12,
+    u_segs: int = 14,
+    v_rings: int = 10,
 ) -> None:
     ret = bmesh.ops.create_uvsphere(bm, u_segments=u_segs, v_segments=v_rings, radius=1.0)
     verts = ret["verts"]
@@ -167,110 +182,118 @@ def build_humanoid_mesh_and_rig(
     mats: list[bpy.types.Material],
     is_teacher: bool = False,
 ) -> tuple[bpy.types.Object, bpy.types.Object]:
-    """Build stylized low-poly rigged humanoid (~5.5k-7.2k tris) facing Blender -Y with Z=0 floor."""
+    """Build stylized low-poly rigged humanoid (~5k-7k tris) facing Blender -Y with Z=0 floor."""
     bm = bmesh.new()
     s = height_scale
 
-    # Material indices: 0=Skin, 1=Hair, 2=Coat/Blazer, 3=Shirt, 4=Trousers, 5=Shoes, 6=Accent/Glasses
-    # Legs (Thighs & Shins) — slightly spread at A-pose so automatic weights stay crystal clean
+    # Material indices: 0=Skin, 1=Hair/Eyes, 2=Blazer/Cardigan, 3=Shirt/Collar, 4=Trousers, 5=Shoes, 6=Glasses/Tie
     for side in (-1.0, 1.0):
         hip_x = side * 0.095 * s
-        knee_x = side * 0.095 * s
-        ank_x = side * 0.095 * s
+        # Thigh + Shin + Knee joint overlap
         add_cylinder_limb(
-            bm,
-            Vector((hip_x, 0.0, 0.88 * s)),
-            Vector((knee_x, -0.01 * s, 0.46 * s)),
-            0.088 * s, 0.068 * s, segs=12, rings=5, mat_idx=4, elliptic_x=1.05,
+            bm, Vector((hip_x, 0.0, 0.88 * s)), Vector((hip_x, -0.01 * s, 0.45 * s)),
+            0.090 * s, 0.068 * s, segs=12, rings=3, mat_idx=4, elliptic_x=1.04,
         )
         add_cylinder_limb(
-            bm,
-            Vector((knee_x, -0.01 * s, 0.47 * s)),
-            Vector((ank_x, 0.02 * s, 0.06 * s)),
-            0.064 * s, 0.048 * s, segs=12, rings=5, mat_idx=4,
+            bm, Vector((hip_x, -0.01 * s, 0.48 * s)), Vector((hip_x, 0.02 * s, 0.06 * s)),
+            0.066 * s, 0.048 * s, segs=12, rings=3, mat_idx=4,
         )
-        # Shoes
         add_rounded_box(
-            bm,
-            Vector((ank_x, -0.03 * s, 0.038 * s)),
-            Vector((0.095 * s, 0.21 * s, 0.075 * s)),
+            bm, Vector((hip_x, -0.03 * s, 0.038 * s)), Vector((0.095 * s, 0.21 * s, 0.076 * s)),
             mat_idx=5, subdiv=1, taper_top=0.88,
         )
 
-    # Pelvis & Upper Torso (Shirt + Outerwear Blazer/Cardigan)
+    # Pelvis & Waist
     add_cylinder_limb(
-        bm,
-        Vector((0.0, 0.0, 0.84 * s)),
-        Vector((0.0, 0.0, 1.05 * s)),
-        0.155 * s, 0.145 * s, segs=14, rings=4, mat_idx=4, elliptic_x=1.25,
+        bm, Vector((0.0, 0.0, 0.83 * s)), Vector((0.0, 0.0, 1.04 * s)),
+        0.150 * s, 0.142 * s, segs=14, rings=3, mat_idx=4, elliptic_x=1.22,
     )
+    # Upper Torso (Blazer / Cardigan jacket)
     add_cylinder_limb(
-        bm,
-        Vector((0.0, 0.0, 1.01 * s)),
-        Vector((0.0, 0.0, 1.42 * s)),
-        0.152 * s, 0.185 * s, segs=16, rings=6, mat_idx=2, elliptic_x=1.32,
+        bm, Vector((0.0, 0.0, 1.00 * s)), Vector((0.0, 0.0, 1.42 * s)),
+        0.148 * s, 0.178 * s, segs=14, rings=4, mat_idx=2, elliptic_x=1.26,
     )
-    # Front shirt placket / V-neck contrast
+    # Visible crisp front Shirt V-placket + Collar standing proud of jacket front (-Y)
     add_rounded_box(
-        bm,
-        Vector((0.0, -0.105 * s, 1.29 * s)),
-        Vector((0.11 * s, 0.05 * s, 0.23 * s)),
-        mat_idx=3, subdiv=1, taper_top=1.18,
+        bm, Vector((0.0, -0.142 * s, 1.29 * s)), Vector((0.095 * s, 0.048 * s, 0.21 * s)),
+        mat_idx=3, subdiv=1, taper_top=1.22,
     )
+    add_cylinder_limb(
+        bm, Vector((0.0, -0.01 * s, 1.40 * s)), Vector((0.0, -0.015 * s, 1.45 * s)),
+        0.074 * s, 0.068 * s, segs=10, rings=1, mat_idx=3,
+    )
+    if not is_teacher:
+        # School tie strip on chest front
+        add_rounded_box(
+            bm, Vector((0.0, -0.168 * s, 1.27 * s)), Vector((0.032 * s, 0.014 * s, 0.17 * s)),
+            mat_idx=1, subdiv=0, taper_top=0.85,
+        )
 
     # Neck & Head
     add_cylinder_limb(
-        bm,
-        Vector((0.0, 0.0, 1.41 * s)),
-        Vector((0.0, -0.01 * s, 1.52 * s)),
-        0.054 * s, 0.048 * s, segs=12, rings=3, mat_idx=0,
+        bm, Vector((0.0, 0.0, 1.42 * s)), Vector((0.0, -0.012 * s, 1.53 * s)),
+        0.052 * s, 0.046 * s, segs=10, rings=2, mat_idx=0,
     )
     add_uv_sphere(
-        bm,
-        Vector((0.0, -0.015 * s, 1.615 * s)),
-        Vector((0.098 * s, 0.108 * s, 0.125 * s)),
-        mat_idx=0, u_segs=20, v_rings=14,
+        bm, Vector((0.0, -0.018 * s, 1.62 * s)), Vector((0.094 * s, 0.105 * s, 0.122 * s)),
+        mat_idx=0, u_segs=18, v_rings=12,
     )
-    # Stylized Hair Crown & Back
+    # Subtle ears, dark recessed eyes, and brow/nose bridge for unmistakable human head read
+    for side in (-1.0, 1.0):
+        add_uv_sphere(
+            bm, Vector((side * 0.092 * s, -0.015 * s, 1.615 * s)), Vector((0.016 * s, 0.022 * s, 0.032 * s)),
+            mat_idx=0, u_segs=8, v_rings=6,
+        )
+        add_uv_sphere(
+            bm, Vector((side * 0.036 * s, -0.114 * s, 1.630 * s)), Vector((0.013 * s, 0.009 * s, 0.009 * s)),
+            mat_idx=1, u_segs=8, v_rings=6,
+        )
+        add_rounded_box(
+            bm, Vector((side * 0.036 * s, -0.117 * s, 1.648 * s)), Vector((0.032 * s, 0.010 * s, 0.008 * s)),
+            mat_idx=1, subdiv=0,
+        )
+    add_rounded_box(
+        bm, Vector((0.0, -0.123 * s, 1.612 * s)), Vector((0.018 * s, 0.018 * s, 0.036 * s)),
+        mat_idx=0, subdiv=0,
+    )
+
+    # Full Hair Crown + Sideburns / Fringe
     add_uv_sphere(
-        bm,
-        Vector((0.0, 0.005 * s, 1.645 * s)),
-        Vector((0.104 * s, 0.112 * s, 0.105 * s)),
-        mat_idx=1, u_segs=18, v_rings=12,
+        bm, Vector((0.0, 0.006 * s, 1.658 * s)), Vector((0.102 * s, 0.112 * s, 0.102 * s)),
+        mat_idx=1, u_segs=16, v_rings=10,
+    )
+    add_rounded_box(
+        bm, Vector((0.0, -0.055 * s, 1.710 * s)), Vector((0.175 * s, 0.11 * s, 0.055 * s)),
+        mat_idx=1, subdiv=1, taper_top=0.82,
     )
 
     if is_teacher and len(mats) > 6:
-        # Crisp rectangular teacher spectacles
         for side in (-1.0, 1.0):
             add_rounded_box(
-                bm,
-                Vector((side * 0.038 * s, -0.118 * s, 1.622 * s)),
-                Vector((0.046 * s, 0.014 * s, 0.026 * s)),
+                bm, Vector((side * 0.036 * s, -0.125 * s, 1.628 * s)), Vector((0.042 * s, 0.010 * s, 0.022 * s)),
                 mat_idx=6, subdiv=0,
             )
         add_rounded_box(
-            bm,
-            Vector((0.0, -0.12 * s, 1.625 * s)),
-            Vector((0.026 * s, 0.01 * s, 0.008 * s)),
+            bm, Vector((0.0, -0.127 * s, 1.630 * s)), Vector((0.022 * s, 0.008 * s, 0.006 * s)),
             mat_idx=6, subdiv=0,
         )
 
-    # Arms angled out slightly in clean A-pose (easy clean weights, zero rib sticking)
+    # Arms + Shoulder Caps + Forearms + Hands
     for side in (-1.0, 1.0):
-        sh = Vector((side * 0.21 * s, 0.0, 1.37 * s))
+        sh = Vector((side * 0.215 * s, 0.0, 1.37 * s))
         el = Vector((side * 0.32 * s, 0.02 * s, 1.14 * s))
         wr = Vector((side * 0.40 * s, -0.01 * s, 0.91 * s))
         hp = Vector((side * 0.43 * s, -0.02 * s, 0.80 * s))
-        add_cylinder_limb(bm, sh, el, 0.056 * s, 0.046 * s, segs=12, rings=4, mat_idx=2)
-        add_cylinder_limb(bm, el, wr, 0.045 * s, 0.036 * s, segs=12, rings=4, mat_idx=2)
-        add_uv_sphere(bm, (wr + hp) * 0.5, Vector((0.032 * s, 0.038 * s, 0.058 * s)), mat_idx=0, u_segs=12, v_rings=10)
+        add_uv_sphere(bm, sh, Vector((0.060 * s, 0.058 * s, 0.060 * s)), mat_idx=2, u_segs=10, v_rings=8)
+        add_cylinder_limb(bm, sh, el, 0.055 * s, 0.045 * s, segs=10, rings=3, mat_idx=2)
+        add_cylinder_limb(bm, el, wr, 0.044 * s, 0.036 * s, segs=10, rings=3, mat_idx=2)
+        add_uv_sphere(bm, (wr + hp) * 0.5, Vector((0.032 * s, 0.038 * s, 0.056 * s)), mat_idx=0, u_segs=10, v_rings=8)
 
-    # Create Mesh
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     mesh_data = bpy.data.meshes.new(f"{name}_Mesh")
     bm.to_mesh(mesh_data)
     bm.free()
 
-    # Box-project simple UVs across all vertices so 1024px fabric atlas maps cleanly
     uv_layer = mesh_data.uv_layers.new(name="UVMap")
     for poly in mesh_data.polygons:
         n = poly.normal
@@ -287,19 +310,29 @@ def build_humanoid_mesh_and_rig(
     for p in mesh_data.polygons:
         p.use_smooth = True
 
+    mesh_data.validate(clean_customdata=False)
+
     mesh_obj = bpy.data.objects.new(name, mesh_data)
     bpy.context.scene.collection.objects.link(mesh_obj)
     for m in mats:
         mesh_data.materials.append(m)
 
-    # Apply subtle Subdivision Level 1 cleanly (gives organic silhouette while staying ~5k-7k tris)
+    # Apply Subdivision Level 1 (keeping crisp 5k-7k triangle count!)
     sub = mesh_obj.modifiers.new("Subsurf", "SUBSURF")
     sub.levels = 1
     sub.render_levels = 1
     bpy.context.view_layer.objects.active = mesh_obj
     bpy.ops.object.modifier_apply(modifier=sub.name)
 
-    # Build 19-bone humanoid Armature
+    # Clean validate & triangulate-friendly decimate if > 7400 tris
+    cur_tris = sum(max(1, len(p.vertices) - 2) for p in mesh_obj.data.polygons)
+    if cur_tris > 7400:
+        dec = mesh_obj.modifiers.new("Budget", "DECIMATE")
+        dec.ratio = 6600.0 / float(cur_tris)
+        bpy.ops.object.modifier_apply(modifier=dec.name)
+    mesh_obj.data.validate(clean_customdata=False)
+
+    # Build 17-19 bone humanoid Armature
     arm_data = bpy.data.armatures.new(f"{name}Rig")
     arm_obj = bpy.data.objects.new(f"{name}Rig", arm_data)
     bpy.context.scene.collection.objects.link(arm_obj)
@@ -323,7 +356,7 @@ def build_humanoid_mesh_and_rig(
     add_b("Head", (0, -0.01, 1.51), (0, -0.015, 1.72), neck, True)
 
     for suffix, side in ((".L", 1.0), (".R", -1.0)):
-        uarm = add_b(f"UpperArm{suffix}", (side * 0.21, 0, 1.37), (side * 0.32, 0.02, 1.14), chest)
+        uarm = add_b(f"UpperArm{suffix}", (side * 0.215, 0, 1.37), (side * 0.32, 0.02, 1.14), chest)
         farm = add_b(f"Forearm{suffix}", (side * 0.32, 0.02, 1.14), (side * 0.40, -0.01, 0.91), uarm, True)
         add_b(f"Hand{suffix}", (side * 0.40, -0.01, 0.91), (side * 0.43, -0.02, 0.80), farm, True)
 
@@ -333,12 +366,35 @@ def build_humanoid_mesh_and_rig(
 
     bpy.ops.object.mode_set(mode="OBJECT")
 
-    # Bind with Automatic Weights
     bpy.ops.object.select_all(action="DESELECT")
     mesh_obj.select_set(True)
     arm_obj.select_set(True)
     bpy.context.view_layer.objects.active = arm_obj
     bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+
+    # Lock disconnected head features (eyes, brows, nose, glasses, hair) cleanly onto Head bone
+    # and chest details (shirt front, tie) cleanly onto Chest bone so zero floating offsets occur.
+    vgs = mesh_obj.vertex_groups
+    head_vg = vgs.get("Head") or vgs.new(name="Head")
+    chest_vg = vgs.get("Chest") or vgs.new(name="Chest")
+    all_vgs = list(vgs)
+    for v in mesh_obj.data.vertices:
+        wz = v.co.z
+        wy = v.co.y
+        total_w = sum(g.weight for g in v.groups)
+        # Facial cluster / hair above neck top OR zero-weighted head vertices -> 100% Head
+        if wz >= 1.545 * s or (wz >= 1.48 * s and wy < -0.08 * s):
+            for vg in all_vgs:
+                if vg != head_vg:
+                    vg.remove([v.index])
+            head_vg.add([v.index], 1.0, "REPLACE")
+        # Front shirt placket & tie vertices on upper chest -> 100% Chest
+        elif (1.17 * s <= wz <= 1.43 * s and wy <= -0.145 * s) or total_w < 1e-4:
+            target = head_vg if wz >= 1.48 * s else chest_vg
+            for vg in all_vgs:
+                if vg != target:
+                    vg.remove([v.index])
+            target.add([v.index], 1.0, "REPLACE")
 
     return arm_obj, mesh_obj
 
@@ -418,10 +474,8 @@ def push_nla(arm: bpy.types.Object, act: bpy.types.Action, name: str) -> None:
 
 
 def apply_seated_base(arm: bpy.types.Object, height_scale: float) -> None:
-    """Seat hips cleanly at ~0.44m chair seat height with knees bent at 90 deg and feet grounded."""
     s = height_scale
     set_pelvis_offset(arm, Vector((0.0, 0.06 * s, -0.41 * s)))
-    # Thighs forward (-Y), Shins vertical (-Z), Feet forward (-Y)
     for suf, side in ((".L", 1.0), (".R", -1.0)):
         aim_bone_world(arm, f"Thigh{suf}", Vector((side * 0.04, -0.98, -0.14)))
         aim_bone_world(arm, f"Shin{suf}", Vector((side * 0.02, -0.05, -0.99)))
@@ -437,7 +491,6 @@ def build_student_clips(arm: bpy.types.Object, s: float) -> list[tuple[str, bpy.
         rest_suf = ".R" if left_handed else ".L"
         ws = +1.0 if left_handed else -1.0
         rs = -ws
-        # 96 frames cyclic scribble motion
         keyframes = [
             (1, -10.0, 0.0, -14.0, 0.00),
             (25, -12.5, ws * 6.0, -16.0, 0.04),
@@ -453,12 +506,10 @@ def build_student_clips(arm: bpy.types.Object, s: float) -> list[tuple[str, bpy.
             arm.pose.bones["Neck"].rotation_euler = (math.radians(hp * 0.45), math.radians(hy * 0.5), 0.0)
             arm.pose.bones["Head"].rotation_euler = (math.radians(hp * 0.55), math.radians(hy), 0.0)
 
-            # Writing arm reaches forward onto 0.74m desk surface with pencil scribble oscillation
             aim_bone_world(arm, f"UpperArm{write_suf}", Vector((ws * 0.10, -0.58, -0.80)))
             aim_bone_world(arm, f"Forearm{write_suf}", Vector((-ws * 0.35 + stroke_x, -0.92, -0.10)))
             aim_bone_world(arm, f"Hand{write_suf}", Vector((-ws * 0.25 + stroke_x * 1.4, -0.90, -0.32)))
 
-            # Resting arm placed calmly on lap / desk edge
             aim_bone_world(arm, f"UpperArm{rest_suf}", Vector((rs * 0.18, -0.36, -0.91)))
             aim_bone_world(arm, f"Forearm{rest_suf}", Vector((-rs * 0.22, -0.94, -0.22)))
             aim_bone_world(arm, f"Hand{rest_suf}", Vector((-rs * 0.16, -0.96, -0.24)))
@@ -469,7 +520,6 @@ def build_student_clips(arm: bpy.types.Object, s: float) -> list[tuple[str, bpy.
     clips.append(("SeatedWrite", make_write_clip("SeatedWrite", False)))
     clips.append(("SeatedWriteLeft", make_write_clip("SeatedWriteLeft", True)))
 
-    # SeatedLookAtPlayer: alert/nervous posture looking toward investigator & subtly glancing back
     act_look = begin_action(arm, "SeatedLookAtPlayer")
     for f, yw, hp, lean in [(1, 0, -4, -3), (24, 18, 4, -5), (48, -12, 6, -4), (61, 0, -4, -3)]:
         reset_pose(arm)
@@ -485,7 +535,6 @@ def build_student_clips(arm: bpy.types.Object, s: float) -> list[tuple[str, bpy.
     smooth_curves(act_look)
     clips.append(("SeatedLookAtPlayer", act_look))
 
-    # SeatedMimicStare: unnaturally upright spine, slow crooked head tilt staring intently
     act_mimic = begin_action(arm, "SeatedMimicStare")
     for f, tilt, yaw in [(1, -18, 8), (38, -28, 12), (44, 14, -10), (50, -26, 10), (85, -18, 8)]:
         reset_pose(arm)
@@ -514,7 +563,6 @@ def build_teacher_clips(arm: bpy.types.Object) -> list[tuple[str, bpy.types.Acti
         arm.pose.bones["Spine"].rotation_euler = (math.radians(sp), math.radians(hy * 0.3), 0.0)
         arm.pose.bones["Chest"].rotation_euler = (math.radians(sp * 0.5), math.radians(hy * 0.4), 0.0)
         arm.pose.bones["Head"].rotation_euler = (math.radians(-6), math.radians(hy), 0.0)
-        # Left arm holding attendance clipboard/chalk at chest level; right hand gesturing gently
         aim_bone_world(arm, "UpperArm.L", Vector((0.20, -0.42, -0.88)))
         aim_bone_world(arm, "Forearm.L", Vector((-0.42, -0.86, 0.24)))
         aim_bone_world(arm, "Hand.L", Vector((-0.38, -0.88, 0.18)))
@@ -542,7 +590,6 @@ def build_teacher_clips(arm: bpy.types.Object) -> list[tuple[str, bpy.types.Acti
 
 
 def build_archive_terminal() -> bpy.types.Object:
-    """Build 1994 beige CRT Monitor + Keyboard + Tower unit (~900 tris) with glowing green phosphor screen."""
     clear_scene()
     beige = make_mat("CrtCase", (0.70, 0.66, 0.56, 1.0), roughness=0.62)
     dark_trim = make_mat("CrtTrim", (0.14, 0.15, 0.16, 1.0), roughness=0.45)
@@ -556,27 +603,23 @@ def build_archive_terminal() -> bpy.types.Object:
     key_mat = make_mat("KeyboardKeys", (0.58, 0.55, 0.47, 1.0), roughness=0.68)
 
     bm = bmesh.new()
-    # Desktop horizontal chassis base (resting at Z=0)
     add_rounded_box(bm, Vector((0.0, 0.04, 0.065)), Vector((0.46, 0.42, 0.13)), 0, subdiv=1)
-    # Floppy slot & power LED indent strip
     add_rounded_box(bm, Vector((0.09, -0.172, 0.075)), Vector((0.18, 0.015, 0.024)), 1, subdiv=0)
-    # CRT Monitor Swivel Stand
     add_rounded_box(bm, Vector((0.0, 0.03, 0.15)), Vector((0.28, 0.24, 0.04)), 0, subdiv=1, taper_top=0.88)
-    # CRT Main Front Bezel + Tapered Rear Tube Housing
     add_rounded_box(bm, Vector((0.0, 0.02, 0.36)), Vector((0.42, 0.36, 0.38)), 0, subdiv=1, taper_top=0.95)
     add_rounded_box(bm, Vector((0.0, 0.24, 0.36)), Vector((0.28, 0.18, 0.24)), 0, subdiv=1, taper_top=0.82)
-    # Recessed dark screen surround + glowing CRT phosphor plane facing -Y
     add_rounded_box(bm, Vector((0.0, -0.162, 0.37)), Vector((0.35, 0.02, 0.28)), 1, subdiv=0)
     add_rounded_box(bm, Vector((0.0, -0.171, 0.37)), Vector((0.31, 0.008, 0.24)), 2, subdiv=1)
-    # Mechanical Keyboard in front
     add_rounded_box(bm, Vector((0.0, -0.28, 0.022)), Vector((0.44, 0.17, 0.04)), 0, subdiv=1, taper_top=0.92)
     add_rounded_box(bm, Vector((0.0, -0.28, 0.045)), Vector((0.39, 0.125, 0.014)), 3, subdiv=0)
 
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     mesh = bpy.data.meshes.new("ArchiveTerminal_Mesh")
     bm.to_mesh(mesh)
     bm.free()
     for p in mesh.polygons:
         p.use_smooth = True
+    mesh.validate(clean_customdata=False)
 
     obj = bpy.data.objects.new("ArchiveTerminal", mesh)
     bpy.context.scene.collection.objects.link(obj)
@@ -689,6 +732,7 @@ def main() -> None:
         export_animation_mode="NLA_TRACKS",
         export_nla_strips=True,
         export_bake_animation=True,
+        export_draco_mesh_compression_enable=True,
         export_yup=True,
         export_materials="EXPORT",
     )
@@ -735,6 +779,7 @@ def main() -> None:
         export_animation_mode="NLA_TRACKS",
         export_nla_strips=True,
         export_bake_animation=True,
+        export_draco_mesh_compression_enable=True,
         export_yup=True,
         export_materials="EXPORT",
     )
@@ -755,7 +800,6 @@ def main() -> None:
         export_materials="EXPORT",
     )
 
-    # Re-import verification
     s_tris, s_bones, s_acts = verify_and_report_glb(
         stu_glb, ["SeatedWrite", "SeatedWriteLeft", "SeatedLookAtPlayer", "SeatedMimicStare"]
     )

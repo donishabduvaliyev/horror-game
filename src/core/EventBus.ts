@@ -56,6 +56,24 @@ export type GameEventMap = {
   'hallucination:pulse': { intensity: number; durationMs: number; silent: boolean };
   'shoulder:grab': { durationMs: number };
   'drive:start': { durationMs: number };
+  'archive:open': { defaultQuery?: string };
+  'notebook:open': { npcId: string };
+  'interrogation:open': { npcId: string };
+  'caseboard:toggle': { open: boolean; initialTab?: 'suspects' | 'evidence' | 'photos' };
+  'evidence:added': {
+    evidenceId: string;
+    title: string;
+    classification: 'verified' | 'disputed' | 'unverified';
+  };
+  'quarantine:submitted': {
+    npcId: string;
+    outcome: 'correct_mimic' | 'wrong_innocent';
+  };
+  'period:escape_started': { period: number; message: string };
+  'period:completed': {
+    period: number;
+    outcome: 'correct_mimic' | 'wrong_innocent';
+  };
   'narration:play': {
     id: string;
     text: string;

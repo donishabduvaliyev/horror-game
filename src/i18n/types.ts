@@ -1,7 +1,9 @@
 /** Typed English & Uzbek (O‘zbekcha Latin) localization bundle definitions. */
 import type { EndingId, ShotTargetId } from '../core/GameState.ts';
+import type { InvestigationLocale } from './investigationEn.ts';
 
 export type Language = 'en' | 'uz';
+export type { InvestigationLocale };
 
 export interface TranslationBundle {
   readonly meta: {
@@ -225,5 +227,6 @@ export interface TranslationBundle {
       readonly role: string;
     };
   };
+  readonly investigation: InvestigationLocale;
   readonly narration: Readonly<Record<string, string>>;
 }

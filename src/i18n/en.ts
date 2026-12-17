@@ -1,4 +1,5 @@
 /** Complete English translation dictionary (1994 Alderbrook Archive tone). */
+import { INVESTIGATION_EN } from './investigationEn.ts';
 import type { TranslationBundle } from './types.ts';
 
 export const EN_TRANSLATIONS: TranslationBundle = {
@@ -249,6 +250,7 @@ export const EN_TRANSLATIONS: TranslationBundle = {
       role: 'SUBSTITUTE',
     },
   },
+  investigation: INVESTIGATION_EN,
   narration: {
     nar_01_apartment:
       'Just a routine survey before sunrise, Daniel. Keys and camera are on the desk—nothing to hurry for.',

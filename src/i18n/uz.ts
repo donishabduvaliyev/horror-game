@@ -1,4 +1,5 @@
 /** Complete literary Uzbek (O‘zbekcha Lotin) localization dictionary. */
+import { INVESTIGATION_UZ } from './investigationUz.ts';
 import type { TranslationBundle } from './types.ts';
 
 export const UZ_TRANSLATIONS: TranslationBundle = {
@@ -255,6 +256,7 @@ export const UZ_TRANSLATIONS: TranslationBundle = {
       role: 'O‘RINBOSAR',
     },
   },
+  investigation: INVESTIGATION_UZ,
   narration: {
     nar_01_apartment:
       'Tong otmasdan oddiy bir tekshiruv, Daniel. Kalitlar va kamera stol ustida — shoshilishga hojat yo‘q.',

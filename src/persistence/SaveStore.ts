@@ -21,12 +21,29 @@ export class SaveStore {
       if (!raw) return null;
       const base = createInitialGameState();
       const parsed = JSON.parse(raw) as Partial<GameStateSnapshot>;
+      const parsedInv = parsed.investigation;
       return {
         ...base,
         ...parsed,
         ledger: {
           ...base.ledger,
           ...(parsed.ledger ?? {}),
+        },
+        investigation: {
+          ...base.investigation,
+          ...(parsedInv ?? {}),
+          npcStates: {
+            ...base.investigation.npcStates,
+            ...(parsedInv?.npcStates ?? {}),
+          },
+          suspectMarks: {
+            ...base.investigation.suspectMarks,
+            ...(parsedInv?.suspectMarks ?? {}),
+          },
+          dominantToolCounts: {
+            ...base.investigation.dominantToolCounts,
+            ...(parsedInv?.dominantToolCounts ?? {}),
+          },
         },
       };
     } catch {

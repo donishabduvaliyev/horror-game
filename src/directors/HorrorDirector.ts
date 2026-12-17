@@ -1,6 +1,19 @@
 /** Deterministic Chapter I pacing director: enforces silence intervals, triggers PA call, sighting, blackout, and reveal. */
 import type { EventBus } from '../core/EventBus.ts';
-import type { Chapter1Beat, EndingId, GameStateSnapshot, RoomId, ShotTargetId } from '../core/GameState.ts';
+import type {
+  Chapter1Beat,
+  EndingId,
+  GameStateSnapshot,
+  InterrogationTopic,
+  InvestigationState,
+  RoomId,
+  ShotTargetId,
+  SuspectMark,
+} from '../core/GameState.ts';
+import { getCharacterProfile } from '../characters/CharacterDatabase.ts';
+import { DialogueSystem, type InterrogationResult } from '../characters/DialogueSystem.ts';
+import { IdentitySimulator } from '../characters/IdentitySimulator.ts';
+import { EvidenceManager } from '../investigation/EvidenceManager.ts';
 import { getTranslations } from '../i18n/I18nManager.ts';
 import type { Language } from '../i18n/types.ts';
 import { MemoryDirector } from './MemoryDirector.ts';
@@ -525,6 +538,186 @@ export class HorrorDirector {
     };
     this.setState(next);
     return next;
+  }
+
+  private setInvestigation(inv: InvestigationState, tensionBump = 0, now = Date.now()): GameStateSnapshot {
+    const next: GameStateSnapshot = {
+      ...this.state,
+      tension: Math.min(98, this.state.tension + tensionBump),
+      investigation: inv,
+      updatedAt: now,
+    };
+    this.setState(next);
+    return next;
+  }
+
+  queryArchiveRecord(recordId: string, now = Date.now()): GameStateSnapshot {
+    const res = IdentitySimulator.queryArchiveRecord(
+      this.state.investigation,
+      recordId,
+      this.getLanguage(),
+      now,
+    );
+    const next = this.setInvestigation(res.state, res.evidenceAdded ? 4 : 0, now);
+    if (res.evidenceAdded) {
+      this.bus.emit('evidence:added', {
+        evidenceId: res.evidenceAdded.id,
+        title: res.evidenceAdded.title,
+        classification: res.evidenceAdded.classification,
+      });
+    }
+    return next;
+  }
+
+  inspectStudentNotebook(npcId: string, now = Date.now()): GameStateSnapshot {
+    const res = IdentitySimulator.inspectNotebook(
+      this.state.investigation,
+      npcId,
+      this.getLanguage(),
+      now,
+    );
+    const bump = res.evidenceAdded ? (npcId === 'stu_204_oliver' ? 8 : 3) : 0;
+    const next = this.setInvestigation(res.state, bump, now);
+    if (res.evidenceAdded) {
+      this.bus.emit('evidence:added', {
+        evidenceId: res.evidenceAdded.id,
+        title: res.evidenceAdded.title,
+        classification: res.evidenceAdded.classification,
+      });
+    }
+    return next;
+  }
+
+  interrogateNpc(npcId: string, topic: InterrogationTopic, now = Date.now()): InterrogationResult {
+    const res = DialogueSystem.askQuestion(
+      this.state.investigation,
+      npcId,
+      topic,
+      this.getLanguage(),
+      now,
+    );
+    this.setInvestigation(res.state, res.evidenceAdded ? 4 : 0, now);
+    if (res.evidenceAdded) {
+      this.bus.emit('evidence:added', {
+        evidenceId: res.evidenceAdded.id,
+        title: res.evidenceAdded.title,
+        classification: res.evidenceAdded.classification,
+      });
+    }
+    return res;
+  }
+
+  recordDslrSubjectEvidence(
+    subjectNpcId: string,
+    photoDataUrl: string,
+    now = Date.now(),
+  ): { state: GameStateSnapshot; isAnomalous: boolean; title: string | null } {
+    const res = IdentitySimulator.recordDslrSubjectEvidence(
+      this.state.investigation,
+      subjectNpcId,
+      photoDataUrl,
+      this.getLanguage(),
+      now,
+    );
+    const next = this.setInvestigation(
+      res.state,
+      res.evidenceAdded ? (res.isAnomalous ? 10 : 3) : 0,
+      now,
+    );
+    if (res.evidenceAdded) {
+      this.bus.emit('evidence:added', {
+        evidenceId: res.evidenceAdded.id,
+        title: res.evidenceAdded.title,
+        classification: res.evidenceAdded.classification,
+      });
+    }
+    return {
+      state: next,
+      isAnomalous: res.isAnomalous,
+      title: res.evidenceAdded?.title ?? null,
+    };
+  }
+
+  markSuspect(npcId: string, mark: SuspectMark, now = Date.now()): GameStateSnapshot {
+    const updated = EvidenceManager.setSuspectMark(this.state.investigation, npcId, mark);
+    return this.setInvestigation(updated, 0, now);
+  }
+
+  submitQuarantineVote(npcId: string, now = Date.now()): {
+    state: GameStateSnapshot;
+    outcome: 'correct_mimic' | 'wrong_innocent';
+  } {
+    const res = IdentitySimulator.submitQuarantine(this.state.investigation, npcId);
+    const next: GameStateSnapshot = {
+      ...this.state,
+      layer: Math.max(this.state.layer, 2) as 1 | 2 | 3 | 4 | 5,
+      tension: Math.min(92, Math.max(this.state.tension + 15, 62)),
+      lastHorrorEventAtMs: now,
+      investigation: res.state,
+      updatedAt: now,
+    };
+    this.setState(next);
+    this.bus.emit('audio:cue', {
+      cue: res.outcome === 'correct_mimic' ? 'chair_scrape' : 'stinger',
+    });
+    this.bus.emit('quarantine:submitted', { npcId, outcome: res.outcome });
+    return { state: next, outcome: res.outcome };
+  }
+
+  startPeriod1EscapeHunt(now = Date.now()): GameStateSnapshot {
+    const next: GameStateSnapshot = {
+      ...this.state,
+      tension: Math.max(this.state.tension, 82),
+      lastHorrorEventAtMs: now,
+      investigation: {
+        ...this.state.investigation,
+        periodPhase: 'escape_hunt',
+      },
+      updatedAt: now,
+    };
+    this.setState(next);
+    this.bus.emit('audio:cue', { cue: 'heartbeat' });
+    this.bus.emit('audio:cue', { cue: 'stinger' });
+    this.bus.emit('atmosphere:jolt', { intensity: 0.9 });
+    this.bus.emit('period:escape_started', {
+      period: 1,
+      message: getTranslations(this.getLanguage()).investigation.toasts.escapeAlert,
+    });
+    return next;
+  }
+
+  recordEscapeBlackoutReset(now = Date.now()): GameStateSnapshot {
+    const next: GameStateSnapshot = {
+      ...this.state,
+      tension: Math.min(98, this.state.tension + 8),
+      investigation: {
+        ...this.state.investigation,
+        escapeCaughtCount: this.state.investigation.escapeCaughtCount + 1,
+      },
+      updatedAt: now,
+    };
+    this.setState(next);
+    return next;
+  }
+
+  completePeriod1Escape(now = Date.now()): GameStateSnapshot {
+    const outcome = this.state.investigation.quarantineOutcome ?? 'wrong_innocent';
+    const next: GameStateSnapshot = {
+      ...this.state,
+      tension: Math.max(45, this.state.tension - 20),
+      investigation: {
+        ...this.state.investigation,
+        periodPhase: 'escaped',
+      },
+      updatedAt: now,
+    };
+    this.setState(next);
+    this.bus.emit('period:completed', { period: 1, outcome });
+    return next;
+  }
+
+  getCharacterDisplayName(npcId: string): string {
+    return getCharacterProfile(npcId)?.name ?? npcId;
   }
 
   triggerShoulderGrabEvent(now = Date.now(), force = false): boolean {

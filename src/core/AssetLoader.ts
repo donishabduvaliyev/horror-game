@@ -25,7 +25,10 @@ export type ModelId =
   | 'bulletin_board'
   | 'school_gate'
   | 'key_ring'
-  | 'the_substitute';
+  | 'the_substitute'
+  | 'npc_student'
+  | 'npc_teacher'
+  | 'archive_terminal';
 
 export type PbrMaterialName = 'terrazzo' | 'plaster' | 'wood' | 'ceiling';
 

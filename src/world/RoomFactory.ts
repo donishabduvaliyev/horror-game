@@ -1,6 +1,7 @@
 /** Reusable modular room builder, architectural trim, and Blender GLB prop placement. */
 import * as THREE from 'three';
 import type { AssetLoader, ModelId } from '../core/AssetLoader.ts';
+import type { RoomNpcPlacement } from '../characters/NpcRoomController.ts';
 import type { HallucinationAnchor } from '../directors/ApparitionDirector.ts';
 import type { BoxCollider } from './CollisionSystem.ts';
 
@@ -8,8 +9,26 @@ export interface InteractableTarget {
   readonly id: string;
   readonly prompt: string;
   readonly object: THREE.Object3D;
-  readonly kind: 'keys' | 'camera' | 'door' | 'register' | 'phone' | 'note' | 'breaker' | 'seat';
+  readonly kind:
+    | 'keys'
+    | 'camera'
+    | 'door'
+    | 'register'
+    | 'phone'
+    | 'note'
+    | 'breaker'
+    | 'seat'
+    | 'archive_terminal'
+    | 'notebook'
+    | 'npc';
   readonly doorId?: string;
+  readonly npcId?: string;
+}
+
+export interface DslrSubjectTarget {
+  readonly npcId: string;
+  readonly center: THREE.Vector3;
+  readonly anomalyObj?: THREE.Object3D;
 }
 
 export interface DeskGridOptions {
@@ -54,6 +73,8 @@ export interface RoomBuildResult {
     windowCenter: THREE.Vector3;
   };
   readonly hallucinationAnchors?: readonly HallucinationAnchor[];
+  readonly npcPlacements?: readonly RoomNpcPlacement[];
+  readonly dslrSubjects?: readonly DslrSubjectTarget[];
   readonly breakerLed?: THREE.Mesh;
 }
 

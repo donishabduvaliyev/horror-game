@@ -275,6 +275,27 @@ export async function buildChapter1Room(
       kind: 'register',
     });
 
+    // Reception CRT Archive Terminal on east side table
+    const recTable = new THREE.Mesh(
+      new THREE.BoxGeometry(0.9, 0.76, 0.65),
+      new THREE.MeshStandardMaterial({ color: 0x3b2f23, roughness: 0.75 }),
+    );
+    recTable.position.set(2.95, 0.38, -2.1);
+    recTable.userData.ownedByRoom = true;
+    root.add(recTable);
+    colliders.push({ minX: 2.48, maxX: 3.42, minZ: -2.45, maxZ: -1.75 });
+    const recTerminal = await factory.placeProp(root, 'archive_terminal', [2.95, 0.76, -2.1], Math.PI - 0.35);
+    const recCrtGlow = new THREE.PointLight(0x4be37d, 0.55, 2.2, 1.5);
+    recCrtGlow.position.set(2.8, 1.15, -1.75);
+    root.add(recCrtGlow);
+    lights.push(recCrtGlow);
+    interactables.push({
+      id: 'reception_archive_terminal',
+      prompt: t.investigation.prompts.inspectArchiveTerminal,
+      object: recTerminal,
+      kind: 'archive_terminal',
+    });
+
     const hallDoor = await placeFramedDoor(factory, root, [0, 0, -3.68], 0);
     interactables.push({
       id: 'to_main_corridor',
@@ -519,6 +540,94 @@ export async function buildChapter1Room(
     const studentChairs: THREE.Object3D[] = [];
     await factory.placeClassroomDeskGrid(root, colliders, 4, 5, { chairsOut: studentChairs });
 
+    // 1994 CRT Archive Terminal on North-West side table
+    const crtTable = new THREE.Mesh(
+      new THREE.BoxGeometry(0.92, 0.76, 0.66),
+      new THREE.MeshStandardMaterial({ color: 0x3a2e22, roughness: 0.76 }),
+    );
+    crtTable.position.set(-3.45, 0.38, -2.95);
+    crtTable.userData.ownedByRoom = true;
+    root.add(crtTable);
+    colliders.push({ minX: -3.95, maxX: -2.95, minZ: -3.32, maxZ: -2.58 });
+    const crt204 = await factory.placeProp(root, 'archive_terminal', [-3.45, 0.76, -2.95], Math.PI + 0.25);
+    const crtGlow = new THREE.PointLight(0x4be37d, 0.7, 2.6, 1.5);
+    crtGlow.position.set(-3.32, 1.15, -2.55);
+    root.add(crtGlow);
+    lights.push(crtGlow);
+    interactables.push({
+      id: 'room204_archive_terminal',
+      prompt: t.investigation.prompts.inspectArchiveTerminal,
+      object: crt204,
+      kind: 'archive_terminal',
+    });
+
+    // 6 Inspectable Desk Notebooks & Seated NPC Coordinates + DSLR Subject Targets
+    const seatSpecs: ReadonlyArray<{
+      npcId: string;
+      name: string;
+      deskPos: readonly [number, number];
+      npcPos: readonly [number, number, number];
+    }> = [
+      { npcId: 'stu_204_oliver', name: 'Oliver Hayes', deskPos: [-2.0, -1.55], npcPos: [-2.0, 0, -1.13] },
+      { npcId: 'stu_204_maya', name: 'Maya Alvarez', deskPos: [0.7, -1.55], npcPos: [0.7, 0, -1.13] },
+      { npcId: 'stu_204_thomas', name: 'Thomas Bennett', deskPos: [3.4, -1.55], npcPos: [3.4, 0, -1.13] },
+      { npcId: 'stu_204_evelyn', name: 'Evelyn Chen', deskPos: [-0.65, -0.13], npcPos: [-0.65, 0, 0.29] },
+      { npcId: 'stu_204_caleb', name: 'Caleb Dawson', deskPos: [2.05, -0.13], npcPos: [2.05, 0, 0.29] },
+      { npcId: 'stu_204_hannah', name: 'Hannah Ellis', deskPos: [0.7, 1.29], npcPos: [0.7, 0, 1.71] },
+    ];
+
+    const nbMat = new THREE.MeshStandardMaterial({ color: 0xd9cfb4, roughness: 0.85 });
+    const nbCoverMat = new THREE.MeshStandardMaterial({ color: 0x3b2a26, roughness: 0.8 });
+    const dslrSubjects: Array<{ npcId: string; center: THREE.Vector3; anomalyObj?: THREE.Object3D }> = [];
+
+    // Camera-only gaunt silhouette behind Oliver Hayes (Seat 1)
+    const oliverShadowGroup = new THREE.Group();
+    const shadowMat = new THREE.MeshStandardMaterial({
+      color: 0x101114,
+      roughness: 0.9,
+      transparent: true,
+      opacity: 0.88,
+    });
+    const shadowTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.45, 10), shadowMat);
+    shadowTorso.position.y = 1.02;
+    const shadowHead = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), shadowMat);
+    shadowHead.position.y = 1.94;
+    shadowHead.scale.set(0.9, 1.25, 0.9);
+    oliverShadowGroup.add(shadowTorso, shadowHead);
+    oliverShadowGroup.position.set(-2.0, 0, -0.62);
+    oliverShadowGroup.visible = false;
+    oliverShadowGroup.userData.ownedByRoom = true;
+    root.add(oliverShadowGroup);
+
+    for (const s of seatSpecs) {
+      const nbGroup = new THREE.Group();
+      const page = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.018, 0.30), nbMat);
+      const spine = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.022, 0.305), nbCoverMat);
+      spine.position.x = -0.11;
+      page.userData.ownedByRoom = true;
+      spine.userData.ownedByRoom = true;
+      nbGroup.add(page, spine);
+      nbGroup.position.set(s.deskPos[0] + 0.04, 0.752, s.deskPos[1] + 0.02);
+      nbGroup.rotation.y = s.npcId === 'stu_204_oliver' ? 0.08 : -0.06;
+      root.add(nbGroup);
+      interactables.push({
+        id: `notebook_${s.npcId}`,
+        npcId: s.npcId,
+        prompt: t.investigation.prompts.inspectNotebook(s.name),
+        object: nbGroup,
+        kind: 'notebook',
+      });
+      dslrSubjects.push({
+        npcId: s.npcId,
+        center: new THREE.Vector3(s.npcPos[0], 1.12, s.npcPos[2]),
+        ...(s.npcId === 'stu_204_oliver' ? { anomalyObj: oliverShadowGroup } : {}),
+      });
+    }
+    dslrSubjects.push({
+      npcId: 'tch_204_vance',
+      center: new THREE.Vector3(1.75, 1.45, -3.1),
+    });
+
     // Hidden camera-only Anomaly Chair beside the Teacher's Desk
     const anomalyChair = await factory.placeProp(root, 'classroom_chair', [-0.85, 0, -3.05], Math.PI - 0.45);
     anomalyChair.visible = false;
@@ -552,6 +661,11 @@ export async function buildChapter1Room(
         center: new THREE.Vector3(-0.85, 0.8, -3.05),
         caption: t.world3d.hiddenClues.room204Caption,
       },
+      npcPlacements: [
+        ...seatSpecs.map((s) => ({ npcId: s.npcId, position: s.npcPos, rotY: 0 })),
+        { npcId: 'tch_204_vance', position: [1.75, 0, -3.1], rotY: -0.25 },
+      ],
+      dslrSubjects,
       hallucinationAnchors: [
         {
           id: 'r204_front_right',
