@@ -3,6 +3,7 @@ import type { Language } from '../i18n/types.ts';
 import { getTranslations } from '../i18n/I18nManager.ts';
 
 export type NpcRole = 'student' | 'teacher';
+export type NpcGender = 'male' | 'female';
 export type WritingHand = 'left' | 'right';
 
 export interface NpcVisualStyle {
@@ -17,6 +18,7 @@ export interface CharacterProfile {
   readonly code: string;
   readonly name: string;
   readonly role: NpcRole;
+  readonly gender: NpcGender;
   readonly homeroom: string;
   readonly seatIndex: number; // 0 = teacher / front
   readonly trueHandedness: WritingHand;
@@ -32,6 +34,7 @@ export const PERIOD_1_CHARACTERS: readonly CharacterProfile[] = [
     code: 'AB-204-06',
     name: 'Oliver Hayes',
     role: 'student',
+    gender: 'male',
     homeroom: '204',
     seatIndex: 1,
     trueHandedness: 'left',
@@ -50,6 +53,7 @@ export const PERIOD_1_CHARACTERS: readonly CharacterProfile[] = [
     code: 'AB-204-01',
     name: 'Maya Alvarez',
     role: 'student',
+    gender: 'female',
     homeroom: '204',
     seatIndex: 2,
     trueHandedness: 'right',
@@ -68,6 +72,7 @@ export const PERIOD_1_CHARACTERS: readonly CharacterProfile[] = [
     code: 'AB-204-02',
     name: 'Thomas Bennett',
     role: 'student',
+    gender: 'male',
     homeroom: '204',
     seatIndex: 3,
     trueHandedness: 'right',
@@ -86,6 +91,7 @@ export const PERIOD_1_CHARACTERS: readonly CharacterProfile[] = [
     code: 'AB-204-03',
     name: 'Evelyn Chen',
     role: 'student',
+    gender: 'female',
     homeroom: '204',
     seatIndex: 4,
     trueHandedness: 'left',
@@ -104,6 +110,7 @@ export const PERIOD_1_CHARACTERS: readonly CharacterProfile[] = [
     code: 'AB-204-04',
     name: 'Caleb Dawson',
     role: 'student',
+    gender: 'male',
     homeroom: '204',
     seatIndex: 5,
     trueHandedness: 'right',
@@ -122,6 +129,7 @@ export const PERIOD_1_CHARACTERS: readonly CharacterProfile[] = [
     code: 'AB-204-05',
     name: 'Hannah Ellis',
     role: 'student',
+    gender: 'female',
     homeroom: '204',
     seatIndex: 6,
     trueHandedness: 'left',
@@ -140,6 +148,7 @@ export const PERIOD_1_CHARACTERS: readonly CharacterProfile[] = [
     code: 'FAC-204-01',
     name: 'Arthur Vance',
     role: 'teacher',
+    gender: 'male',
     homeroom: '204',
     seatIndex: 0,
     trueHandedness: 'right',

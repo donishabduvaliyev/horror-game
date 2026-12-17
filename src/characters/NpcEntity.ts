@@ -1,9 +1,29 @@
-/** Manages a single 3D rigged Student or Teacher NPC instance, material variation, and AnimationMixer state. */
+/** Manages a single 3D PS2-faceted NPC instance, crisp pixel textures, seeded classroom routines, and interrogation tells. */
 import * as THREE from 'three';
 import type { AssetLoader } from '../core/AssetLoader.ts';
+import { createRng, hashStringToSeed } from '../core/SeededRng.ts';
 import type { CharacterProfile } from './CharacterDatabase.ts';
 
-type NpcClipKey = 'write_right' | 'write_left' | 'look' | 'mimic_stare' | 'teacher_idle';
+export type NpcClipKey =
+  | 'write_right'
+  | 'write_left'
+  | 'page_turn'
+  | 'look_around'
+  | 'fidget'
+  | 'look'
+  | 'mimic_stare'
+  | 'teacher_idle'
+  | 'teacher_walk'
+  | 'teacher_chalk';
+
+export type InterrogationReaction = 'calm' | 'fidget' | 'defensive' | 'mimic_stare';
+
+function normalizeAngle(a: number): number {
+  let out = a;
+  while (out > Math.PI) out -= Math.PI * 2;
+  while (out < -Math.PI) out += Math.PI * 2;
+  return out;
+}
 
 export class NpcEntity {
   readonly profile: CharacterProfile;
@@ -11,18 +31,46 @@ export class NpcEntity {
   private mixer: THREE.AnimationMixer | null = null;
   private readonly actions = new Map<NpcClipKey, THREE.AnimationAction>();
   private activeClip: NpcClipKey | null = null;
+  private readonly rng: () => number;
+
+  private baseRotY = 0;
   private elapsed = 0;
+  private routineStep: 'write' | 'page_turn' | 'look_around' | 'fidget' = 'write';
+  private routineTimer = 0;
+  private reactionClip: NpcClipKey | null = null;
+  private reactionUntil = 0;
 
   constructor(profile: CharacterProfile) {
     this.profile = profile;
     this.group.name = `NPC_${profile.id}`;
+    this.rng = createRng(hashStringToSeed(profile.id));
+    this.routineTimer = 1.5 + this.rng() * 4.5;
+  }
+
+  setBaseRotY(yaw: number): void {
+    this.baseRotY = yaw;
+    this.group.rotation.y = yaw;
+  }
+
+  getBaseRotY(): number {
+    return this.baseRotY;
+  }
+
+  getHeadWorldPosition(): THREE.Vector3 {
+    const height = this.profile.role === 'teacher' ? 1.56 : 1.12;
+    return new THREE.Vector3(this.group.position.x, this.group.position.y + height, this.group.position.z);
   }
 
   async init(loader: AssetLoader): Promise<THREE.Group> {
-    const modelId = this.profile.role === 'teacher' ? 'npc_teacher' : 'npc_student';
+    const modelId =
+      this.profile.role === 'teacher'
+        ? 'npc_teacher'
+        : this.profile.gender === 'female'
+          ? 'npc_student_female'
+          : 'npc_student';
     const loaded = await loader.loadModel(modelId);
     if (loaded) {
-      // Blender NPCs face -Y (+Z in glTF); align front cleanly with Three.js -Z convention
+      // Adapted Quaternius HumanArmature faces -Y in Blender (+Z in glTF); align front with Three.js -Z
       loaded.scene.rotation.y = Math.PI;
 
       loaded.scene.traverse((child) => {
@@ -30,18 +78,54 @@ export class NpcEntity {
           const mesh = child as THREE.Mesh;
           mesh.castShadow = true;
           mesh.receiveShadow = true;
+          // Quaternius splits materials into separate SkinnedMesh primitives; bind-pose bounds can fall outside
+          // close-up interrogation frustums when pose bones translate, so disable frustum culling per submesh.
+          mesh.frustumCulled = false;
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
           const tinted = mats.map((m) => {
             if (!m) return m;
             const copy = m.clone() as THREE.MeshStandardMaterial;
-            if (/blazer|cardigan/i.test(copy.name)) {
-              copy.color.setHex(this.profile.visual.blazerColor);
-            } else if (/hair/i.test(copy.name)) {
-              copy.color.setHex(this.profile.visual.hairColor);
-            } else if (/skin/i.test(copy.name)) {
-              copy.color.setHex(this.profile.visual.skinColor);
-            } else if (/trousers/i.test(copy.name)) {
-              copy.color.setHex(this.profile.visual.trousersColor);
+            const matName = copy.name.toLowerCase();
+            if (this.profile.role === 'teacher') {
+              if (matName === 'shirt' || matName === 'blazer') {
+                copy.color.setHex(this.profile.visual.blazerColor);
+              } else if (matName === 'details') {
+                copy.color.setHex(0x9f9b90);
+              } else if (matName === 'tietexture') {
+                copy.color.setHex(0x362426);
+              } else if (matName === 'pants' || matName === 'trousers') {
+                copy.color.setHex(this.profile.visual.trousersColor);
+              } else if (matName.includes('hair')) {
+                copy.color.setHex(this.profile.visual.hairColor);
+              } else if (matName === 'skin') {
+                copy.color.setHex(this.profile.visual.skinColor);
+              }
+            } else if (this.profile.gender === 'female') {
+              if (matName.includes('jacket') || matName === 'blazer' || matName === 'cardigan') {
+                copy.color.setHex(this.profile.visual.blazerColor);
+              } else if (matName === 'shirt') {
+                copy.color.setHex(0x989c9f);
+              } else if (matName === 'pants' || matName === 'trousers') {
+                copy.color.setHex(this.profile.visual.trousersColor);
+              } else if (matName.includes('hair') || matName === 'eyebrows') {
+                copy.color.setHex(this.profile.visual.hairColor);
+              } else if (matName === 'skin') {
+                copy.color.setHex(this.profile.visual.skinColor);
+              }
+            } else {
+              if (matName === 'shirt' || matName === 'blazer' || matName === 'cardigan') {
+                copy.color.setHex(this.profile.visual.blazerColor);
+              } else if (matName === 'pants' || matName === 'trousers') {
+                copy.color.setHex(this.profile.visual.trousersColor);
+              } else if (matName.includes('hair')) {
+                copy.color.setHex(this.profile.visual.hairColor);
+              } else if (matName === 'skin') {
+                copy.color.setHex(this.profile.visual.skinColor);
+              }
+            }
+            copy.side = THREE.DoubleSide;
+            if (matName !== 'eyes') {
+              copy.roughness = Math.max(0.84, copy.roughness);
             }
             copy.needsUpdate = true;
             return copy;
@@ -62,11 +146,16 @@ export class NpcEntity {
         };
         if (this.profile.role === 'teacher') {
           reg('teacher_idle', /teacheridle/i);
+          reg('teacher_walk', /teacherwalk/i);
+          reg('teacher_chalk', /teacherchalkwrite/i);
           reg('look', /lookatplayer/i);
           this.play('teacher_idle', 0.1);
         } else {
           reg('write_right', /seatedwrite$/i);
           reg('write_left', /seatedwriteleft/i);
+          reg('page_turn', /seatedpageturn/i);
+          reg('look_around', /seatedlookaround/i);
+          reg('fidget', /seatedfidget/i);
           reg('look', /lookatplayer/i);
           reg('mimic_stare', /mimicstare/i);
           const defaultClip: NpcClipKey =
@@ -77,21 +166,31 @@ export class NpcEntity {
       return this.group;
     }
 
-    // Minimal clean geometric fallback if model not loaded (e.g. unit test without asset server)
     const fallback = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.18, 0.72, 4, 8),
-      new THREE.MeshStandardMaterial({ color: this.profile.visual.blazerColor, roughness: 0.8 }),
+      new THREE.BoxGeometry(0.36, 0.96, 0.24),
+      new THREE.MeshStandardMaterial({ color: this.profile.visual.blazerColor, roughness: 0.92 }),
     );
-    fallback.position.y = 0.65;
+    fallback.position.y = 0.62;
     this.group.add(fallback);
     return this.group;
   }
 
-  play(key: NpcClipKey, fadeSec = 0.28): void {
-    if (this.activeClip === key) return;
+  getActiveClip(): NpcClipKey | null {
+    return this.activeClip;
+  }
+
+  play(key: NpcClipKey, fadeSec = 0.24, timeScale = 1.0): void {
     const next = this.actions.get(key);
     if (!next) return;
+    next.enabled = true;
+    next.setEffectiveTimeScale(timeScale);
+    if (this.activeClip === key) return;
     const prev = this.activeClip ? this.actions.get(this.activeClip) : undefined;
+    for (const [otherKey, action] of this.actions.entries()) {
+      if (otherKey !== key && action !== prev) {
+        action.stop();
+      }
+    }
     next.reset().setEffectiveWeight(1).play();
     if (prev && prev !== next) {
       next.crossFadeFrom(prev, fadeSec, false);
@@ -99,20 +198,92 @@ export class NpcEntity {
     this.activeClip = key;
   }
 
-  update(dt: number, options: { beingLookedAt: boolean; isInterrogating: boolean; tension: number }): void {
+  setInterrogationReaction(reaction: InterrogationReaction, durationSec = 3.2): void {
+    this.reactionUntil = this.elapsed + durationSec;
+    if (this.profile.role === 'teacher') {
+      this.reactionClip = 'look';
+      return;
+    }
+    if (reaction === 'mimic_stare') {
+      this.reactionClip = 'mimic_stare';
+    } else if (reaction === 'fidget') {
+      this.reactionClip = 'fidget';
+    } else if (reaction === 'defensive') {
+      this.reactionClip = 'look_around';
+    } else {
+      this.reactionClip = 'look';
+    }
+  }
+
+  faceYawSmooth(targetYaw: number, dt: number, clampOffsetFromBase?: number): void {
+    let desired = targetYaw;
+    if (clampOffsetFromBase !== undefined) {
+      const delta = normalizeAngle(targetYaw - this.baseRotY);
+      const clamped = Math.max(-clampOffsetFromBase, Math.min(clampOffsetFromBase, delta));
+      desired = this.baseRotY + clamped;
+    }
+    const diff = normalizeAngle(desired - this.group.rotation.y);
+    this.group.rotation.y += diff * Math.min(1, dt * 6.5);
+  }
+
+  update(
+    dt: number,
+    options: {
+      beingLookedAt: boolean;
+      isInterrogating: boolean;
+      tension: number;
+      playerPos?: THREE.Vector3;
+      teacherClipOverride?: NpcClipKey;
+    },
+  ): void {
     this.elapsed += dt;
     this.mixer?.update(dt);
     if (!this.group.visible) return;
 
     if (this.profile.role === 'teacher') {
-      this.play(options.beingLookedAt || options.isInterrogating ? 'look' : 'teacher_idle', 0.35);
+      if (options.isInterrogating && options.playerPos) {
+        const yawToPlayer =
+          Math.atan2(
+            options.playerPos.x - this.group.position.x,
+            options.playerPos.z - this.group.position.z,
+          ) + Math.PI;
+        this.faceYawSmooth(yawToPlayer, dt);
+        this.play(this.elapsed < this.reactionUntil && this.reactionClip ? this.reactionClip : 'look', 0.25);
+        return;
+      }
+      if (options.teacherClipOverride) {
+        this.play(options.teacherClipOverride, 0.28);
+        return;
+      }
+      this.play(options.beingLookedAt ? 'look' : 'teacher_idle', 0.3);
       return;
     }
 
-    // Subtle mimic creep: if Oliver is NOT being directly looked at during high tension, briefly stare
+    // Active Interrogation Close-Up behavior for seated students
+    if (options.isInterrogating) {
+      if (options.playerPos) {
+        const yawToPlayer =
+          Math.atan2(
+            options.playerPos.x - this.group.position.x,
+            options.playerPos.z - this.group.position.z,
+          ) + Math.PI;
+        // Turn head/upper torso gently toward front-diagonal without spinning through backrest
+        this.faceYawSmooth(yawToPlayer, dt, 0.42);
+      }
+      if (this.elapsed < this.reactionUntil && this.reactionClip) {
+        this.play(this.reactionClip, 0.22);
+      } else {
+        this.play('look', 0.26);
+      }
+      return;
+    }
+
+    // Return smoothly to natural seat facing when conversation ends
+    this.faceYawSmooth(this.baseRotY, dt);
+
+    // Subtle mimic creep: Oliver freezes unnaturally and tilts head when unseen under rising tension
     if (
       this.profile.isMimic &&
-      !options.isInterrogating &&
       !options.beingLookedAt &&
       options.tension >= 30 &&
       Math.sin(this.elapsed * 0.45) > 0.35
@@ -121,12 +292,40 @@ export class NpcEntity {
       return;
     }
 
-    if (options.isInterrogating || options.beingLookedAt) {
-      this.play('look', 0.3);
-    } else {
+    if (options.beingLookedAt) {
+      this.play(this.profile.isMimic ? 'mimic_stare' : 'look', 0.28);
+      return;
+    }
+
+    // Seeded ambient classroom routine so every student works naturally on an offset timer
+    this.routineTimer -= dt;
+    if (this.routineTimer <= 0) {
+      const roll = this.rng();
+      if (roll < 0.50) {
+        this.routineStep = 'write';
+        this.routineTimer = 4.5 + this.rng() * 4.5;
+      } else if (roll < 0.72) {
+        this.routineStep = 'page_turn';
+        this.routineTimer = 2.1 + this.rng() * 0.8;
+      } else if (roll < 0.88) {
+        this.routineStep = 'look_around';
+        this.routineTimer = 2.8 + this.rng() * 1.2;
+      } else {
+        this.routineStep = 'fidget';
+        this.routineTimer = 2.0 + this.rng() * 0.9;
+      }
+    }
+
+    if (this.routineStep === 'write') {
       const writeClip: NpcClipKey =
         this.profile.liveWritingHand === 'left' ? 'write_left' : 'write_right';
-      this.play(writeClip, 0.35);
+      this.play(writeClip, 0.32);
+    } else if (this.routineStep === 'page_turn') {
+      this.play('page_turn', 0.28);
+    } else if (this.routineStep === 'look_around') {
+      this.play('look_around', 0.32);
+    } else {
+      this.play('fidget', 0.26);
     }
   }
 

@@ -1,4 +1,4 @@
-/** Field Interrogation Modal (3-Question budget, trust/suspicion demeanor, deterministic evidence capture). */
+/** Live 3D Face-to-Face Visual Interrogation Cinema Overlay (Zero opaque modal — watch NPC posture & eyes). */
 import type { InterrogationTopic, InvestigationState } from '../../core/GameState.ts';
 import { getCharacterProfile, getLocalizedRoleLabel } from '../../characters/CharacterDatabase.ts';
 import { DialogueSystem, MAX_QUESTIONS_PER_NPC } from '../../characters/DialogueSystem.ts';
@@ -9,12 +9,31 @@ import { ensurePanelStyles } from './PanelStyles.ts';
 export class InterrogationPanel {
   private readonly root: HTMLDivElement;
   private activeNpcId: string | null = null;
+  private activeAskHandler: ((topic: InterrogationTopic) => void) | null = null;
+  private readonly keyHandler: (e: KeyboardEvent) => void;
 
   constructor(parent: HTMLElement) {
     ensurePanelStyles();
     this.root = document.createElement('div');
-    this.root.className = 'tla-panel-backdrop hidden';
+    this.root.className = 'tla-panel-backdrop tla-talk-backdrop hidden';
     parent.appendChild(this.root);
+
+    this.keyHandler = (e: KeyboardEvent): void => {
+      if (!this.isOpen() || !this.activeAskHandler) return;
+      if (e.code === 'Digit1') {
+        e.preventDefault();
+        this.activeAskHandler('personal');
+      } else if (e.code === 'Digit2') {
+        e.preventDefault();
+        this.activeAskHandler('lesson');
+      } else if (e.code === 'Digit3') {
+        e.preventDefault();
+        this.activeAskHandler('peers');
+      }
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', this.keyHandler);
+    }
   }
 
   isOpen(): boolean {
@@ -28,6 +47,7 @@ export class InterrogationPanel {
   close(): void {
     this.root.classList.add('hidden');
     this.activeNpcId = null;
+    this.activeAskHandler = null;
   }
 
   open(
@@ -41,6 +61,7 @@ export class InterrogationPanel {
     lastReplyNotice?: string,
   ): void {
     this.activeNpcId = npcId;
+    this.activeAskHandler = (topic: InterrogationTopic) => callbacks.onAskTopic(npcId, topic);
     this.root.classList.remove('hidden');
 
     const profile = getCharacterProfile(npcId);
@@ -61,50 +82,38 @@ export class InterrogationPanel {
           ? t.labels.demeanorNervous
           : t.labels.demeanorCalm;
 
-    const topicButtons: Array<{ topic: InterrogationTopic; label: string }> = [
-      { topic: 'personal', label: t.labels.topicPersonal },
-      { topic: 'lesson', label: t.labels.topicLesson },
-      { topic: 'peers', label: t.labels.topicPeers },
+    const topicButtons: Array<{ key: string; topic: InterrogationTopic; label: string }> = [
+      { key: '1', topic: 'personal', label: t.labels.topicPersonal },
+      { key: '2', topic: 'lesson', label: t.labels.topicLesson },
+      { key: '3', topic: 'peers', label: t.labels.topicPeers },
     ];
 
+    const lastLog = npcState.dialogueLog[npcState.dialogueLog.length - 1];
+    const spokenLine = lastReplyNotice ?? lastLog?.reply ?? copy.intro;
+    const activeQuestion = lastLog && !lastReplyNotice ? lastLog.question : null;
+
     this.root.innerHTML = `
-      <div class="tla-panel-card tla-talk-card">
-        <div class="tla-panel-hdr">
-          <div>
-            <div class="tla-panel-title">${t.labels.interrogationTitle} — ${this.esc(profile.name)}</div>
-            <div class="tla-panel-sub">${this.esc(profile.code)} · ${this.esc(getLocalizedRoleLabel(profile.role, lang))}</div>
+      <div class="tla-talk-cinema">
+        <div class="tla-talk-sub-box">
+          <div class="tla-talk-meta">
+            <span>${this.esc(profile.name)} · ${this.esc(profile.code)} · ${this.esc(getLocalizedRoleLabel(profile.role, lang))}</span>
+            <span>${this.esc(t.labels.trustLabel)}: <b>${this.esc(demeanor)}</b> · ${this.esc(t.labels.questionsLeft(remaining, MAX_QUESTIONS_PER_NPC))}</span>
           </div>
-          <button id="tla-talk-close" class="tla-pbtn">${t.labels.closeBtn}</button>
+          ${activeQuestion ? `<div style="font-size:11px;color:#b89e69;margin-bottom:4px;">&gt; ${this.esc(activeQuestion)}</div>` : ''}
+          <div class="tla-talk-line">${this.esc(spokenLine)}</div>
         </div>
-        <div class="tla-talk-stats">
-          <span>${this.esc(t.labels.questionsLeft(remaining, MAX_QUESTIONS_PER_NPC))}</span>
-          <span>${this.esc(t.labels.trustLabel)}: <b>${this.esc(demeanor)}</b></span>
-        </div>
-        <div class="tla-talk-intro">${this.esc(copy.intro)}</div>
-        <div class="tla-talk-topics">
+
+        <div class="tla-talk-prompts">
           ${topicButtons
-            .map(({ topic, label }) => {
+            .map(({ key, topic, label }) => {
               const asked = npcState.askedTopics.includes(topic);
-              return `<button class="tla-pbtn ${asked ? 'active' : 'primary'}" data-topic="${topic}">${this.esc(label)}</button>`;
+              return `<button class="tla-talk-choice ${asked ? 'asked' : ''}" data-topic="${topic}">
+                <span>[${key}] ${this.esc(label)}</span>
+                <span style="font-size:9px;opacity:0.7;">${asked ? '✓' : '▸'}</span>
+              </button>`;
             })
             .join('')}
-        </div>
-        ${
-          lastReplyNotice
-            ? `<div class="tla-talk-entry" style="margin-bottom:10px;border-color:#b89e69;"><div class="tla-talk-r">${this.esc(lastReplyNotice)}</div></div>`
-            : ''
-        }
-        <div class="tla-talk-log">
-          ${npcState.dialogueLog
-            .map(
-              (entry) => `
-            <div class="tla-talk-entry">
-              <div class="tla-talk-q">${this.esc(entry.question)}</div>
-              <div class="tla-talk-r">${this.esc(entry.reply)}</div>
-            </div>
-          `,
-            )
-            .join('')}
+          <button id="tla-talk-close" class="tla-talk-leave">${this.esc(t.labels.closeBtn)}</button>
         </div>
       </div>
     `;

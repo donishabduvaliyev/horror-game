@@ -1,9 +1,10 @@
-/** 1994 Green-Phosphor CRT Alderbrook Faculty Archive Terminal UI Panel. */
+/** 1994 Institutional CRT Computer Monitor Bezel & Win 3.1/DOS OS Interface. */
 import type { InvestigationState } from '../../core/GameState.ts';
 import { getArchiveEntryOrder } from '../../characters/CharacterDatabase.ts';
 import type { Language } from '../../i18n/types.ts';
 import { getTranslations } from '../../i18n/I18nManager.ts';
 import { ensurePanelStyles } from './PanelStyles.ts';
+import { getCharacterPortraitUrl } from './PortraitRenderer.ts';
 
 export class ArchiveTerminalPanel {
   private readonly root: HTMLDivElement;
@@ -13,7 +14,7 @@ export class ArchiveTerminalPanel {
   constructor(parent: HTMLElement) {
     ensurePanelStyles();
     this.root = document.createElement('div');
-    this.root.className = 'tla-panel-backdrop hidden';
+    this.root.className = 'tla-panel-backdrop tla-crt-backdrop hidden';
     parent.appendChild(this.root);
   }
 
@@ -64,45 +65,75 @@ export class ArchiveTerminalPanel {
     }
     const sel = t.archiveRecords[this.selectedId];
     const alreadyLogged = inv.evidence.some((e) => e.id === `archive_${this.selectedId}`);
+    const portraitUrl = getCharacterPortraitUrl(this.selectedId, true);
 
     this.root.innerHTML = `
-      <div class="tla-panel-card tla-crt-card">
-        <div class="tla-panel-hdr">
-          <div>
-            <div class="tla-panel-title">${t.labels.archiveTitle}</div>
-            <div class="tla-panel-sub">${t.labels.archiveSubtitle}</div>
-          </div>
-          <button id="tla-crt-close" class="tla-pbtn">${t.labels.closeBtn}</button>
-        </div>
-        <input id="tla-crt-filter" class="tla-crt-search" type="text" value="${this.esc(this.filter)}" placeholder="${this.esc(t.labels.archiveSearchPlaceholder)}" />
-        <div class="tla-crt-grid">
-          <div class="tla-crt-list">
-            ${filteredIds
-              .map((id) => {
-                const r = t.archiveRecords[id]!;
-                return `<button class="tla-crt-row ${id === this.selectedId ? 'selected' : ''}" data-rec="${id}">[${this.esc(r.code)}] ${this.esc(r.name)}</button>`;
-              })
-              .join('')}
-          </div>
-          <div class="tla-crt-detail ${this.selectedId === 'emp_1994_daniel' ? 'tla-crt-redacted' : ''}">
-            ${
-              sel
-                ? `
-              <div><b>ID:</b> ${this.esc(sel.code)} · <b>${this.esc(sel.name)}</b></div>
-              <div><b>${this.esc(sel.homeroom)}</b> — ${this.esc(sel.status)}</div>
-              <div>${this.esc(sel.handednessNote)}</div>
-              <div>${this.esc(sel.familyNote)}</div>
-              <div>${this.esc(sel.historyNote)}</div>
-              <div>${this.esc(sel.attendanceNote)}</div>
-              <div style="margin-top:8px;">
-                <button id="tla-crt-log" class="tla-pbtn ${alreadyLogged ? '' : 'primary'}" ${alreadyLogged ? 'disabled' : ''}>
-                  ${alreadyLogged ? t.labels.alreadyLoggedBadge : t.labels.logToCaseboardBtn}
-                </button>
+      <div class="tla-crt-bezel">
+        <div class="tla-crt-well">
+          <div class="tla-crt-glass">
+            <div class="tla-crt-osbar">
+              <span>C:\\ALDERBROOK\\ARCHIVE_94.EXE — ${this.esc(t.labels.archiveTitle)}</span>
+              <button id="tla-crt-close" class="tla-crt-osbtn">${this.esc(t.labels.closeBtn)}</button>
+            </div>
+            <div style="font-size:10px;color:#5cb97a;margin-bottom:8px;letter-spacing:0.06em;">
+              ${this.esc(t.labels.archiveSubtitle)}
+            </div>
+            <div class="tla-crt-body">
+              <div class="tla-crt-icons">
+                <div class="tla-crt-dicon">
+                  <div class="tla-crt-dicon-box">DB</div>
+                  <span>ROSTER</span>
+                </div>
+                <div class="tla-crt-dicon">
+                  <div class="tla-crt-dicon-box">94</div>
+                  <span>1994_LOG</span>
+                </div>
+                <div class="tla-crt-dicon">
+                  <div class="tla-crt-dicon-box">??</div>
+                  <span>SYS_ERR</span>
+                </div>
               </div>
-            `
-                : `<div>${t.labels.archiveSelectPrompt}</div>`
-            }
+              <div>
+                <input id="tla-crt-filter" class="tla-crt-search" type="text" value="${this.esc(this.filter)}" placeholder="${this.esc(t.labels.archiveSearchPlaceholder)}" />
+                <div class="tla-crt-list">
+                  ${filteredIds
+                    .map((id) => {
+                      const r = t.archiveRecords[id]!;
+                      return `<button class="tla-crt-row ${id === this.selectedId ? 'selected' : ''}" data-rec="${id}">[${this.esc(r.code)}] ${this.esc(r.name)}</button>`;
+                    })
+                    .join('')}
+                </div>
+              </div>
+              <div class="tla-crt-detail ${this.selectedId === 'emp_1994_daniel' ? 'tla-crt-redacted' : ''}">
+                ${
+                  sel
+                    ? `
+                  <div class="tla-crt-detail-top">
+                    ${portraitUrl ? `<img class="tla-crt-mugshot" src="${portraitUrl}" alt="" />` : ''}
+                    <div style="display:flex;flex-direction:column;gap:4px;">
+                      <div><b>ID:</b> ${this.esc(sel.code)} · <b>${this.esc(sel.name)}</b></div>
+                      <div><b>${this.esc(sel.homeroom)}</b> — ${this.esc(sel.status)}</div>
+                      <div>${this.esc(sel.handednessNote)}</div>
+                    </div>
+                  </div>
+                  <div>${this.esc(sel.familyNote)}</div>
+                  <div>${this.esc(sel.historyNote)}</div>
+                  <div>${this.esc(sel.attendanceNote)}</div>
+                  <div style="margin-top:6px;">
+                    <button id="tla-crt-log" class="tla-crt-cmdbtn" ${alreadyLogged ? 'disabled' : ''}>
+                      ${alreadyLogged ? t.labels.alreadyLoggedBadge : t.labels.logToCaseboardBtn}
+                    </button>
+                  </div>
+                `
+                    : `<div>${this.esc(t.labels.archiveSelectPrompt)}</div>`
+                }
+              </div>
+            </div>
           </div>
+        </div>
+        <div class="tla-crt-hwfooter">
+          <span>ALDERBROOK SYSTEMS · MODEL 14-CRT</span>
+          <span><span class="tla-crt-led"></span>PWR ON · 60HZ</span>
         </div>
       </div>
     `;

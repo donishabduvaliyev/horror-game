@@ -19,6 +19,7 @@ import { SubstituteEntity } from './world/SubstituteEntity.ts';
 import { buildChapter1Room } from './world/rooms/chapter1Rooms.ts';
 import { InputController } from './player/InputController.ts';
 import { PlayerController } from './player/PlayerController.ts';
+import { CameraFocusController } from './player/CameraFocusController.ts';
 import { PhotoAnomalySystem } from './camera-tool/PhotoAnomalySystem.ts';
 import { SpatialAudioEngine } from './audio/SpatialAudioEngine.ts';
 import { SaveStore } from './persistence/SaveStore.ts';
@@ -31,6 +32,8 @@ import { NotebookModal } from './ui/panels/NotebookModal.ts';
 import { InterrogationPanel } from './ui/panels/InterrogationPanel.ts';
 import { CaseboardPanel, type CaseboardTab } from './ui/panels/CaseboardPanel.ts';
 import { PeriodDebriefPanel } from './ui/panels/PeriodDebriefPanel.ts';
+import { pickFarthestHuntCorner } from './investigation/EscapeHuntHelper.ts';
+import { SubstituteChaseAI } from './survival/SubstituteChaseAI.ts';
 
 async function bootstrap(): Promise<void> {
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -79,6 +82,7 @@ async function bootstrap(): Promise<void> {
   audio.setLanguage(currentSettings.language);
 
   const atmosphere = new AtmosphereController();
+  const chaseAI = new SubstituteChaseAI();
   const substitute = new SubstituteEntity();
   substitute.setLanguage(currentSettings.language);
   await substitute.init(loader);
@@ -90,6 +94,7 @@ async function bootstrap(): Promise<void> {
   const interrogationPanel = new InterrogationPanel(hudRoot);
   const caseboardPanel = new CaseboardPanel(hudRoot);
   const debriefPanel = new PeriodDebriefPanel(hudRoot);
+  const cameraFocus = new CameraFocusController();
   const escapeHuntState = {
     active: false,
     cooldownUntil: 0,
@@ -127,6 +132,7 @@ async function bootstrap(): Promise<void> {
   let guidedPastReveal = false;
   let blackoutArmed = false;
   let focusedTargetId: string | null = null;
+  let focusedPromptText: string | null = null;
   let windowPeekActive = false;
   let currentFromDoorId: string | null = null;
   const rollCallState = {
@@ -168,6 +174,7 @@ async function bootstrap(): Promise<void> {
     interrogationPanel.close();
     caseboardPanel.close();
     debriefPanel.close();
+    cameraFocus.release();
 
     if (horrorDirector.getState().beat === 'REGISTER_REVEAL' && !guidedPastReveal) {
       guidedPastReveal = true;
@@ -335,6 +342,7 @@ async function bootstrap(): Promise<void> {
     }
     baseLightIntensities = activeRoom.lights.map((l) => l.intensity);
     collision.setColliders(activeRoom.colliders);
+    chaseAI.buildNavGrid(activeRoom.colliders);
     player.setSpawn(savedPos, savedAngles.yaw);
     input.setLookAngles(savedAngles.yaw, savedAngles.pitch);
     if (subVisible) {
@@ -355,6 +363,8 @@ async function bootstrap(): Promise<void> {
       }
       escapeHuntState.active = false;
       escapeHuntState.pendingResetAfterGrab = false;
+      substitute.setChaseKinematics(null);
+      chaseAI.reset();
       narrationDirector.reset();
       apparitionDirector.reset();
       lastMovedAt = performance.now();
@@ -508,6 +518,12 @@ async function bootstrap(): Promise<void> {
     hud.showToast(i18n.t().investigation.toasts.evidenceLogged(title));
   });
 
+  bus.on('period:escape_started', ({ message }) => {
+    focusedTargetId = null;
+    focusedPromptText = null;
+    hud.showToast(message);
+  });
+
   function openArchive(): void {
     archivePanel.open(horrorDirector.getState().investigation, i18n.getLang(), {
       onQueryRecord: (recordId: string) => {
@@ -538,6 +554,13 @@ async function bootstrap(): Promise<void> {
       {
         onAskTopic: (id: string, topic: InterrogationTopic) => {
           const res = horrorDirector.interrogateNpc(id, topic);
+          const postNpc = res.state.npcStates[id];
+          npcRoomController.triggerInterrogationReaction(
+            id,
+            topic,
+            postNpc?.trust ?? 50,
+            id === 'stu_204_oliver',
+          );
           saveStore.saveState(horrorDirector.getState());
           openInterrogation(id, res.reply);
         },
@@ -597,10 +620,13 @@ async function bootstrap(): Promise<void> {
             if (cur.currentRoom !== 'classroom_204') return;
             horrorDirector.startPeriod1EscapeHunt();
             npcRoomController.hideNpc('stu_204_oliver');
-            substitute.setSighting(true, [0.6, 0, -2.9], 0, 'lunge');
+            const spawnCorner = pickFarthestHuntCorner(player.position.x, player.position.z);
+            chaseAI.reset(Date.now());
+            chaseAI.buildNavGrid(activeRoom?.colliders ?? collision.getColliders());
+            substitute.setSighting(true, spawnCorner, 0, 'stare');
             substitute.faceToward(player.position.x, player.position.z);
             escapeHuntState.active = true;
-            escapeHuntState.cooldownUntil = performance.now() + 1000;
+            escapeHuntState.cooldownUntil = performance.now() + 1200;
             saveStore.saveState(horrorDirector.getState());
           }, 2600);
         },
@@ -618,6 +644,8 @@ async function bootstrap(): Promise<void> {
     }
     escapeHuntState.active = false;
     escapeHuntState.pendingResetAfterGrab = false;
+    substitute.setChaseKinematics(null);
+    cameraFocus.cancelImmediate(camera);
     windowPeekActive = false;
     currentFromDoorId = fromDoorId;
     npcRoomController.clear(scene);
@@ -677,6 +705,7 @@ async function bootstrap(): Promise<void> {
     }
     baseLightIntensities = activeRoom.lights.map((l) => l.intensity);
     collision.setColliders(activeRoom.colliders);
+    chaseAI.buildNavGrid(activeRoom.colliders);
     player.setSpawn(activeRoom.spawn, activeRoom.spawnYaw);
 
     const showAttendanceSub = roomId === 'attendance_hall';
@@ -807,6 +836,15 @@ async function bootstrap(): Promise<void> {
       modalOpen = true;
       input.setFrozen(true);
       input.exitLock();
+      if (activeRoom.crtCameraTarget) {
+        cameraFocus.focusOn(
+          camera,
+          activeRoom.crtCameraTarget.position,
+          activeRoom.crtCameraTarget.lookAt,
+          44,
+          'crt',
+        );
+      }
       openArchive();
       return;
     }
@@ -825,6 +863,10 @@ async function bootstrap(): Promise<void> {
       modalOpen = true;
       input.setFrozen(true);
       input.exitLock();
+      const camTgt = npcRoomController.getNpcCameraTarget(focused.npcId);
+      if (camTgt) {
+        cameraFocus.focusOn(camera, camTgt.position, camTgt.lookAt, 42, 'interrogation');
+      }
       openInterrogation(focused.npcId);
       return;
     }
@@ -847,6 +889,7 @@ async function bootstrap(): Promise<void> {
       ) {
         escapeHuntState.active = false;
         escapeHuntState.pendingResetAfterGrab = false;
+        substitute.setChaseKinematics(null);
         substitute.setSighting(false);
         const completed = horrorDirector.completePeriod1Escape();
         saveStore.saveState(completed);
@@ -1057,6 +1100,7 @@ async function bootstrap(): Promise<void> {
 
   bus.on('shoulder:grab', () => {
     closeViewfinder();
+    cameraFocus.cancelImmediate(camera);
     apparitionDirector.cancel();
     windowPeekActive = false;
     input.setFrozen(true);
@@ -1113,7 +1157,9 @@ async function bootstrap(): Promise<void> {
     }
     setTimeout(() => {
       inBlackout = false;
-      substitute.setSighting(false);
+      if (!escapeHuntState.active) {
+        substitute.setSighting(false);
+      }
       if (activeRoom) {
         activeRoom.lights.forEach((l, idx) => {
           l.intensity = baseLightIntensities[idx] ?? l.intensity;
@@ -1152,13 +1198,16 @@ async function bootstrap(): Promise<void> {
     }
     const breath = AtmosphereController.computeBreathingRig(timeSec, st.tension, isMoving);
     const shock = atmosphere.sampleShock(dt, timeSec);
-    player.update(dt, () => bus.emit('audio:cue', { cue: 'footstep' }), {
-      breathY: breath.offsetY,
-      rollZ: breath.rollZ,
-      shockPitch: shock.pitchOffset,
-      shockYaw: shock.yawOffset,
-      shockRoll: shock.rollOffset,
-    });
+    const focusOwnsCamera = cameraFocus.update(camera, dt);
+    if (!focusOwnsCamera) {
+      player.update(dt, () => bus.emit('audio:cue', { cue: 'footstep' }), {
+        breathY: breath.offsetY,
+        rollZ: breath.rollZ,
+        shockPitch: shock.pitchOffset,
+        shockYaw: shock.yawOffset,
+        shockRoll: shock.rollOffset,
+      });
+    }
 
     const isSchoolInterior =
       st.currentRoom !== 'apartment' && st.currentRoom !== 'gate_entrance';
@@ -1196,7 +1245,7 @@ async function bootstrap(): Promise<void> {
             app.clip,
           );
         } else {
-          substitute.playClip(app.clip, 0.14);
+          substitute.playClip(app.clip, 0.14, app.clip === 'lunge' ? 1.25 : 1.0);
         }
         if (app.facePlayer) {
           substitute.faceToward(player.position.x, player.position.z);
@@ -1243,33 +1292,96 @@ async function bootstrap(): Promise<void> {
       !grabSequence.active &&
       !chapterEnded
     ) {
+      if (!substitute.group.visible) {
+        substitute.setSighting(
+          true,
+          [substitute.group.position.x, 0, substitute.group.position.z],
+          substitute.group.rotation.y,
+          'stare',
+        );
+      }
+
       const dx = player.position.x - substitute.group.position.x;
       const dz = player.position.z - substitute.group.position.z;
       const dist = Math.hypot(dx, dz);
-      if (dist > 0.01) {
-        const step = Math.min(dist, 1.85 * dt);
-        substitute.group.position.x += (dx / dist) * step;
-        substitute.group.position.z += (dz / dist) * step;
-      }
-      substitute.faceToward(player.position.x, player.position.z);
-      substitute.playClip('lunge', 0.14, 0.72);
+      const proximity01 = Math.max(0, Math.min(1, 1 - (dist - 1.1) / 5.8));
 
-      if (dist < 1.15 && now >= escapeHuntState.cooldownUntil) {
-        horrorDirector.recordEscapeBlackoutReset();
-        const unauthorized = photoSystem.capturePhoto(
-          () => {
-            renderer.render(scene, camera);
-            return canvas.toDataURL('image/jpeg', 0.85);
-          },
-          null,
-          i18n.t().investigation.labels.unauthorizedPhotoCaption,
-          undefined,
-          Date.now(),
+      if (now < escapeHuntState.cooldownUntil) {
+        const turnRate = substitute.faceTowardSharp(player.position.x, player.position.z, dt, 12);
+        substitute.playClip('stare', 0.1, 2.0);
+        substitute.setHallucinationOpacity(1);
+        substitute.setChaseKinematics({
+          active: true,
+          mode: 'freeze_twitch',
+          speed: 0,
+          turnRate,
+          proximity01,
+        });
+      } else {
+        const step = chaseAI.update(
+          dt,
+          substitute.group.position.x,
+          substitute.group.position.z,
+          player.position.x,
+          player.position.z,
         );
-        void saveStore.savePhoto(unauthorized);
-        escapeHuntState.pendingResetAfterGrab = true;
-        horrorDirector.triggerShoulderGrabEvent(Date.now(), true);
+
+        if (step.didTeleportBlink) {
+          substitute.group.position.x = step.nextX;
+          substitute.group.position.z = step.nextZ;
+        } else {
+          const moveDx = step.nextX - substitute.group.position.x;
+          const moveDz = step.nextZ - substitute.group.position.z;
+          const resolved = collision.resolveMovement(substitute.group.position, moveDx, moveDz, 0.18);
+          substitute.group.position.x = resolved.x;
+          substitute.group.position.z = resolved.z;
+        }
+
+        const turnRate = substitute.faceTowardSharp(
+          step.lookX,
+          step.lookZ,
+          dt,
+          step.mode === 'explosive_sprint' ? 18 : 13,
+        );
+        substitute.playClip(step.clip, 0.09, step.clipTimeScale);
+        substitute.setHallucinationOpacity(step.opacity);
+        appLampDim = Math.min(appLampDim, step.lampDimMultiplier);
+        substitute.setChaseKinematics({
+          active: true,
+          mode: step.mode,
+          speed: step.speed,
+          turnRate,
+          proximity01,
+        });
+
+        for (const cue of step.audioCues) {
+          bus.emit('audio:cue', { cue });
+        }
+        if (step.triggerHallucinationPulse) {
+          bus.emit('hallucination:pulse', { intensity: 0.72, durationMs: 200, silent: true });
+          atmosphere.triggerShock(0.45);
+        }
+
+        if (dist < 1.05 && substitute.group.visible) {
+          substitute.setChaseKinematics(null);
+          horrorDirector.recordEscapeBlackoutReset();
+          const unauthorized = photoSystem.capturePhoto(
+            () => {
+              renderer.render(scene, camera);
+              return canvas.toDataURL('image/jpeg', 0.85);
+            },
+            null,
+            i18n.t().investigation.labels.unauthorizedPhotoCaption,
+            undefined,
+            Date.now(),
+          );
+          void saveStore.savePhoto(unauthorized);
+          escapeHuntState.pendingResetAfterGrab = true;
+          horrorDirector.triggerShoulderGrabEvent(Date.now(), true);
+        }
       }
+    } else if (!escapeHuntState.active) {
+      substitute.setChaseKinematics(null);
     }
 
     // Realistic irregular fluorescent ballast flicker across indoor school lamps
@@ -1304,14 +1416,16 @@ async function bootstrap(): Promise<void> {
       player.setFlashlightEffectiveIntensity(eff);
     }
 
-    // Smooth dread tunnel-vision FOV (tightens to 48deg during ShoulderGrab face-to-face)
-    const targetFov = grabSequence.active
-      ? 48
-      : AtmosphereController.computeTargetFov(st.tension, staringAtSubstitute, viewfinderOpen);
-    const nextFov = camera.fov + (targetFov - camera.fov) * Math.min(1, dt * 4.5);
-    if (Math.abs(nextFov - camera.fov) > 0.02) {
-      camera.fov = nextFov;
-      camera.updateProjectionMatrix();
+    // Smooth dread tunnel-vision FOV (skip while CameraFocusController owns camera FOV)
+    if (!cameraFocus.isEngaged()) {
+      const targetFov = grabSequence.active
+        ? 48
+        : AtmosphereController.computeTargetFov(st.tension, staringAtSubstitute, viewfinderOpen);
+      const nextFov = camera.fov + (targetFov - camera.fov) * Math.min(1, dt * 4.5);
+      if (Math.abs(nextFov - camera.fov) > 0.02) {
+        camera.fov = nextFov;
+        camera.updateProjectionMatrix();
+      }
     }
 
     // Scripted smooth 3-beat shoulder-grab jumpscare sequence
@@ -1348,9 +1462,13 @@ async function bootstrap(): Promise<void> {
         }
         if (escapeHuntState.pendingResetAfterGrab) {
           escapeHuntState.pendingResetAfterGrab = false;
-          player.setSpawn(new THREE.Vector3(-3.45, 1.65, 2.6), -0.60);
-          substitute.setSighting(true, [2.4, 0, -2.9], 0, 'lunge');
-          escapeHuntState.cooldownUntil = performance.now() + 2600;
+          player.setSpawn(new THREE.Vector3(-3.35, 1.65, 2.6), 1.48);
+          chaseAI.reset(Date.now());
+          substitute.setSighting(true, [3.3, 0, -3.1], 0, 'stare');
+          substitute.faceToward(player.position.x, player.position.z);
+          escapeHuntState.cooldownUntil = now + 2200;
+          focusedTargetId = null;
+          focusedPromptText = null;
           saveStore.saveState(horrorDirector.getState());
           hud.showToast(i18n.t().investigation.toasts.blackoutReset);
         } else {
@@ -1367,10 +1485,17 @@ async function bootstrap(): Promise<void> {
         ? null
         : player.findFocusedInteractable(activeRoom.interactables);
       const nextId = focused ? focused.id : null;
-      if (nextId !== focusedTargetId) {
+      const promptText =
+        focused?.doorId === 'exit_204' && st.investigation.periodPhase === 'escape_hunt'
+          ? i18n.t().investigation.prompts.escapeClassroom
+          : focused
+            ? focused.prompt
+            : null;
+      if (nextId !== focusedTargetId || promptText !== focusedPromptText) {
         focusedTargetId = nextId;
+        focusedPromptText = promptText;
         bus.emit('interact:prompt', {
-          text: focused ? focused.prompt : null,
+          text: promptText,
           targetId: nextId,
         });
       }

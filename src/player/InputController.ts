@@ -27,6 +27,9 @@ export class InputController {
   private sensitivityMultiplier = 1.0;
   private pointerLocked = false;
   private frozen = false;
+  private dragging = false;
+  private lastDragX = 0;
+  private lastDragY = 0;
 
   constructor(canvas: HTMLCanvasElement, callbacks: InputCallbacks) {
     this.canvas = canvas;
@@ -46,7 +49,10 @@ export class InputController {
 
   setFrozen(frozen: boolean): void {
     this.frozen = frozen;
-    if (frozen) this.keys.clear();
+    if (frozen) {
+      this.keys.clear();
+      this.dragging = false;
+    }
   }
 
   isPointerLocked(): boolean {
@@ -129,15 +135,40 @@ export class InputController {
     });
 
     window.addEventListener('mousemove', (e) => {
-      if (!this.pointerLocked || this.frozen) return;
-      const sensitivity = 0.0021 * this.sensitivityMultiplier;
-      this.yaw -= e.movementX * sensitivity;
-      this.pitch = Math.max(-1.35, Math.min(1.35, this.pitch - e.movementY * sensitivity));
+      if (this.frozen) return;
+      if (this.pointerLocked) {
+        const sensitivity = 0.0021 * this.sensitivityMultiplier;
+        this.yaw -= e.movementX * sensitivity;
+        this.pitch = Math.max(-1.35, Math.min(1.35, this.pitch - e.movementY * sensitivity));
+        return;
+      }
+      if (this.dragging) {
+        const dx = e.clientX - this.lastDragX;
+        const dy = e.clientY - this.lastDragY;
+        this.lastDragX = e.clientX;
+        this.lastDragY = e.clientY;
+        const sens = 0.0042 * this.sensitivityMultiplier;
+        this.yaw -= dx * sens;
+        this.pitch = Math.max(-1.35, Math.min(1.35, this.pitch - dy * sens));
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      this.dragging = false;
+    });
+
+    window.addEventListener('blur', () => {
+      this.dragging = false;
     });
 
     this.canvas.addEventListener('mousedown', (e) => {
       if (this.frozen) return;
       if (!this.pointerLocked) {
+        if (e.button === 0) {
+          this.dragging = true;
+          this.lastDragX = e.clientX;
+          this.lastDragY = e.clientY;
+        }
         this.requestLock();
         return;
       }

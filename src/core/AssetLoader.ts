@@ -27,6 +27,7 @@ export type ModelId =
   | 'key_ring'
   | 'the_substitute'
   | 'npc_student'
+  | 'npc_student_female'
   | 'npc_teacher'
   | 'archive_terminal';
 

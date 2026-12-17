@@ -327,6 +327,10 @@ export async function buildChapter1Room(
       spawn: spawnPos,
       spawnYaw,
       lights,
+      crtCameraTarget: {
+        position: new THREE.Vector3(2.68, 1.14, -1.37),
+        lookAt: new THREE.Vector3(2.95, 1.13, -2.10),
+      },
       shotTargetZone: { id: 'reception', center: new THREE.Vector3(-0.8, 1.2, -1.0) },
       hallucinationAnchors: [
         {
@@ -663,9 +667,13 @@ export async function buildChapter1Room(
       },
       npcPlacements: [
         ...seatSpecs.map((s) => ({ npcId: s.npcId, position: s.npcPos, rotY: 0 })),
-        { npcId: 'tch_204_vance', position: [1.75, 0, -3.1], rotY: -0.25 },
+        { npcId: 'tch_204_vance', position: [1.75, 0, -2.95], rotY: Math.PI - 0.22 },
       ],
       dslrSubjects,
+      crtCameraTarget: {
+        position: new THREE.Vector3(-3.26, 1.14, -2.19),
+        lookAt: new THREE.Vector3(-3.45, 1.13, -2.95),
+      },
       hallucinationAnchors: [
         {
           id: 'r204_front_right',

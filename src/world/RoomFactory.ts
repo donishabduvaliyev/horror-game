@@ -75,6 +75,10 @@ export interface RoomBuildResult {
   readonly hallucinationAnchors?: readonly HallucinationAnchor[];
   readonly npcPlacements?: readonly RoomNpcPlacement[];
   readonly dslrSubjects?: readonly DslrSubjectTarget[];
+  readonly crtCameraTarget?: {
+    readonly position: THREE.Vector3;
+    readonly lookAt: THREE.Vector3;
+  };
   readonly breakerLed?: THREE.Mesh;
 }
 

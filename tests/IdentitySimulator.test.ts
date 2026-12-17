@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { IdentitySimulator } from '../src/characters/IdentitySimulator.ts';
 import { createDefaultInvestigationState } from '../src/core/GameState.ts';
 import { createRng, hashStringToSeed } from '../src/core/SeededRng.ts';
+import { pickFarthestHuntCorner } from '../src/investigation/EscapeHuntHelper.ts';
 
 describe('IdentitySimulator & SeededRng', () => {
   it('identifies only Oliver Hayes as the actual mimic in Period 1', () => {
@@ -82,5 +83,19 @@ describe('IdentitySimulator & SeededRng', () => {
     const seqA = [rngA(), rngA(), rngA(), rngA()];
     const seqB = [rngB(), rngB(), rngB(), rngB()];
     expect(seqA).toEqual(seqB);
+  });
+
+  it('picks a far-side hunt corner at least 4m away across Classroom 204 positions', () => {
+    const spots: Array<readonly [number, number]> = [
+      [-3.35, 2.6], // entrance
+      [-2.0, -1.13], // Oliver's desk
+      [-3.45, -2.55], // CRT Archive Terminal
+      [0.4, -2.5], // chalkboard front
+    ];
+    for (const [px, pz] of spots) {
+      const corner = pickFarthestHuntCorner(px, pz);
+      const dist = Math.hypot(px - corner[0], pz - corner[2]);
+      expect(dist).toBeGreaterThanOrEqual(4.0);
+    }
   });
 });

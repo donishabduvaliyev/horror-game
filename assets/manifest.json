@@ -196,20 +196,29 @@
     {
       "id": "npc_student",
       "outputPath": "public/assets/models/npc_student.glb",
-      "rawPath": "rigging_project/build_npcs.py",
-      "source": "rigging_project/build_npcs.py",
-      "license": "CC0-Original",
-      "maxTris": 8000,
-      "maxBytes": 900000
+      "rawPath": "assets/raw/npcs/quaternius_man.glb",
+      "source": "Quaternius (Animated Characters - Man via Poly Pizza) adapted via rigging_project/adapt_quaternius_npcs.py",
+      "license": "CC0-Quaternius",
+      "maxTris": 3200,
+      "maxBytes": 650000
+    },
+    {
+      "id": "npc_student_female",
+      "outputPath": "public/assets/models/npc_student_female.glb",
+      "rawPath": "assets/raw/npcs/quaternius_woman.glb",
+      "source": "Quaternius (Animated Characters - Woman via Poly Pizza) adapted via rigging_project/adapt_quaternius_npcs.py",
+      "license": "CC0-Quaternius",
+      "maxTris": 3200,
+      "maxBytes": 650000
     },
     {
       "id": "npc_teacher",
       "outputPath": "public/assets/models/npc_teacher.glb",
-      "rawPath": "rigging_project/build_npcs.py",
-      "source": "rigging_project/build_npcs.py",
-      "license": "CC0-Original",
-      "maxTris": 8000,
-      "maxBytes": 900000
+      "rawPath": "assets/raw/npcs/quaternius_suit.glb",
+      "source": "Quaternius (Animated Characters - Man in Suit via Poly Pizza) adapted via rigging_project/adapt_quaternius_npcs.py",
+      "license": "CC0-Quaternius",
+      "maxTris": 3200,
+      "maxBytes": 650000
     },
     {
       "id": "archive_terminal",

@@ -1,4 +1,4 @@
-/** Unified [Tab] Investigator Caseboard: Suspects & Quarantine, Evidence & Contradictions, and DSLR Photo Roll. */
+/** Physical Investigator's Manila Clipboard & Dossier ([Tab]): Suspect Index Cards, Red-Ink Contradictions, and Taped Polaroids. */
 import type { CapturedPhoto } from '../../camera-tool/PhotoAnomalySystem.ts';
 import { getLocalizedRoleLabel, PERIOD_1_CHARACTERS } from '../../characters/CharacterDatabase.ts';
 import { IdentitySimulator } from '../../characters/IdentitySimulator.ts';
@@ -7,6 +7,7 @@ import { getTranslations } from '../../i18n/I18nManager.ts';
 import type { Language } from '../../i18n/types.ts';
 import { EvidenceManager } from '../../investigation/EvidenceManager.ts';
 import { ensurePanelStyles } from './PanelStyles.ts';
+import { getCharacterPortraitUrl } from './PortraitRenderer.ts';
 
 export type CaseboardTab = 'suspects' | 'evidence' | 'photos';
 
@@ -29,7 +30,7 @@ export class CaseboardPanel {
   constructor(parent: HTMLElement) {
     ensurePanelStyles();
     this.root = document.createElement('div');
-    this.root.className = 'tla-panel-backdrop hidden';
+    this.root.className = 'tla-panel-backdrop tla-clip-backdrop hidden';
     parent.appendChild(this.root);
   }
 
@@ -63,60 +64,61 @@ export class CaseboardPanel {
     const contradictions = EvidenceManager.detectContradictions(inv.evidence, lang);
     const canQuarantine = IdentitySimulator.canSubmitQuarantine(inv);
 
-    const tabHtml = `
-      <div class="tla-cb-tabs">
-        <button class="tla-pbtn ${this.activeTab === 'suspects' ? 'active' : ''}" data-tab="suspects">${t.labels.tabSuspects}</button>
-        <button class="tla-pbtn ${this.activeTab === 'evidence' ? 'active' : ''}" data-tab="evidence">${t.labels.tabEvidence} (${inv.evidence.length})</button>
-        <button class="tla-pbtn ${this.activeTab === 'photos' ? 'active' : ''}" data-tab="photos">${t.labels.tabPhotos} (${callbacks.getPhotos().length})</button>
+    const tabsHtml = `
+      <div class="tla-manila-tabs">
+        <div class="tla-manila-tabrow">
+          <button class="tla-manila-tab ${this.activeTab === 'suspects' ? 'active' : ''}" data-tab="suspects">${this.esc(t.labels.tabSuspects)}</button>
+          <button class="tla-manila-tab ${this.activeTab === 'evidence' ? 'active' : ''}" data-tab="evidence">${this.esc(t.labels.tabEvidence)} (${inv.evidence.length})</button>
+          <button class="tla-manila-tab ${this.activeTab === 'photos' ? 'active' : ''}" data-tab="photos">${this.esc(t.labels.tabPhotos)} (${callbacks.getPhotos().length})</button>
+        </div>
+        <button id="tla-cb-close" class="tla-sheet-close">${this.esc(t.labels.closeBtn)}</button>
       </div>
     `;
 
     let bodyHtml = '';
     if (this.activeTab === 'suspects') {
-      const targetQuarantineId = Object.entries(inv.suspectMarks).find(
-        ([, m]) => m === 'quarantine',
-      )?.[0];
       bodyHtml = `
         ${
           !canQuarantine && inv.periodPhase === 'investigate'
-            ? `<div class="tla-cb-contradiction" style="background:rgba(92,76,34,0.22);border-color:#b89e69;color:#ead9ae;">${this.esc(t.labels.quarantineLockedHint)}</div>`
+            ? `<div class="tla-lock-note">${this.esc(t.labels.quarantineLockedHint)}</div>`
             : ''
         }
-        <div class="tla-cb-suspect-grid">
+        <div class="tla-dossier-grid">
           ${PERIOD_1_CHARACTERS.map((p) => {
             const st = inv.npcStates[p.id];
             const mark = inv.suspectMarks[p.id];
             const evCount = inv.evidence.filter((e) => e.subjectId === p.id).length;
             const roleLabel = getLocalizedRoleLabel(p.role, lang);
+            const mug = getCharacterPortraitUrl(p.id, false);
             return `
-              <div class="tla-cb-suspect ${st?.quarantined ? 'quarantined' : ''}">
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <b>${this.esc(p.name)}</b>
-                  <span style="font-size:10px;color:#b89e69;">${this.esc(p.code)}</span>
-                </div>
-                <div style="font-size:11px;color:#989286;">
-                  ${this.esc(roleLabel)} · Ev: <b>${evCount}</b>
-                  ${st?.quarantined ? ` · <span style="color:#e67e7e;">${t.labels.quarantinedBadge}</span>` : ''}
+              <div class="tla-dossier-card ${st?.quarantined ? 'quarantined' : ''}">
+                <div class="tla-dossier-head">
+                  ${mug ? `<img class="tla-dossier-mug" src="${mug}" alt="" />` : ''}
+                  <div style="flex:1;min-width:0;">
+                    <div style="display:flex;justify-content:space-between;gap:6px;align-items:baseline;">
+                      <b style="font-size:13px;">${this.esc(p.name)}</b>
+                      <span style="font-size:10px;color:#6e2424;font-weight:700;">${this.esc(p.code)}</span>
+                    </div>
+                    <div style="font-size:11px;color:#574b38;margin-top:2px;">
+                      ${this.esc(roleLabel)} · Ev: <b>${evCount}</b>
+                    </div>
+                    ${st?.quarantined ? `<div style="margin-top:4px;"><span class="tla-rubber-stamp">${this.esc(t.labels.quarantinedBadge)}</span></div>` : ''}
+                  </div>
                 </div>
                 <div class="tla-cb-marks">
-                  <button class="tla-pbtn ${mark === 'trusted' ? 'active' : ''}" data-mark="${p.id}:trusted" ${inv.periodPhase !== 'investigate' ? 'disabled' : ''}>${t.labels.markTrust}</button>
-                  <button class="tla-pbtn ${mark === 'suspicious' ? 'active' : ''}" data-mark="${p.id}:suspicious" ${inv.periodPhase !== 'investigate' ? 'disabled' : ''}>${t.labels.markSuspicious}</button>
-                  <button class="tla-pbtn ${mark === 'quarantine' ? 'primary' : ''}" data-mark="${p.id}:quarantine" ${inv.periodPhase !== 'investigate' ? 'disabled' : ''}>${t.labels.markQuarantine}</button>
+                  <button class="tla-paper-btn ${mark === 'trusted' ? 'active' : ''}" data-mark="${p.id}:trusted" ${inv.periodPhase !== 'investigate' ? 'disabled' : ''}>${t.labels.markTrust}</button>
+                  <button class="tla-paper-btn ${mark === 'suspicious' ? 'active' : ''}" data-mark="${p.id}:suspicious" ${inv.periodPhase !== 'investigate' ? 'disabled' : ''}>${t.labels.markSuspicious}</button>
+                  <button class="tla-paper-btn ${mark === 'quarantine' ? 'active' : ''}" data-mark="${p.id}:quarantine" ${inv.periodPhase !== 'investigate' ? 'disabled' : ''}>${t.labels.markQuarantine}</button>
                 </div>
                 ${
                   mark === 'quarantine' && inv.periodPhase === 'investigate'
-                    ? `<button class="tla-pbtn primary" data-quarantine="${p.id}" ${canQuarantine ? '' : 'disabled'}>${t.labels.quarantineBtn}</button>`
+                    ? `<button class="tla-paper-btn quarantine-act" data-quarantine="${p.id}" ${canQuarantine ? '' : 'disabled'}>${t.labels.quarantineBtn}</button>`
                     : ''
                 }
               </div>
             `;
           }).join('')}
         </div>
-        ${
-          targetQuarantineId && inv.periodPhase === 'investigate'
-            ? ''
-            : ''
-        }
       `;
     } else if (this.activeTab === 'evidence') {
       const classLabel = (c: 'verified' | 'disputed' | 'unverified'): string =>
@@ -127,29 +129,29 @@ export class CaseboardPanel {
             : t.labels.classificationUnverified;
 
       bodyHtml = `
-        <div style="font-size:11px;letter-spacing:0.1em;color:#b89e69;margin-bottom:8px;">${t.labels.contradictionsHeader} (${contradictions.length})</div>
+        <div style="font-size:11px;letter-spacing:0.08em;color:#7c1e1e;font-weight:700;margin-bottom:8px;">
+          ${t.labels.contradictionsHeader} (${contradictions.length})
+        </div>
         ${
           contradictions.length === 0
-            ? `<div class="tla-cb-ev" style="color:#989286;">${this.esc(t.labels.noContradictionsYet)}</div>`
-            : contradictions
-                .map((c) => `<div class="tla-cb-contradiction">${this.esc(c.summary)}</div>`)
-                .join('')
+            ? `<div class="tla-paper-ev" style="color:#665840;font-style:italic;">${this.esc(t.labels.noContradictionsYet)}</div>`
+            : contradictions.map((c) => `<div class="tla-red-note"><b>!</b> ${this.esc(c.summary)}</div>`).join('')
         }
+        <div style="font-size:11px;letter-spacing:0.08em;color:#3d3221;font-weight:700;margin:14px 0 6px;">
+          ${t.labels.tabEvidence} (${inv.evidence.length})
+        </div>
         ${
           inv.evidence.length === 0
-            ? `<div class="tla-cb-ev" style="color:#989286;">${this.esc(t.labels.noEvidenceYet)}</div>`
+            ? `<div class="tla-paper-ev" style="color:#665840;font-style:italic;">${this.esc(t.labels.noEvidenceYet)}</div>`
             : inv.evidence
-                .slice()
-                .reverse()
                 .map(
-                  (ev) => `
-                  <div class="tla-cb-ev">
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
-                      <b>${this.esc(ev.title)}</b>
-                      <span class="tla-badge ${ev.classification}">${this.esc(classLabel(ev.classification))}</span>
+                  (e) => `
+                  <div class="tla-paper-ev">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                      <b>${this.esc(e.title)}</b>
+                      <span class="tla-rubber-stamp ${e.classification}">${classLabel(e.classification)}</span>
                     </div>
-                    <div style="color:#cfc8b8;">${this.esc(ev.detail)}</div>
-                    ${ev.photoDataUrl ? `<img src="${ev.photoDataUrl}" style="margin-top:8px;max-height:110px;border:1px solid #40444a;" alt="" />` : ''}
+                    <div style="color:#453928;margin-top:3px;">${this.esc(e.detail)}</div>
                   </div>
                 `,
                 )
@@ -161,27 +163,27 @@ export class CaseboardPanel {
       const photos = callbacks.getPhotos();
       const clues = callbacks.getHiddenCluesCount();
       bodyHtml = `
-        <div style="font-size:11px;color:#b89e69;margin-bottom:10px;">
+        <div style="font-size:11px;color:#6e2424;font-weight:700;margin-bottom:8px;">
           ${this.esc(full.gallery.hiddenCluesBadge(clues))}
         </div>
-        <div class="tla-shotlist">
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;margin-bottom:12px;">
           ${shotList
             .map(
               (s) =>
-                `<div class="tla-shot-item ${s.done ? 'done' : ''}">${s.done ? '[x]' : '[ ]'} ${this.esc(s.label)}</div>`,
+                `<div style="font-size:11px;padding:4px 8px;border:1px solid #b5a37b;background:${s.done ? '#e3ead8' : '#f6efe0'};color:${s.done ? '#235230' : '#4a3f2d'};">${s.done ? '[x]' : '[ ]'} ${this.esc(s.label)}</div>`,
             )
             .join('')}
         </div>
-        <div class="tla-photo-grid">
+        <div class="tla-polaroid-grid">
           ${
             photos.length === 0
-              ? `<div style="grid-column:1/-1;color:#989286;font-size:12px;">${this.esc(full.gallery.emptyMsg)}</div>`
+              ? `<div style="grid-column:1/-1;color:#665840;font-size:12px;font-style:italic;">${this.esc(full.gallery.emptyMsg)}</div>`
               : photos
                   .map(
                     (p) => `
-                    <div class="tla-photo-card" data-pid="${this.esc(p.id)}">
+                    <div class="tla-polaroid" data-pid="${this.esc(p.id)}">
                       <img src="${p.primaryDataUrl}" alt="${this.esc(p.label)}" />
-                      <div class="tla-photo-cap">${this.esc(p.label)}</div>
+                      <div class="tla-polaroid-cap">${this.esc(p.label)}</div>
                     </div>
                   `,
                   )
@@ -190,24 +192,28 @@ export class CaseboardPanel {
         </div>
         ${
           this.selectedPhotoUrl
-            ? `<div class="tla-photo-preview"><img src="${this.selectedPhotoUrl}" alt="" />${
-                this.selectedPhotoCaption
-                  ? `<div class="tla-photo-note">${this.esc(this.selectedPhotoCaption)}</div>`
-                  : ''
-              }</div>`
+            ? `<div style="margin-top:16px;padding:12px;background:#252019;color:#efe6cf;border:1px solid #6e5e44;">
+                <img src="${this.selectedPhotoUrl}" alt="" style="max-width:100%;max-height:280px;display:block;margin:0 auto 8px;border:4px solid #f7f4eb;" />
+                ${this.selectedPhotoCaption ? `<div style="font-size:12px;font-style:italic;text-align:center;color:#e3c083;">${this.esc(this.selectedPhotoCaption)}</div>` : ''}
+              </div>`
             : ''
         }
       `;
     }
 
     this.root.innerHTML = `
-      <div class="tla-panel-card">
-        <div class="tla-panel-hdr">
-          <div class="tla-panel-title">${this.esc(t.labels.caseboardTitle)}</div>
-          <button id="tla-cb-close" class="tla-pbtn">${t.labels.closeBtn}</button>
+      <div class="tla-clipboard">
+        <div class="tla-clipboard-clip">
+          <div class="tla-clipboard-rivet"></div>
+          <div class="tla-clipboard-rivet"></div>
         </div>
-        ${tabHtml}
-        ${bodyHtml}
+        ${tabsHtml}
+        <div class="tla-manila-sheet">
+          <div class="tla-sheet-hdr">
+            <div class="tla-sheet-title">${this.esc(t.labels.caseboardTitle)}</div>
+          </div>
+          ${bodyHtml}
+        </div>
       </div>
     `;
 
