@@ -1,0 +1,487 @@
+{
+  "source_glb": "/Users/a1/Desktop/horror-game/assets/custom/the_substitute_raw.glb",
+  "source_size_bytes": 51481996,
+  "render_engine": "BLENDER_EEVEE",
+  "existing_armatures": [],
+  "scene_objects": [
+    {
+      "name": "Node_0",
+      "type": "EMPTY",
+      "parent": null,
+      "location": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_euler_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "tripo_node_db9efaa8-9c1c-45e7-97f8-06426311dec2",
+      "type": "MESH",
+      "parent": "Node_0",
+      "location": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rotation_euler_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ],
+  "world_bounds_min": [
+    -0.1075,
+    -0.3821,
+    -0.5
+  ],
+  "world_bounds_max": [
+    0.1075,
+    0.3821,
+    0.5
+  ],
+  "world_dimensions_m": [
+    0.215,
+    0.7641,
+    1.0
+  ],
+  "meshes": [
+    {
+      "name": "tripo_node_db9efaa8-9c1c-45e7-97f8-06426311dec2",
+      "vertices": 768916,
+      "edges": 2259178,
+      "faces": 1490452,
+      "triangles": 1490452,
+      "tris_faces": 1490452,
+      "quad_faces": 0,
+      "ngon_faces": 0,
+      "zero_area_faces": 0,
+      "loose_vertices": 0,
+      "loose_edges": 0,
+      "boundary_edges": 47000,
+      "non_manifold_edges": 0,
+      "non_manifold_vertices": 0,
+      "coincident_seam_verts_0_1mm": 23722,
+      "island_count": 190,
+      "largest_islands": [
+        {
+          "verts": 21008,
+          "z_min": -0.3959,
+          "z_max": -0.2431
+        },
+        {
+          "verts": 18069,
+          "z_min": -0.2347,
+          "z_max": -0.1029
+        },
+        {
+          "verts": 17800,
+          "z_min": 0.0877,
+          "z_max": 0.2538
+        },
+        {
+          "verts": 17592,
+          "z_min": 0.3508,
+          "z_max": 0.4994
+        },
+        {
+          "verts": 15577,
+          "z_min": -0.002,
+          "z_max": 0.2272
+        },
+        {
+          "verts": 14792,
+          "z_min": -0.1289,
+          "z_max": 0.0014
+        },
+        {
+          "verts": 13924,
+          "z_min": -0.0898,
+          "z_max": 0.001
+        },
+        {
+          "verts": 13516,
+          "z_min": -0.0026,
+          "z_max": 0.1224
+        },
+        {
+          "verts": 13288,
+          "z_min": 0.243,
+          "z_max": 0.3285
+        },
+        {
+          "verts": 13162,
+          "z_min": 0.3576,
+          "z_max": 0.5
+        }
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "shape_keys": [],
+      "vertex_groups": []
+    }
+  ],
+  "materials": [
+    {
+      "name": "tripo_material_db9efaa8-9c1c-45e7-97f8-06426311dec2",
+      "has_node_tree": true,
+      "textures": [
+        {
+          "image_name": "Image_1",
+          "size": [
+            4096,
+            4096
+          ],
+          "channels": 4,
+          "colorspace": "sRGB",
+          "packed": true,
+          "links": [
+            "Color->Principled BSDF.Base Color"
+          ]
+        },
+        {
+          "image_name": "Image_0",
+          "size": [
+            4096,
+            4096
+          ],
+          "channels": 4,
+          "colorspace": "Non-Color",
+          "packed": true,
+          "links": [
+            "Color->Separate Color.Color"
+          ]
+        },
+        {
+          "image_name": "Image_2",
+          "size": [
+            4096,
+            4096
+          ],
+          "channels": 4,
+          "colorspace": "Non-Color",
+          "packed": true,
+          "links": [
+            "Color->Normal Map.Color"
+          ]
+        }
+      ]
+    }
+  ],
+  "anatomy": {
+    "facing_estimate_from_feet": "+X",
+    "crotch_centerline_verts_25_45pct": 9692,
+    "leg_gap_y_12_30pct_m": 0.0618,
+    "left_outer_arm_hand_verts": 35465,
+    "right_outer_arm_hand_verts": 35929,
+    "bands": [
+      {
+        "z_pct": "0-5%",
+        "verts": 44209,
+        "width_x": 0.164,
+        "depth_y": 0.285,
+        "x_range": [
+          -0.073,
+          0.092
+        ],
+        "y_range": [
+          -0.143,
+          0.143
+        ]
+      },
+      {
+        "z_pct": "5-10%",
+        "verts": 18827,
+        "width_x": 0.077,
+        "depth_y": 0.234,
+        "x_range": [
+          -0.075,
+          0.002
+        ],
+        "y_range": [
+          -0.117,
+          0.117
+        ]
+      },
+      {
+        "z_pct": "10-15%",
+        "verts": 15860,
+        "width_x": 0.067,
+        "depth_y": 0.233,
+        "x_range": [
+          -0.075,
+          -0.008
+        ],
+        "y_range": [
+          -0.117,
+          0.116
+        ]
+      },
+      {
+        "z_pct": "15-20%",
+        "verts": 12832,
+        "width_x": 0.078,
+        "depth_y": 0.228,
+        "x_range": [
+          -0.074,
+          0.003
+        ],
+        "y_range": [
+          -0.114,
+          0.114
+        ]
+      },
+      {
+        "z_pct": "20-25%",
+        "verts": 19495,
+        "width_x": 0.09,
+        "depth_y": 0.225,
+        "x_range": [
+          -0.072,
+          0.019
+        ],
+        "y_range": [
+          -0.113,
+          0.112
+        ]
+      },
+      {
+        "z_pct": "25-30%",
+        "verts": 18975,
+        "width_x": 0.082,
+        "depth_y": 0.212,
+        "x_range": [
+          -0.054,
+          0.028
+        ],
+        "y_range": [
+          -0.106,
+          0.106
+        ]
+      },
+      {
+        "z_pct": "30-35%",
+        "verts": 17382,
+        "width_x": 0.139,
+        "depth_y": 0.711,
+        "x_range": [
+          -0.055,
+          0.085
+        ],
+        "y_range": [
+          -0.356,
+          0.355
+        ]
+      },
+      {
+        "z_pct": "35-40%",
+        "verts": 65013,
+        "width_x": 0.203,
+        "depth_y": 0.764,
+        "x_range": [
+          -0.108,
+          0.096
+        ],
+        "y_range": [
+          -0.382,
+          0.382
+        ]
+      },
+      {
+        "z_pct": "40-45%",
+        "verts": 73863,
+        "width_x": 0.211,
+        "depth_y": 0.754,
+        "x_range": [
+          -0.103,
+          0.108
+        ],
+        "y_range": [
+          -0.377,
+          0.377
+        ]
+      },
+      {
+        "z_pct": "45-50%",
+        "verts": 74905,
+        "width_x": 0.205,
+        "depth_y": 0.752,
+        "x_range": [
+          -0.1,
+          0.105
+        ],
+        "y_range": [
+          -0.376,
+          0.376
+        ]
+      },
+      {
+        "z_pct": "50-55%",
+        "verts": 72256,
+        "width_x": 0.191,
+        "depth_y": 0.615,
+        "x_range": [
+          -0.107,
+          0.084
+        ],
+        "y_range": [
+          -0.308,
+          0.307
+        ]
+      },
+      {
+        "z_pct": "55-60%",
+        "verts": 58763,
+        "width_x": 0.181,
+        "depth_y": 0.536,
+        "x_range": [
+          -0.099,
+          0.082
+        ],
+        "y_range": [
+          -0.268,
+          0.268
+        ]
+      },
+      {
+        "z_pct": "60-65%",
+        "verts": 68978,
+        "width_x": 0.18,
+        "depth_y": 0.469,
+        "x_range": [
+          -0.099,
+          0.081
+        ],
+        "y_range": [
+          -0.235,
+          0.234
+        ]
+      },
+      {
+        "z_pct": "65-70%",
+        "verts": 56832,
+        "width_x": 0.182,
+        "depth_y": 0.403,
+        "x_range": [
+          -0.101,
+          0.081
+        ],
+        "y_range": [
+          -0.202,
+          0.202
+        ]
+      },
+      {
+        "z_pct": "70-75%",
+        "verts": 35970,
+        "width_x": 0.176,
+        "depth_y": 0.332,
+        "x_range": [
+          -0.101,
+          0.075
+        ],
+        "y_range": [
+          -0.165,
+          0.166
+        ]
+      },
+      {
+        "z_pct": "75-80%",
+        "verts": 36083,
+        "width_x": 0.154,
+        "depth_y": 0.289,
+        "x_range": [
+          -0.099,
+          0.056
+        ],
+        "y_range": [
+          -0.145,
+          0.145
+        ]
+      },
+      {
+        "z_pct": "80-85%",
+        "verts": 30089,
+        "width_x": 0.163,
+        "depth_y": 0.238,
+        "x_range": [
+          -0.084,
+          0.079
+        ],
+        "y_range": [
+          -0.119,
+          0.119
+        ]
+      },
+      {
+        "z_pct": "85-90%",
+        "verts": 20582,
+        "width_x": 0.162,
+        "depth_y": 0.077,
+        "x_range": [
+          -0.06,
+          0.101
+        ],
+        "y_range": [
+          -0.039,
+          0.038
+        ]
+      },
+      {
+        "z_pct": "90-95%",
+        "verts": 15862,
+        "width_x": 0.154,
+        "depth_y": 0.102,
+        "x_range": [
+          -0.052,
+          0.102
+        ],
+        "y_range": [
+          -0.051,
+          0.051
+        ]
+      },
+      {
+        "z_pct": "95-100%",
+        "verts": 12140,
+        "width_x": 0.139,
+        "depth_y": 0.101,
+        "x_range": [
+          -0.051,
+          0.088
+        ],
+        "y_range": [
+          -0.051,
+          0.05
+        ]
+      }
+    ]
+  },
+  "renders": [
+    "/Users/a1/Desktop/horror-game/rigging_project/renders/stage1_inspect/01_front.png",
+    "/Users/a1/Desktop/horror-game/rigging_project/renders/stage1_inspect/02_side_right.png",
+    "/Users/a1/Desktop/horror-game/rigging_project/renders/stage1_inspect/03_three_quarter.png",
+    "/Users/a1/Desktop/horror-game/rigging_project/renders/stage1_inspect/04_back.png",
+    "/Users/a1/Desktop/horror-game/rigging_project/renders/stage1_inspect/05_closeup_head.png",
+    "/Users/a1/Desktop/horror-game/rigging_project/renders/stage1_inspect/06_closeup_hand_right.png",
+    "/Users/a1/Desktop/horror-game/rigging_project/renders/stage1_inspect/07_closeup_hand_left.png",
+    "/Users/a1/Desktop/horror-game/rigging_project/renders/stage1_inspect/08_closeup_feet.png"
+  ]
+}

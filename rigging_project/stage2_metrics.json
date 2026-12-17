@@ -1,0 +1,85 @@
+{
+  "normalized_dimensions_original": [
+    1.6046,
+    0.4516,
+    2.1
+  ],
+  "normalized_dimensions_optimized": [
+    1.6046,
+    0.4521,
+    2.0999
+  ],
+  "original_mesh": {
+    "vertices": 768916,
+    "edges": 2259178,
+    "faces": 1490452,
+    "triangles": 1490452,
+    "loose_vertices": 0,
+    "loose_edges": 0,
+    "boundary_edges": 47000,
+    "non_manifold_edges": 0,
+    "non_manifold_vertices": 0,
+    "island_count": 190,
+    "top_islands": [
+      21008,
+      18069,
+      17800,
+      17592,
+      15577,
+      14792,
+      13924,
+      13516
+    ]
+  },
+  "after_seam_weld": {
+    "vertices": 745017,
+    "edges": 2235057,
+    "faces": 1490038,
+    "triangles": 1490038,
+    "loose_vertices": 0,
+    "loose_edges": 0,
+    "boundary_edges": 0,
+    "non_manifold_edges": 0,
+    "non_manifold_vertices": 0,
+    "island_count": 1,
+    "top_islands": [
+      745017
+    ]
+  },
+  "weld_report": {
+    "verts_before_weld": 768916,
+    "verts_after_weld": 745017,
+    "seam_verts_welded": 23899,
+    "removed_debris_islands": []
+  },
+  "cleanup_report": {
+    "removed_fin_faces": 0,
+    "removed_loose_verts": 0
+  },
+  "optimized_mesh": {
+    "vertices": 35998,
+    "edges": 107991,
+    "faces": 71991,
+    "triangles": 72000,
+    "loose_vertices": 0,
+    "loose_edges": 0,
+    "boundary_edges": 0,
+    "non_manifold_edges": 0,
+    "non_manifold_vertices": 0,
+    "island_count": 1,
+    "top_islands": [
+      35998
+    ]
+  },
+  "decimate_ratio_used": 0.48321,
+  "renders": [
+    "/Users/a1/Desktop/horror-game/rigging_project/renders/stage2_optimize/01_compare_front.png",
+    "/Users/a1/Desktop/horror-game/rigging_project/renders/stage2_optimize/02_compare_3q.png",
+    "/Users/a1/Desktop/horror-game/rigging_project/renders/stage2_optimize/03_compare_side.png",
+    "/Users/a1/Desktop/horror-game/rigging_project/renders/stage2_optimize/04_compare_head.png",
+    "/Users/a1/Desktop/horror-game/rigging_project/renders/stage2_optimize/05_compare_hand_right.png",
+    "/Users/a1/Desktop/horror-game/rigging_project/renders/stage2_optimize/06_compare_feet.png"
+  ],
+  "blend_file": "/Users/a1/Desktop/horror-game/rigging_project/substitute_stage2_optimized.blend",
+  "blend_size_bytes": 78051444
+}

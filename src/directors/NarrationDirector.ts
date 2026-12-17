@@ -11,6 +11,7 @@ export interface NarrationLineSpec {
   readonly stage: NarrationStage;
   readonly text: string;
   readonly durationMs: number;
+  readonly durationMsUz?: number;
   readonly binauralPan?: number;
   readonly dualVoiceEcho?: boolean;
   readonly priority?: boolean;
@@ -22,6 +23,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     stage: 1,
     text: 'Just a routine survey before sunrise, Daniel. Keys and camera are on the desk—nothing to hurry for.',
     durationMs: 7800,
+    durationMsUz: 9400,
     binauralPan: 0,
   },
   nar_02_gate: {
@@ -29,6 +31,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     stage: 1,
     text: 'Alderbrook closed November fourteenth, nineteen ninety-four. Look close—someone left a second-floor light burning for you.',
     durationMs: 9700,
+    durationMsUz: 12000,
     binauralPan: 0,
   },
   nar_03_reception: {
@@ -36,6 +39,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     stage: 1,
     text: 'Twenty desks on the charter, yet they kept buying chalk after closing day. Check the ledger if you want, then head down the main corridor.',
     durationMs: 8800,
+    durationMsUz: 11600,
     binauralPan: -0.08,
   },
   nar_04_corridor_first: {
@@ -43,6 +47,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     stage: 1,
     text: 'Straight ahead to Classroom two-zero-four. Notice how warm the air still feels—as if the bell only rang a minute ago.',
     durationMs: 9300,
+    durationMsUz: 12400,
     binauralPan: 0.1,
   },
   nar_05_room204_entry: {
@@ -50,6 +55,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     stage: 2,
     text: 'Count the desks before you raise your lens, Daniel. Twenty for the roll… tell me if you notice why there is one spare chair.',
     durationMs: 8800,
+    durationMsUz: 11500,
     binauralPan: -0.18,
   },
   nar_06_chair_anomaly: {
@@ -57,6 +63,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     stage: 2,
     text: 'You turned around and it was gone. Still sure your camera is only showing things inside the room?',
     durationMs: 8300,
+    durationMsUz: 11800,
     binauralPan: 0.25,
     priority: true,
   },
@@ -65,6 +72,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     stage: 2,
     text: 'Funny how hallways stretch when you look away. Two-zero-five and two-zero-six were not locked yesterday—go see who sits there.',
     durationMs: 10000,
+    durationMsUz: 13200,
     binauralPan: -0.22,
   },
   nar_08_hesitation: {
@@ -72,6 +80,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     stage: 2,
     text: 'Why did you stop walking? We can both hear the footsteps behind that door… unless you would rather stay here in the dark.',
     durationMs: 8500,
+    durationMsUz: 11000,
     binauralPan: 0.35,
   },
   nar_09_room205_peek: {
@@ -79,6 +88,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     stage: 2,
     text: 'Relax—that was only your reflection in the observation glass. Did it take a little too long to step out of frame?',
     durationMs: 9500,
+    durationMsUz: 11600,
     binauralPan: -0.35,
     priority: true,
   },
@@ -87,6 +97,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     stage: 3,
     text: 'You have enough photographs for Halcyon. Turn back toward Reception right now—the front courtyard doors are open. I promise.',
     durationMs: 9300,
+    durationMsUz: 10300,
     binauralPan: -0.45,
     dualVoiceEcho: true,
   },
@@ -95,6 +106,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     stage: 3,
     text: 'Oh, Daniel… you really believed the street was still outside that glass. Why did you think anyone leaves before the bell?',
     durationMs: 10300,
+    durationMsUz: 13700,
     binauralPan: 0.5,
     dualVoiceEcho: true,
     priority: true,
@@ -104,6 +116,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     stage: 3,
     text: 'North if it looks normal, south when it lies—read carefully. Three right turns to wake up… though I so enjoy watching you circle.',
     durationMs: 11800,
+    durationMsUz: 15200,
     binauralPan: -0.5,
     dualVoiceEcho: true,
   },
@@ -112,6 +125,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     stage: 3,
     text: 'Wrong door. Did you forget what you saw five steps ago, or are you starting to remember why you came back here every night?',
     durationMs: 9600,
+    durationMsUz: 11200,
     binauralPan: 0.55,
     dualVoiceEcho: true,
     priority: true,
@@ -121,6 +135,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     stage: 4,
     text: "Don't turn around, Daniel… I'm standing right behind you. Just stand still and let me mark you present.",
     durationMs: 9600,
+    durationMsUz: 11600,
     binauralPan: -0.78,
     dualVoiceEcho: true,
     priority: true,
@@ -130,6 +145,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     stage: 4,
     text: 'Twenty-one desks waiting in the dark. Look at your jacket cuff, Daniel—white chalk dust. I never had to look far to find you.',
     durationMs: 10400,
+    durationMsUz: 14400,
     binauralPan: 0.2,
     dualVoiceEcho: true,
     priority: true,
@@ -139,6 +155,7 @@ export const NARRATION_LINES: Readonly<Record<string, NarrationLineSpec>> = {
     stage: 4,
     text: 'There is the ledger. Cross your own name out and walk into the rain… or take seat twenty-one and stop pretending you ever went home.',
     durationMs: 11000,
+    durationMsUz: 13100,
     binauralPan: -0.25,
     dualVoiceEcho: true,
     priority: true,
@@ -175,6 +192,8 @@ export class NarrationDirector {
 
     const lang = this.getLanguage();
     const localizedText = getTranslations(lang).narration[spec.id] ?? spec.text;
+    const durationMs =
+      lang === 'uz' ? (spec.durationMsUz ?? spec.durationMs) : spec.durationMs;
     const audioUrl =
       lang === 'uz'
         ? `/assets/audio/narration/uz/${spec.id}`
@@ -187,7 +206,7 @@ export class NarrationDirector {
       text: localizedText,
       stage: spec.stage,
       audioUrl,
-      durationMs: spec.durationMs,
+      durationMs,
       binauralPan: spec.binauralPan,
       dualVoiceEcho: spec.dualVoiceEcho,
     });

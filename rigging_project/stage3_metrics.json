@@ -1,0 +1,967 @@
+{
+  "blend_file": "/Users/a1/Desktop/horror-game/rigging_project/substitute_stage3_rigged.blend",
+  "probe_summary": {
+    "total_bones": 52,
+    "bone_names": [
+      "Pelvis",
+      "Spine",
+      "Chest",
+      "UpperChest",
+      "Neck",
+      "Head",
+      "Clavicle.L",
+      "UpperArm.L",
+      "Forearm.L",
+      "Hand.L",
+      "Thumb_01.L",
+      "Thumb_02.L",
+      "Thumb_03.L",
+      "Index_01.L",
+      "Index_02.L",
+      "Index_03.L",
+      "Middle_01.L",
+      "Middle_02.L",
+      "Middle_03.L",
+      "Ring_01.L",
+      "Ring_02.L",
+      "Ring_03.L",
+      "Pinky_01.L",
+      "Pinky_02.L",
+      "Pinky_03.L",
+      "Clavicle.R",
+      "UpperArm.R",
+      "Forearm.R",
+      "Hand.R",
+      "Thumb_01.R",
+      "Thumb_02.R",
+      "Thumb_03.R",
+      "Index_01.R",
+      "Index_02.R",
+      "Index_03.R",
+      "Middle_01.R",
+      "Middle_02.R",
+      "Middle_03.R",
+      "Ring_01.R",
+      "Ring_02.R",
+      "Ring_03.R",
+      "Pinky_01.R",
+      "Pinky_02.R",
+      "Pinky_03.R",
+      "Thigh.L",
+      "Shin.L",
+      "Foot.L",
+      "Toe.L",
+      "Thigh.R",
+      "Shin.R",
+      "Foot.R",
+      "Toe.R"
+    ],
+    "left_fingers_detected": [
+      "Index",
+      "Middle",
+      "Pinky",
+      "Ring",
+      "Thumb"
+    ],
+    "right_fingers_detected": [
+      "Index",
+      "Middle",
+      "Pinky",
+      "Ring",
+      "Thumb"
+    ],
+    "left_finger_vert_counts": {
+      "Thumb": 255,
+      "Index": 313,
+      "Middle": 488,
+      "Ring": 432,
+      "Pinky": 317
+    },
+    "right_finger_vert_counts": {
+      "Thumb": 167,
+      "Index": 193,
+      "Middle": 359,
+      "Ring": 344,
+      "Pinky": 187
+    },
+    "arm_l": {
+      "shoulder": [
+        0.2126,
+        0.0515,
+        1.5799
+      ],
+      "elbow": [
+        0.3698,
+        0.034,
+        1.2582
+      ],
+      "wrist": [
+        0.6251,
+        -0.0637,
+        1.0094
+      ],
+      "hand_tip": [
+        0.6763,
+        -0.0999,
+        0.9521
+      ]
+    },
+    "arm_r": {
+      "shoulder": [
+        -0.2129,
+        0.0453,
+        1.5781
+      ],
+      "elbow": [
+        -0.3682,
+        0.0311,
+        1.2428
+      ],
+      "wrist": [
+        -0.6415,
+        -0.0817,
+        0.9918
+      ],
+      "hand_tip": [
+        -0.682,
+        -0.1029,
+        0.9229
+      ]
+    }
+  },
+  "weight_report": {
+    "coat_arm_bleed_zeroed": 12477,
+    "side_bleed_zeroed": 5088,
+    "finger_bleed_zeroed": 0,
+    "remaining_coat_arm_bleed": 0,
+    "unweighted_vertices": 0,
+    "max_influences_per_vertex": 4
+  },
+  "hierarchy": [
+    {
+      "name": "Pelvis",
+      "depth": 0,
+      "head": [
+        0.0,
+        0.0715,
+        1.0099
+      ],
+      "tail": [
+        0.0,
+        0.0424,
+        1.1299
+      ],
+      "children": [
+        {
+          "name": "Spine",
+          "depth": 1,
+          "head": [
+            0.0,
+            0.0424,
+            1.1299
+          ],
+          "tail": [
+            0.0,
+            -0.0496,
+            1.3091
+          ],
+          "children": [
+            {
+              "name": "Chest",
+              "depth": 2,
+              "head": [
+                0.0,
+                -0.0496,
+                1.3091
+              ],
+              "tail": [
+                0.0,
+                -0.0567,
+                1.4674
+              ],
+              "children": [
+                {
+                  "name": "UpperChest",
+                  "depth": 3,
+                  "head": [
+                    0.0,
+                    -0.0567,
+                    1.4674
+                  ],
+                  "tail": [
+                    0.0,
+                    -0.0043,
+                    1.6392
+                  ],
+                  "children": [
+                    {
+                      "name": "Neck",
+                      "depth": 4,
+                      "head": [
+                        0.0,
+                        -0.0043,
+                        1.6392
+                      ],
+                      "tail": [
+                        0.0,
+                        -0.0347,
+                        1.756
+                      ],
+                      "children": [
+                        {
+                          "name": "Head",
+                          "depth": 5,
+                          "head": [
+                            0.0,
+                            -0.0347,
+                            1.756
+                          ],
+                          "tail": [
+                            0.0,
+                            -0.0347,
+                            2.0412
+                          ],
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Clavicle.L",
+                      "depth": 4,
+                      "head": [
+                        0.04,
+                        -0.0531,
+                        1.5447
+                      ],
+                      "tail": [
+                        0.2126,
+                        0.0515,
+                        1.5799
+                      ],
+                      "children": [
+                        {
+                          "name": "UpperArm.L",
+                          "depth": 5,
+                          "head": [
+                            0.2126,
+                            0.0515,
+                            1.5799
+                          ],
+                          "tail": [
+                            0.3698,
+                            0.034,
+                            1.2582
+                          ],
+                          "children": [
+                            {
+                              "name": "Forearm.L",
+                              "depth": 6,
+                              "head": [
+                                0.3698,
+                                0.034,
+                                1.2582
+                              ],
+                              "tail": [
+                                0.6251,
+                                -0.0637,
+                                1.0094
+                              ],
+                              "children": [
+                                {
+                                  "name": "Hand.L",
+                                  "depth": 7,
+                                  "head": [
+                                    0.6251,
+                                    -0.0637,
+                                    1.0094
+                                  ],
+                                  "tail": [
+                                    0.6763,
+                                    -0.0999,
+                                    0.9521
+                                  ],
+                                  "children": [
+                                    {
+                                      "name": "Thumb_01.L",
+                                      "depth": 8,
+                                      "head": [
+                                        0.6858,
+                                        -0.1282,
+                                        0.9816
+                                      ],
+                                      "tail": [
+                                        0.7282,
+                                        -0.1813,
+                                        0.9777
+                                      ],
+                                      "children": [
+                                        {
+                                          "name": "Thumb_02.L",
+                                          "depth": 9,
+                                          "head": [
+                                            0.7282,
+                                            -0.1813,
+                                            0.9777
+                                          ],
+                                          "tail": [
+                                            0.7642,
+                                            -0.1947,
+                                            0.9647
+                                          ],
+                                          "children": [
+                                            {
+                                              "name": "Thumb_03.L",
+                                              "depth": 10,
+                                              "head": [
+                                                0.7642,
+                                                -0.1947,
+                                                0.9647
+                                              ],
+                                              "tail": [
+                                                0.7882,
+                                                -0.2226,
+                                                0.9375
+                                              ],
+                                              "children": []
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "name": "Index_01.L",
+                                      "depth": 8,
+                                      "head": [
+                                        0.7743,
+                                        -0.1412,
+                                        0.8512
+                                      ],
+                                      "tail": [
+                                        0.7809,
+                                        -0.1515,
+                                        0.8109
+                                      ],
+                                      "children": [
+                                        {
+                                          "name": "Index_02.L",
+                                          "depth": 9,
+                                          "head": [
+                                            0.7809,
+                                            -0.1515,
+                                            0.8109
+                                          ],
+                                          "tail": [
+                                            0.7936,
+                                            -0.164,
+                                            0.7805
+                                          ],
+                                          "children": [
+                                            {
+                                              "name": "Index_03.L",
+                                              "depth": 10,
+                                              "head": [
+                                                0.7936,
+                                                -0.164,
+                                                0.7805
+                                              ],
+                                              "tail": [
+                                                0.7898,
+                                                -0.1864,
+                                                0.7525
+                                              ],
+                                              "children": []
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "name": "Middle_01.L",
+                                      "depth": 8,
+                                      "head": [
+                                        0.7243,
+                                        -0.101,
+                                        0.85
+                                      ],
+                                      "tail": [
+                                        0.7279,
+                                        -0.1181,
+                                        0.7874
+                                      ],
+                                      "children": [
+                                        {
+                                          "name": "Middle_02.L",
+                                          "depth": 9,
+                                          "head": [
+                                            0.7279,
+                                            -0.1181,
+                                            0.7874
+                                          ],
+                                          "tail": [
+                                            0.7332,
+                                            -0.1401,
+                                            0.7423
+                                          ],
+                                          "children": [
+                                            {
+                                              "name": "Middle_03.L",
+                                              "depth": 10,
+                                              "head": [
+                                                0.7332,
+                                                -0.1401,
+                                                0.7423
+                                              ],
+                                              "tail": [
+                                                0.7281,
+                                                -0.1693,
+                                                0.7015
+                                              ],
+                                              "children": []
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "name": "Ring_01.L",
+                                      "depth": 8,
+                                      "head": [
+                                        0.6773,
+                                        -0.0841,
+                                        0.8447
+                                      ],
+                                      "tail": [
+                                        0.6706,
+                                        -0.0994,
+                                        0.7905
+                                      ],
+                                      "children": [
+                                        {
+                                          "name": "Ring_02.L",
+                                          "depth": 9,
+                                          "head": [
+                                            0.6706,
+                                            -0.0994,
+                                            0.7905
+                                          ],
+                                          "tail": [
+                                            0.6639,
+                                            -0.1201,
+                                            0.7492
+                                          ],
+                                          "children": [
+                                            {
+                                              "name": "Ring_03.L",
+                                              "depth": 10,
+                                              "head": [
+                                                0.6639,
+                                                -0.1201,
+                                                0.7492
+                                              ],
+                                              "tail": [
+                                                0.6534,
+                                                -0.1491,
+                                                0.7171
+                                              ],
+                                              "children": []
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "name": "Pinky_01.L",
+                                      "depth": 8,
+                                      "head": [
+                                        0.6216,
+                                        -0.0733,
+                                        0.8501
+                                      ],
+                                      "tail": [
+                                        0.6131,
+                                        -0.0851,
+                                        0.811
+                                      ],
+                                      "children": [
+                                        {
+                                          "name": "Pinky_02.L",
+                                          "depth": 9,
+                                          "head": [
+                                            0.6131,
+                                            -0.0851,
+                                            0.811
+                                          ],
+                                          "tail": [
+                                            0.5999,
+                                            -0.0978,
+                                            0.7825
+                                          ],
+                                          "children": [
+                                            {
+                                              "name": "Pinky_03.L",
+                                              "depth": 10,
+                                              "head": [
+                                                0.5999,
+                                                -0.0978,
+                                                0.7825
+                                              ],
+                                              "tail": [
+                                                0.5907,
+                                                -0.118,
+                                                0.7609
+                                              ],
+                                              "children": []
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "Clavicle.R",
+                      "depth": 4,
+                      "head": [
+                        -0.04,
+                        -0.0531,
+                        1.5447
+                      ],
+                      "tail": [
+                        -0.2129,
+                        0.0453,
+                        1.5781
+                      ],
+                      "children": [
+                        {
+                          "name": "UpperArm.R",
+                          "depth": 5,
+                          "head": [
+                            -0.2129,
+                            0.0453,
+                            1.5781
+                          ],
+                          "tail": [
+                            -0.3682,
+                            0.0311,
+                            1.2428
+                          ],
+                          "children": [
+                            {
+                              "name": "Forearm.R",
+                              "depth": 6,
+                              "head": [
+                                -0.3682,
+                                0.0311,
+                                1.2428
+                              ],
+                              "tail": [
+                                -0.6415,
+                                -0.0817,
+                                0.9918
+                              ],
+                              "children": [
+                                {
+                                  "name": "Hand.R",
+                                  "depth": 7,
+                                  "head": [
+                                    -0.6415,
+                                    -0.0817,
+                                    0.9918
+                                  ],
+                                  "tail": [
+                                    -0.682,
+                                    -0.1029,
+                                    0.9229
+                                  ],
+                                  "children": [
+                                    {
+                                      "name": "Thumb_01.R",
+                                      "depth": 8,
+                                      "head": [
+                                        -0.7014,
+                                        -0.1411,
+                                        0.9646
+                                      ],
+                                      "tail": [
+                                        -0.7397,
+                                        -0.1936,
+                                        0.9711
+                                      ],
+                                      "children": [
+                                        {
+                                          "name": "Thumb_02.R",
+                                          "depth": 9,
+                                          "head": [
+                                            -0.7397,
+                                            -0.1936,
+                                            0.9711
+                                          ],
+                                          "tail": [
+                                            -0.7706,
+                                            -0.2008,
+                                            0.9617
+                                          ],
+                                          "children": [
+                                            {
+                                              "name": "Thumb_03.R",
+                                              "depth": 10,
+                                              "head": [
+                                                -0.7706,
+                                                -0.2008,
+                                                0.9617
+                                              ],
+                                              "tail": [
+                                                -0.7899,
+                                                -0.2231,
+                                                0.9368
+                                              ],
+                                              "children": []
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "name": "Index_01.R",
+                                      "depth": 8,
+                                      "head": [
+                                        -0.784,
+                                        -0.1524,
+                                        0.8234
+                                      ],
+                                      "tail": [
+                                        -0.7887,
+                                        -0.158,
+                                        0.7951
+                                      ],
+                                      "children": [
+                                        {
+                                          "name": "Index_02.R",
+                                          "depth": 9,
+                                          "head": [
+                                            -0.7887,
+                                            -0.158,
+                                            0.7951
+                                          ],
+                                          "tail": [
+                                            -0.7948,
+                                            -0.1675,
+                                            0.7739
+                                          ],
+                                          "children": [
+                                            {
+                                              "name": "Index_03.R",
+                                              "depth": 10,
+                                              "head": [
+                                                -0.7948,
+                                                -0.1675,
+                                                0.7739
+                                              ],
+                                              "tail": [
+                                                -0.7902,
+                                                -0.1861,
+                                                0.7584
+                                              ],
+                                              "children": []
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "name": "Middle_01.R",
+                                      "depth": 8,
+                                      "head": [
+                                        -0.7251,
+                                        -0.112,
+                                        0.8193
+                                      ],
+                                      "tail": [
+                                        -0.7295,
+                                        -0.1267,
+                                        0.7724
+                                      ],
+                                      "children": [
+                                        {
+                                          "name": "Middle_02.R",
+                                          "depth": 9,
+                                          "head": [
+                                            -0.7295,
+                                            -0.1267,
+                                            0.7724
+                                          ],
+                                          "tail": [
+                                            -0.735,
+                                            -0.1435,
+                                            0.7342
+                                          ],
+                                          "children": [
+                                            {
+                                              "name": "Middle_03.R",
+                                              "depth": 10,
+                                              "head": [
+                                                -0.735,
+                                                -0.1435,
+                                                0.7342
+                                              ],
+                                              "tail": [
+                                                -0.7305,
+                                                -0.1667,
+                                                0.7018
+                                              ],
+                                              "children": []
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "name": "Ring_01.R",
+                                      "depth": 8,
+                                      "head": [
+                                        -0.6747,
+                                        -0.0911,
+                                        0.8201
+                                      ],
+                                      "tail": [
+                                        -0.6684,
+                                        -0.1063,
+                                        0.7761
+                                      ],
+                                      "children": [
+                                        {
+                                          "name": "Ring_02.R",
+                                          "depth": 9,
+                                          "head": [
+                                            -0.6684,
+                                            -0.1063,
+                                            0.7761
+                                          ],
+                                          "tail": [
+                                            -0.6645,
+                                            -0.1241,
+                                            0.7425
+                                          ],
+                                          "children": [
+                                            {
+                                              "name": "Ring_03.R",
+                                              "depth": 10,
+                                              "head": [
+                                                -0.6645,
+                                                -0.1241,
+                                                0.7425
+                                              ],
+                                              "tail": [
+                                                -0.6538,
+                                                -0.1486,
+                                                0.7165
+                                              ],
+                                              "children": []
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "name": "Pinky_01.R",
+                                      "depth": 8,
+                                      "head": [
+                                        -0.6086,
+                                        -0.0896,
+                                        0.824
+                                      ],
+                                      "tail": [
+                                        -0.6067,
+                                        -0.0926,
+                                        0.7981
+                                      ],
+                                      "children": [
+                                        {
+                                          "name": "Pinky_02.R",
+                                          "depth": 9,
+                                          "head": [
+                                            -0.6067,
+                                            -0.0926,
+                                            0.7981
+                                          ],
+                                          "tail": [
+                                            -0.6004,
+                                            -0.0994,
+                                            0.7781
+                                          ],
+                                          "children": [
+                                            {
+                                              "name": "Pinky_03.R",
+                                              "depth": 10,
+                                              "head": [
+                                                -0.6004,
+                                                -0.0994,
+                                                0.7781
+                                              ],
+                                              "tail": [
+                                                -0.595,
+                                                -0.1117,
+                                                0.7622
+                                              ],
+                                              "children": []
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Thigh.L",
+          "depth": 1,
+          "head": [
+            0.1564,
+            0.0303,
+            0.9889
+          ],
+          "tail": [
+            0.1504,
+            0.0378,
+            0.5455
+          ],
+          "children": [
+            {
+              "name": "Shin.L",
+              "depth": 2,
+              "head": [
+                0.1504,
+                0.0378,
+                0.5455
+              ],
+              "tail": [
+                0.1834,
+                0.073,
+                0.1268
+              ],
+              "children": [
+                {
+                  "name": "Foot.L",
+                  "depth": 3,
+                  "head": [
+                    0.1834,
+                    0.073,
+                    0.1268
+                  ],
+                  "tail": [
+                    0.2304,
+                    -0.0845,
+                    0.0336
+                  ],
+                  "children": [
+                    {
+                      "name": "Toe.L",
+                      "depth": 4,
+                      "head": [
+                        0.2304,
+                        -0.0845,
+                        0.0336
+                      ],
+                      "tail": [
+                        0.2206,
+                        -0.176,
+                        0.0273
+                      ],
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Thigh.R",
+          "depth": 1,
+          "head": [
+            -0.1609,
+            0.0307,
+            0.9878
+          ],
+          "tail": [
+            -0.1528,
+            0.0384,
+            0.5461
+          ],
+          "children": [
+            {
+              "name": "Shin.R",
+              "depth": 2,
+              "head": [
+                -0.1528,
+                0.0384,
+                0.5461
+              ],
+              "tail": [
+                -0.1836,
+                0.0758,
+                0.1272
+              ],
+              "children": [
+                {
+                  "name": "Foot.R",
+                  "depth": 3,
+                  "head": [
+                    -0.1836,
+                    0.0758,
+                    0.1272
+                  ],
+                  "tail": [
+                    -0.2325,
+                    -0.0836,
+                    0.0336
+                  ],
+                  "children": [
+                    {
+                      "name": "Toe.R",
+                      "depth": 4,
+                      "head": [
+                        -0.2325,
+                        -0.0836,
+                        0.0336
+                      ],
+                      "tail": [
+                        -0.2227,
+                        -0.1767,
+                        0.0273
+                      ],
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "renders": [
+    "/Users/a1/Desktop/horror-game/rigging_project/renders/stage3_rig/01_bones_front.png",
+    "/Users/a1/Desktop/horror-game/rigging_project/renders/stage3_rig/02_bones_side.png",
+    "/Users/a1/Desktop/horror-game/rigging_project/renders/stage3_rig/03_bones_hand_left.png",
+    "/Users/a1/Desktop/horror-game/rigging_project/renders/stage3_rig/04_bones_hand_right.png"
+  ]
+}

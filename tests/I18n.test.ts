@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import availableAudio from '../public/assets/audio/available.json';
 import { EventBus, type GameEventMap } from '../src/core/EventBus.ts';
 import { createInitialGameState } from '../src/core/GameState.ts';
 import { HorrorDirector } from '../src/directors/HorrorDirector.ts';
@@ -94,7 +95,7 @@ describe('Bilingual i18n (EN & O‘zbekcha), SettingsStore & Localized Directors
     expect(store.save(clamped)).toEqual(clamped);
   });
 
-  it('routes NarrationDirector subtitles & audio paths in Uzbek mode', () => {
+  it('routes NarrationDirector subtitles, durations & audio paths in Uzbek mode', () => {
     const bus = new EventBus();
     const played: GameEventMap['narration:play'][] = [];
     bus.on('narration:play', (p) => played.push(p));
@@ -105,6 +106,11 @@ describe('Bilingual i18n (EN & O‘zbekcha), SettingsStore & Localized Directors
     expect(played).toHaveLength(1);
     expect(played[0]!.audioUrl).toBe('/assets/audio/narration/uz/nar_01_apartment');
     expect(played[0]!.text).toBe(UZ_TRANSLATIONS.narration.nar_01_apartment);
+    expect(played[0]!.durationMs).toBe(NARRATION_LINES.nar_01_apartment!.durationMsUz);
+
+    for (const id of Object.keys(NARRATION_LINES)) {
+      expect(availableAudio.files).toContain(`/assets/audio/narration/uz/${id}.mp3`);
+    }
   });
 
   it('localizes MemoryDirector chalkboards, wing labels & register entries plus HorrorDirector PA/Endings in Uzbek', () => {

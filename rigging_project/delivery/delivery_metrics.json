@@ -1,0 +1,23 @@
+{
+  "raw_glb_bytes": 51481996,
+  "delivered_blend_path": "/Users/a1/Desktop/horror-game/rigging_project/delivery/the_substitute_rigged.blend",
+  "delivered_blend_bytes": 78798263,
+  "delivered_glb_path": "/Users/a1/Desktop/horror-game/rigging_project/delivery/the_substitute_rigged.glb",
+  "delivered_glb_bytes": 11621760,
+  "reimported_bone_count": 52,
+  "reimported_vertex_groups": 52,
+  "reimported_vertices": 41970,
+  "reimported_triangles": 72000,
+  "reimported_unweighted_vertices": 0,
+  "reimported_dimensions_m": [
+    1.6046,
+    0.4521,
+    2.0999
+  ],
+  "bone_hierarchy_markdown": "- `Pelvis`\n  - `Spine`\n    - `Chest`\n      - `UpperChest`\n        - `Clavicle.L`\n          - `UpperArm.L`\n            - `Forearm.L`\n              - `Hand.L`\n                - `Index_01.L`\n                  - `Index_02.L`\n                    - `Index_03.L`\n                - `Middle_01.L`\n                  - `Middle_02.L`\n                    - `Middle_03.L`\n                - `Pinky_01.L`\n                  - `Pinky_02.L`\n                    - `Pinky_03.L`\n                - `Ring_01.L`\n                  - `Ring_02.L`\n                    - `Ring_03.L`\n                - `Thumb_01.L`\n                  - `Thumb_02.L`\n                    - `Thumb_03.L`\n        - `Clavicle.R`\n          - `UpperArm.R`\n            - `Forearm.R`\n              - `Hand.R`\n                - `Index_01.R`\n                  - `Index_02.R`\n                    - `Index_03.R`\n                - `Middle_01.R`\n                  - `Middle_02.R`\n                    - `Middle_03.R`\n                - `Pinky_01.R`\n                  - `Pinky_02.R`\n                    - `Pinky_03.R`\n                - `Ring_01.R`\n                  - `Ring_02.R`\n                    - `Ring_03.R`\n                - `Thumb_01.R`\n                  - `Thumb_02.R`\n                    - `Thumb_03.R`\n        - `Neck`\n          - `Head`\n  - `Thigh.L`\n    - `Shin.L`\n      - `Foot.L`\n        - `Toe.L`\n  - `Thigh.R`\n    - `Shin.R`\n      - `Foot.R`\n        - `Toe.R`",
+  "previews": [
+    "/Users/a1/Desktop/horror-game/rigging_project/delivery/previews/01_front.png",
+    "/Users/a1/Desktop/horror-game/rigging_project/delivery/previews/02_side.png",
+    "/Users/a1/Desktop/horror-game/rigging_project/delivery/previews/03_three_quarter.png"
+  ]
+}
