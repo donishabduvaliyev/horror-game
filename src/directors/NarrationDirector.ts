@@ -167,6 +167,12 @@ export class NarrationDirector {
   private readonly getLanguage: () => Language;
   private readonly playedIds = new Set<string>();
   private lastPlayedAtMs = -Infinity;
+  private activeUntilMs = -Infinity;
+  private pending: {
+    readonly id: string;
+    readonly requiredRoomId: RoomId | null;
+    readonly queuedAtMs: number;
+  } | null = null;
   private readonly minGapMs = 11_000;
 
   constructor(bus: EventBus, getLanguage: () => Language = () => 'en') {
@@ -177,17 +183,51 @@ export class NarrationDirector {
   reset(): void {
     this.playedIds.clear();
     this.lastPlayedAtMs = -Infinity;
+    this.activeUntilMs = -Infinity;
+    this.pending = null;
+    this.bus.emit('narration:clear', {});
+  }
+
+  hydratePlayed(ids: readonly string[]): void {
+    this.playedIds.clear();
+    for (const id of ids) {
+      if (NARRATION_LINES[id]) {
+        this.playedIds.add(id);
+      }
+    }
+    this.lastPlayedAtMs = -Infinity;
+    this.activeUntilMs = -Infinity;
+    this.pending = null;
+  }
+
+  getPlayedIds(): string[] {
+    return [...this.playedIds];
+  }
+
+  clearPending(): void {
+    this.pending = null;
   }
 
   hasPlayed(id: string): boolean {
     return this.playedIds.has(id);
   }
 
-  trigger(id: string, nowMs = Date.now()): boolean {
+  trigger(
+    id: string,
+    nowMs = Date.now(),
+    requiredRoomId: RoomId | null = null,
+  ): boolean {
     const spec = NARRATION_LINES[id];
     if (!spec || this.playedIds.has(id)) return false;
-    if (!spec.priority && nowMs - this.lastPlayedAtMs < this.minGapMs) {
+
+    const busy = nowMs < this.activeUntilMs;
+    if (!spec.priority && (busy || nowMs - this.lastPlayedAtMs < this.minGapMs)) {
+      this.pending = { id, requiredRoomId, queuedAtMs: nowMs };
       return false;
+    }
+
+    if (spec.priority) {
+      this.pending = null;
     }
 
     const lang = this.getLanguage();
@@ -201,6 +241,7 @@ export class NarrationDirector {
 
     this.playedIds.add(id);
     this.lastPlayedAtMs = nowMs;
+    this.activeUntilMs = nowMs + durationMs;
     this.bus.emit('narration:play', {
       id: spec.id,
       text: localizedText,
@@ -213,47 +254,76 @@ export class NarrationDirector {
     return true;
   }
 
+  /**
+   * Flush a queued non-priority narration once the active clip completes,
+   * ONLY if the player is still inside the room that triggered it (prevents out-of-context lines).
+   */
+  tick(currentRoom: RoomId, nowMs = Date.now()): boolean {
+    if (!this.pending) return false;
+    if (nowMs - this.pending.queuedAtMs > 12_000) {
+      this.pending = null;
+      return false;
+    }
+    if (this.pending.requiredRoomId !== null && this.pending.requiredRoomId !== currentRoom) {
+      this.pending = null;
+      return false;
+    }
+    if (nowMs < this.activeUntilMs + 600) {
+      return false;
+    }
+    const next = this.pending;
+    this.pending = null;
+    // Allow queued line to fire cleanly right after the previous voice finishes
+    this.lastPlayedAtMs = Math.min(this.lastPlayedAtMs, nowMs - this.minGapMs);
+    return this.trigger(next.id, nowMs, next.requiredRoomId);
+  }
+
   onRoomEntered(
     roomId: RoomId,
     fromDoorId: string | null,
     state: GameStateSnapshot,
     nowMs = Date.now(),
   ): boolean {
+    if (this.pending && this.pending.requiredRoomId !== null && this.pending.requiredRoomId !== roomId) {
+      this.pending = null;
+    }
     if (
       roomId === 'main_corridor' &&
       fromDoorId === 'reception_exit_door' &&
       state.layer >= 2
     ) {
-      return this.trigger('nar_11_exit_mock', nowMs);
+      return this.trigger('nar_11_exit_mock', nowMs, roomId);
     }
     if (roomId === 'apartment') {
-      return this.trigger('nar_01_apartment', nowMs);
+      return this.trigger('nar_01_apartment', nowMs, roomId);
     }
     if (roomId === 'gate_entrance') {
-      return this.trigger('nar_02_gate', nowMs);
+      return this.trigger('nar_02_gate', nowMs, roomId);
     }
     if (roomId === 'reception') {
-      return this.trigger('nar_03_reception', nowMs);
+      return this.trigger('nar_03_reception', nowMs, roomId);
     }
     if (roomId === 'classroom_204') {
-      return this.trigger('nar_05_room204_entry', nowMs);
+      return this.trigger('nar_05_room204_entry', nowMs, roomId);
     }
     if (roomId === 'infinite_corridor') {
-      return this.trigger('nar_12_infinite_wing', nowMs);
+      // Avoid overriding wrong-turn mockery immediately when inf_north_door/inf_south_door looped
+      if (this.pending?.id === 'nar_13_loop_reset') return false;
+      return this.trigger('nar_12_infinite_wing', nowMs, roomId);
     }
     if (roomId === 'attendance_hall') {
-      return this.trigger('nar_15_hall_entry', nowMs);
+      return this.trigger('nar_15_hall_entry', nowMs, roomId);
     }
     if (roomId === 'main_corridor') {
       if (state.layer === 1 && !this.hasPlayed('nar_04_corridor_first')) {
-        return this.trigger('nar_04_corridor_first', nowMs);
+        return this.trigger('nar_04_corridor_first', nowMs, roomId);
       }
       if (state.layer >= 2 && state.ledger.visitedRooms.includes('classroom_204')) {
         if (!this.hasPlayed('nar_07_corridor_shifted')) {
-          return this.trigger('nar_07_corridor_shifted', nowMs);
+          return this.trigger('nar_07_corridor_shifted', nowMs, roomId);
         }
         if (state.tension >= 52 && !this.hasPlayed('nar_10_exit_lie')) {
-          return this.trigger('nar_10_exit_lie', nowMs);
+          return this.trigger('nar_10_exit_lie', nowMs, roomId);
         }
       }
     }
@@ -283,7 +353,7 @@ export class NarrationDirector {
   onIdleCheck(roomId: RoomId, idleMs: number, nowMs = Date.now()): boolean {
     if (roomId === 'apartment' || roomId === 'gate_entrance') return false;
     if (idleMs < 22_000) return false;
-    return this.trigger('nar_08_hesitation', nowMs);
+    return this.trigger('nar_08_hesitation', nowMs, roomId);
   }
 
   /**

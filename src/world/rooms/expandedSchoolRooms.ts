@@ -160,6 +160,20 @@ export async function buildExpandedSchoolRoom(
         yaw: Math.PI / 2,
         windowCenter: new THREE.Vector3(4.18, 1.5, -0.4),
       },
+      hallucinationAnchors: [
+        {
+          id: 'r205_front_left',
+          position: [-3.25, 0, -3.0],
+          yaw: Math.PI + 0.55,
+          allowedModes: ['corner_stare', 'lunge_fakeout'],
+        },
+        {
+          id: 'r205_back_left',
+          position: [-3.25, 0, 2.8],
+          yaw: 0.65,
+          allowedModes: ['corner_stare'],
+        },
+      ],
     };
   }
 
@@ -242,6 +256,20 @@ export async function buildExpandedSchoolRoom(
         center: new THREE.Vector3(0, 2.35, 3.85),
         caption: t.world3d.hiddenClues.room206Caption,
       },
+      hallucinationAnchors: [
+        {
+          id: 'r206_front_right',
+          position: [3.15, 0, -3.1],
+          yaw: Math.PI - 0.5,
+          allowedModes: ['corner_stare', 'lunge_fakeout'],
+        },
+        {
+          id: 'r206_back_right',
+          position: [2.85, 0, 2.85],
+          yaw: -0.6,
+          allowedModes: ['corner_stare'],
+        },
+      ],
     };
   }
 
@@ -344,6 +372,15 @@ export async function buildExpandedSchoolRoom(
         caption: t.world3d.hiddenClues.facultyCaption,
       },
       breakerLed: ledMesh,
+      hallucinationAnchors: [
+        {
+          id: 'faculty_ne_corner',
+          position: [2.35, 0, -2.1],
+          yaw: Math.PI - 0.45,
+          allowedModes: ['corner_stare', 'doorway_peek'],
+          recoilOffset: [0, 0, 0.6],
+        },
+      ],
     };
   }
 
@@ -427,6 +464,27 @@ export async function buildExpandedSchoolRoom(
       spawnYaw: isFromClassroom ? Math.PI * 0.5 : 0,
       lights,
       substituteAnchor: [0, 0, -9.2],
+      hallucinationAnchors: [
+        {
+          id: 'inf_north_end',
+          position: [0, 0, -9.2],
+          yaw: Math.PI,
+          allowedModes: ['lunge_fakeout', 'corner_stare'],
+        },
+        {
+          id: 'inf_side_peek',
+          position: [1.15, 0, 0.5],
+          yaw: Math.PI / 2,
+          allowedModes: ['doorway_peek'],
+          recoilOffset: [0, 0, 0.72],
+        },
+        {
+          id: 'inf_south_end',
+          position: [0, 0, 8.8],
+          yaw: 0,
+          allowedModes: ['lunge_fakeout', 'corner_stare'],
+        },
+      ],
     };
   }
 
@@ -478,6 +536,20 @@ export async function buildExpandedSchoolRoom(
       spawn: new THREE.Vector3(-3.45, 1.65, 2.6),
       spawnYaw: -0.60,
       lights,
+      hallucinationAnchors: [
+        {
+          id: 'inf_cls_front_right',
+          position: [3.35, 0, -3.25],
+          yaw: Math.PI - 0.55,
+          allowedModes: ['corner_stare', 'lunge_fakeout'],
+        },
+        {
+          id: 'inf_cls_back_right',
+          position: [3.35, 0, 3.1],
+          yaw: -0.65,
+          allowedModes: ['corner_stare'],
+        },
+      ],
     };
   }
 

@@ -6,6 +6,7 @@ import { AssetLoader } from './core/AssetLoader.ts';
 import { HorrorDirector } from './directors/HorrorDirector.ts';
 import { SpatialDirector } from './directors/SpatialDirector.ts';
 import { NarrationDirector } from './directors/NarrationDirector.ts';
+import { ApparitionDirector } from './directors/ApparitionDirector.ts';
 import { CollisionSystem } from './world/CollisionSystem.ts';
 import { RoomFactory, type RoomBuildResult } from './world/RoomFactory.ts';
 import { AtmosphereController } from './world/AtmosphereController.ts';
@@ -53,6 +54,7 @@ async function bootstrap(): Promise<void> {
   const horrorDirector = new HorrorDirector(bus, createInitialGameState(), () => i18n.getLang());
   const spatialDirector = new SpatialDirector();
   const narrationDirector = new NarrationDirector(bus, () => i18n.getLang());
+  const apparitionDirector = new ApparitionDirector(bus);
   const collision = new CollisionSystem();
   const loader = new AssetLoader();
   const roomFactory = new RoomFactory(loader);
@@ -73,12 +75,14 @@ async function bootstrap(): Promise<void> {
 
   let activeRoom: RoomBuildResult | null = null;
   let baseLightIntensities: number[] = [];
-  let lastHeartbeatAt = 0;
+  let lastHeartbeatAt = performance.now();
+  let nextHeartbeatCooldownMs = AtmosphereController.nextHeartbeatBurstCooldownMs(0);
   let lastBuzzAt = 0;
   let lastKnockAt = 0;
   let lastChildEchoAt = 0;
   let lastEchoRollAt = 0;
   let lastMovedAt = performance.now();
+  let pendingSurpriseGrab2 = false;
   const grabSequence = {
     active: false,
     startedAt: 0,
@@ -307,8 +311,13 @@ async function bootstrap(): Promise<void> {
       started = true;
       pauseOpen = false;
       narrationDirector.reset();
+      apparitionDirector.reset();
       lastMovedAt = performance.now();
+      lastHeartbeatAt = performance.now();
+      nextHeartbeatCooldownMs = AtmosphereController.nextHeartbeatBurstCooldownMs(0);
       lastChildEchoAt = 0;
+      pendingSurpriseGrab2 = false;
+      blackoutArmed = false;
       saveStore.clearAll();
       photoSystem.hydratePhotos([]);
       horrorDirector.setState(createInitialGameState());
@@ -330,8 +339,12 @@ async function bootstrap(): Promise<void> {
       if (!latestSaved) return;
       started = true;
       pauseOpen = false;
-      narrationDirector.reset();
+      narrationDirector.hydratePlayed(latestSaved.ledger.playedNarrationIds ?? []);
+      apparitionDirector.reset();
       lastMovedAt = performance.now();
+      lastHeartbeatAt = performance.now();
+      nextHeartbeatCooldownMs = AtmosphereController.nextHeartbeatBurstCooldownMs(latestSaved.tension);
+      pendingSurpriseGrab2 = false;
       horrorDirector.setState(latestSaved);
       void saveStore.loadPhotos().then((photos) => {
         photoSystem.hydratePhotos(photos);
@@ -486,14 +499,16 @@ async function bootstrap(): Promise<void> {
     collision.setColliders(activeRoom.colliders);
     player.setSpawn(activeRoom.spawn, activeRoom.spawnYaw);
 
-    const showMainCorridorSub =
-      roomId === 'main_corridor' &&
-      (latest.beat === 'PA_ANNOUNCEMENT' || latest.beat === 'SUBSTITUTE_SIGHTED');
-    const showInfiniteSub =
-      roomId === 'infinite_corridor' && delta.infiniteAnomaly === 'substitute_far';
     const showAttendanceSub = roomId === 'attendance_hall';
     const showWindowPeek =
       Boolean(activeRoom.windowPeekAnchor) && (latest.layer >= 2 || latest.tension >= 25);
+
+    apparitionDirector.onRoomEntered(
+      roomId,
+      activeRoom.hallucinationAnchors ?? [],
+      latest,
+      Date.now(),
+    );
 
     if (showWindowPeek && activeRoom.windowPeekAnchor) {
       windowPeekActive = true;
@@ -501,17 +516,10 @@ async function bootstrap(): Promise<void> {
         true,
         activeRoom.windowPeekAnchor.position,
         activeRoom.windowPeekAnchor.yaw,
+        'stare',
       );
-    } else if ((showMainCorridorSub || showInfiniteSub || showAttendanceSub) && activeRoom.substituteAnchor) {
-      const subYaw =
-        roomId === 'main_corridor'
-          ? fromDoorId === 'back_from_archive'
-            ? 0
-            : Math.PI
-          : roomId === 'attendance_hall'
-            ? -0.3
-            : 0;
-      substitute.setSighting(true, activeRoom.substituteAnchor, subYaw);
+    } else if (showAttendanceSub && activeRoom.substituteAnchor) {
+      substitute.setSighting(true, activeRoom.substituteAnchor, -0.3, 'stare');
     } else {
       substitute.setSighting(false);
     }
@@ -536,12 +544,18 @@ async function bootstrap(): Promise<void> {
         rollCallState.anchorPos.copy(player.position);
         rollCallState.movedTooMuch = false;
         const durationMs = 6500;
+        bus.emit('audio:cue', { cue: 'heartbeat' });
         horrorDirector.triggerRollCallTest(Date.now(), durationMs);
         rollCallState.timerId = window.setTimeout(() => {
           const passed = !player.isFlashlightOn() && !rollCallState.movedTooMuch;
           rollCallState.active = false;
           rollCallState.timerId = null;
-          horrorDirector.resolveRollCallTest(passed ? 'silent_dark' : 'moved_or_lit');
+          const afterRoll = horrorDirector.resolveRollCallTest(
+            passed ? 'silent_dark' : 'moved_or_lit',
+          );
+          if (!passed && afterRoll.ledger.shoulderGrabCount === 1) {
+            pendingSurpriseGrab2 = true;
+          }
           saveStore.saveState(horrorDirector.getState());
         }, durationMs);
       }, 2400);
@@ -684,8 +698,11 @@ async function bootstrap(): Promise<void> {
           await enterRoom('infinite_corridor', focused.doorId);
         } else {
           hud.showToast(t.toasts.wrongTurn);
-          narrationDirector.onLoopReset(Date.now());
+          if (stepRes.state.ledger.shoulderGrabCount === 1) {
+            pendingSurpriseGrab2 = true;
+          }
           await enterRoom('infinite_corridor', focused.doorId);
+          narrationDirector.onLoopReset(Date.now());
         }
         return;
       }
@@ -757,6 +774,14 @@ async function bootstrap(): Promise<void> {
     saveStore.saveState(horrorDirector.getState());
   }
 
+  bus.on('narration:play', ({ id }) => {
+    if (!started) return;
+    const updated = horrorDirector.recordNarrationPlayed(id);
+    if (updated.beat !== 'APARTMENT_INTRO' && updated.beat !== 'CHAPTER_1_END') {
+      saveStore.saveState(updated);
+    }
+  });
+
   bus.on('atmosphere:tension', ({ tension }) => {
     audio.setTension(tension);
   });
@@ -767,9 +792,12 @@ async function bootstrap(): Promise<void> {
 
   bus.on('shoulder:grab', () => {
     closeViewfinder();
+    apparitionDirector.cancel();
+    windowPeekActive = false;
     input.setFrozen(true);
     narrationDirector.onShoulderGrab(Date.now());
     bus.emit('audio:cue', { cue: 'substitute_breath' });
+    bus.emit('audio:cue', { cue: 'heartbeat' });
 
     const fwd = player.getForwardXZ();
     const candidates = [
@@ -789,7 +817,7 @@ async function bootstrap(): Promise<void> {
       if (d >= 0.82) break;
     }
 
-    substitute.setSighting(true, [bestPos.x, 0, bestPos.z], 0);
+    substitute.setSighting(true, [bestPos.x, 0, bestPos.z], 0, 'grab_reach');
     substitute.faceToward(player.position.x, player.position.z);
     substitute.playGrabPose(true);
 
@@ -814,6 +842,7 @@ async function bootstrap(): Promise<void> {
 
   bus.on('lighting:blackout', ({ durationMs }) => {
     inBlackout = true;
+    apparitionDirector.cancel();
     if (activeRoom) {
       for (const l of activeRoom.lights) l.intensity = 0;
     }
@@ -829,8 +858,8 @@ async function bootstrap(): Promise<void> {
   });
 
   bus.on('pa:announcement', () => {
-    if (horrorDirector.getState().currentRoom === 'main_corridor' && activeRoom?.substituteAnchor) {
-      substitute.setSighting(true, activeRoom.substituteAnchor, 0);
+    if (horrorDirector.getState().currentRoom === 'main_corridor') {
+      apparitionDirector.triggerPaLungeEncounter(Date.now());
     }
   });
 
@@ -869,6 +898,55 @@ async function bootstrap(): Promise<void> {
     const isSchoolInterior =
       st.currentRoom !== 'apartment' && st.currentRoom !== 'gate_entrance';
 
+    // Drive finite-lifespan unpredictable hallucination sightings across school rooms
+    let appLampDim = 1.0;
+    const manageApparition =
+      started &&
+      !pauseOpen &&
+      !inDriveTransition &&
+      !chapterEnded &&
+      !grabSequence.active &&
+      !windowPeekActive &&
+      st.currentRoom !== 'attendance_hall';
+
+    if (manageApparition) {
+      const playerFwd = player.getForwardXZ();
+      const wasActive = apparitionDirector.isActive();
+      const app = apparitionDirector.update({
+        nowMs: Date.now(),
+        state: st,
+        playerPos: { x: player.position.x, z: player.position.z },
+        playerFwd: { x: playerFwd.x, z: playerFwd.y },
+        blocked: modalOpen || rollCallState.active || inBlackout,
+      });
+      appLampDim = app.lampDimMultiplier;
+
+      if (app.visible) {
+        if (!substitute.group.visible || !wasActive) {
+          substitute.setSighting(
+            true,
+            [app.position[0], app.position[1], app.position[2]],
+            app.yaw,
+            app.clip,
+          );
+        } else {
+          substitute.playClip(app.clip, 0.14);
+        }
+        if (app.facePlayer) {
+          substitute.faceToward(player.position.x, player.position.z);
+        }
+        substitute.setHallucinationOpacity(app.opacity);
+        substitute.setRootOffset(app.rootOffset[0], app.rootOffset[1], app.rootOffset[2]);
+      } else if (substitute.group.visible) {
+        substitute.setSighting(false);
+        if (st.beat === 'SUBSTITUTE_SIGHTED' && !blackoutArmed) {
+          blackoutArmed = true;
+          horrorDirector.triggerBlackoutVanish();
+          saveStore.saveState(horrorDirector.getState());
+        }
+      }
+    }
+
     let staringAtSubstitute = false;
     if (substitute.group.visible) {
       const dist = player.position.distanceTo(substitute.group.position);
@@ -876,7 +954,7 @@ async function bootstrap(): Promise<void> {
         substitute.group.position.x - player.position.x,
         substitute.group.position.z - player.position.z,
       ).normalize();
-      staringAtSubstitute = dist < 18 && player.getForwardXZ().dot(toSub) > 0.72;
+      staringAtSubstitute = dist < 24 && player.getForwardXZ().dot(toSub) > 0.72;
     }
     substitute.update(dt, {
       playerLooking: staringAtSubstitute,
@@ -895,7 +973,7 @@ async function bootstrap(): Promise<void> {
           st.tension,
           st.layer,
         );
-        light.intensity = base * multiplier;
+        light.intensity = base * multiplier * appLampDim;
         if (sputterTriggered && !buzzedThisFrame && now - lastBuzzAt > 3600) {
           buzzedThisFrame = true;
           lastBuzzAt = now;
@@ -925,33 +1003,34 @@ async function bootstrap(): Promise<void> {
       camera.updateProjectionMatrix();
     }
 
-    // Scripted slow 180-deg shoulder-grab turn-around sequence
+    // Scripted smooth 3-beat shoulder-grab jumpscare sequence
     if (grabSequence.active) {
       const elapsedMs = now - grabSequence.startedAt;
-      if (elapsedMs >= 320 && elapsedMs <= 1420) {
-        const u = (elapsedMs - 320) / 1100;
+      if (elapsedMs >= 420 && elapsedMs <= 1450) {
+        const u = (elapsedMs - 420) / 1030;
         const ease = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
         const curYaw = grabSequence.startYaw + (grabSequence.targetYaw - grabSequence.startYaw) * ease;
         const curPitch = grabSequence.startPitch + (0.12 - grabSequence.startPitch) * ease;
         input.setLookAngles(curYaw, curPitch);
-      } else if (elapsedMs > 1420 && elapsedMs < 2350) {
+      } else if (elapsedMs > 1450 && elapsedMs < 2450) {
         input.setLookAngles(grabSequence.targetYaw, 0.12);
       }
-      if (elapsedMs >= 1420 && !grabSequence.raspFired) {
+      if (elapsedMs >= 1450 && !grabSequence.raspFired) {
         grabSequence.raspFired = true;
         substitute.triggerRevealSnap();
         bus.emit('audio:cue', { cue: 'substitute_rasp' });
+        bus.emit('hallucination:pulse', { intensity: 1.0, durationMs: 280, silent: false });
         bus.emit('atmosphere:jolt', { intensity: 1.0 });
         atmosphere.triggerShock(1.0);
       }
-      if (elapsedMs >= 2350 && !grabSequence.vanishFired) {
+      if (elapsedMs >= 2450 && !grabSequence.vanishFired) {
         grabSequence.vanishFired = true;
         bus.emit('audio:cue', { cue: 'blackout' });
-        bus.emit('lighting:blackout', { durationMs: 300 });
+        bus.emit('lighting:blackout', { durationMs: 320 });
         substitute.playGrabPose(false);
         substitute.setSighting(false);
       }
-      if (elapsedMs >= 2650) {
+      if (elapsedMs >= 2770) {
         grabSequence.active = false;
         if (!modalOpen && !pauseOpen && !chapterEnded) {
           input.setFrozen(false);
@@ -962,6 +1041,8 @@ async function bootstrap(): Promise<void> {
     }
 
     if (activeRoom && started && !pauseOpen && !inDriveTransition && !chapterEnded) {
+      narrationDirector.tick(st.currentRoom, Date.now());
+
       const focused = grabSequence.active
         ? null
         : player.findFocusedInteractable(activeRoom.interactables);
@@ -974,10 +1055,20 @@ async function bootstrap(): Promise<void> {
         });
       }
 
-      // Dynamic heartbeat synced to tension + rare distant knocks behind closed doors
-      const hbInterval = AtmosphereController.computeHeartbeatIntervalMs(st.tension);
-      if (hbInterval !== null && !modalOpen && now - lastHeartbeatAt >= hbInterval) {
+      // Intermittent heartbeat bursts synced to rare intrigue intervals (never constant spam)
+      if (
+        !modalOpen &&
+        !grabSequence.active &&
+        AtmosphereController.shouldTriggerAmbientHeartbeatBurst(
+          st.tension,
+          isSchoolInterior,
+          now,
+          lastHeartbeatAt,
+          nextHeartbeatCooldownMs,
+        )
+      ) {
         lastHeartbeatAt = now;
+        nextHeartbeatCooldownMs = AtmosphereController.nextHeartbeatBurstCooldownMs(st.tension);
         bus.emit('audio:cue', { cue: 'heartbeat' });
       }
       if (
@@ -1054,39 +1145,39 @@ async function bootstrap(): Promise<void> {
         }
       }
 
-      // Natural mid-game Shoulder-Grab surprise encounter behind the player
+      // Natural mid-game Shoulder-Grab (#1) plus surprise Grab #2 after failed loop/roll-call
+      const eligibleGrab1 =
+        st.ledger.shoulderGrabCount === 0 &&
+        ((st.currentRoom === 'main_corridor' && st.layer >= 2 && st.tension >= 50 && player.position.z < 5) ||
+          (st.currentRoom === 'infinite_corridor' && st.ledger.loopDepth >= 2 && player.position.z < 4) ||
+          ((st.currentRoom === 'classroom_205' || st.currentRoom === 'classroom_206') && st.tension >= 55));
+      const eligibleGrab2 =
+        pendingSurpriseGrab2 &&
+        st.ledger.shoulderGrabCount === 1 &&
+        isSchoolInterior &&
+        !apparitionDirector.isActive();
+
       if (
-        !st.ledger.shoulderGrabTriggered &&
         !grabSequence.active &&
         !rollCallState.active &&
         !modalOpen &&
         !windowPeekActive &&
-        ((st.currentRoom === 'main_corridor' && st.layer >= 2 && st.tension >= 50 && player.position.z < 5) ||
-          (st.currentRoom === 'infinite_corridor' && st.ledger.loopDepth >= 2 && player.position.z < 4) ||
-          ((st.currentRoom === 'classroom_205' || st.currentRoom === 'classroom_206') && st.tension >= 55)) &&
+        (eligibleGrab1 || eligibleGrab2) &&
         horrorDirector.canTriggerMinorEvent(Date.now())
       ) {
-        horrorDirector.triggerShoulderGrabEvent(Date.now());
+        if (horrorDirector.triggerShoulderGrabEvent(Date.now())) {
+          pendingSurpriseGrab2 = false;
+        }
       }
 
       if (
         st.currentRoom === 'main_corridor' &&
         st.beat === 'PA_ANNOUNCEMENT' &&
         substitute.group.visible &&
-        !blackoutArmed
+        !blackoutArmed &&
+        staringAtSubstitute
       ) {
-        const toSub = new THREE.Vector2(
-          substitute.group.position.x - player.position.x,
-          substitute.group.position.z - player.position.z,
-        ).normalize();
-        if (player.getForwardXZ().dot(toSub) > 0.78) {
-          blackoutArmed = true;
-          horrorDirector.onSubstituteSighted(Date.now());
-          setTimeout(() => {
-            horrorDirector.triggerBlackoutVanish();
-            saveStore.saveState(horrorDirector.getState());
-          }, 2200);
-        }
+        horrorDirector.onSubstituteSighted(Date.now());
       }
     }
 

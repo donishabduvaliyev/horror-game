@@ -241,7 +241,7 @@ describe('Three Communicating Directors', () => {
     );
   });
 
-  it('triggers the one-shot Shoulder-Grab sequence, spikes tension, and deduplicates repeat calls', () => {
+  it('triggers up to 2 Shoulder-Grab jumpscares respecting cooldown and supports force override', () => {
     const bus = new EventBus();
     const fired: string[] = [];
     bus.on('shoulder:grab', () => fired.push('shoulder:grab'));
@@ -251,15 +251,21 @@ describe('Three Communicating Directors', () => {
     const hd = new HorrorDirector(bus, createInitialGameState(100));
     expect(hd.triggerShoulderGrabEvent(5000)).toBe(true);
     expect(hd.getState().ledger.shoulderGrabTriggered).toBe(true);
+    expect(hd.getState().ledger.shoulderGrabCount).toBe(1);
     expect(hd.getState().tension).toBeGreaterThanOrEqual(90);
     expect(fired).toEqual(['cue:shoulder_grab', 'jolt', 'shoulder:grab']);
 
-    // Deduplicated once triggered unless force=true
-    expect(hd.triggerShoulderGrabEvent(6000)).toBe(false);
-    expect(hd.triggerShoulderGrabEvent(7000, true)).toBe(true);
+    // Blocked during 45s cooldown, allowed once cooldown passes up to max 2
+    expect(hd.triggerShoulderGrabEvent(15_000)).toBe(false);
+    expect(hd.triggerShoulderGrabEvent(55_000)).toBe(true);
+    expect(hd.getState().ledger.shoulderGrabCount).toBe(2);
+
+    // Blocked after 2 natural grabs unless force=true
+    expect(hd.triggerShoulderGrabEvent(120_000)).toBe(false);
+    expect(hd.triggerShoulderGrabEvent(125_000, true)).toBe(true);
   });
 
-  it('rebinds cloned SkinnedMesh bones, disables close-up frustum culling, and rotates faceToward player', async () => {
+  it('rebinds cloned SkinnedMesh bones, aligns +PI model orientation, disables culling, and supports hallucination opacity fade', async () => {
     const rootBone = new THREE.Bone();
     rootBone.name = 'Root';
     const mesh = new THREE.SkinnedMesh(new THREE.BoxGeometry(0.4, 1.8, 0.2), new THREE.MeshStandardMaterial());
@@ -270,17 +276,20 @@ describe('Three Communicating Directors', () => {
     template.add(mesh);
 
     const idleClip = new THREE.AnimationClip('IdleStillness', 1, []);
-    const grabClip = new THREE.AnimationClip('ShoulderGrab', 1, []);
+    const stareClip = new THREE.AnimationClip('HallucinationStare', 1, []);
+    const lungeClip = new THREE.AnimationClip('CorridorLunge', 1, []);
+    const grabClip = new THREE.AnimationClip('ShoulderGrabReach', 1, []);
 
     const sub = new SubstituteEntity();
     const cloned = cloneSkeleton(template) as THREE.Group;
     await sub.init({
       loadModel: async () => ({
         scene: cloned,
-        animations: [idleClip, grabClip],
+        animations: [idleClip, stareClip, lungeClip, grabClip],
       }),
     } as never);
 
+    expect(cloned.rotation.y).toBeCloseTo(Math.PI);
     const mountedMesh = cloned.children[0] as THREE.SkinnedMesh;
     expect(mountedMesh.frustumCulled).toBe(false);
     expect(mountedMesh.skeleton.bones[0]).not.toBe(rootBone);
@@ -292,6 +301,11 @@ describe('Three Communicating Directors', () => {
     const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), sub.group.rotation.y);
     expect(forward.z).toBeLessThan(-0.99);
 
+    sub.setHallucinationOpacity(0.4);
+    const mat = mountedMesh.material as THREE.MeshStandardMaterial;
+    expect(mat.transparent).toBe(true);
+    expect(mat.opacity).toBeCloseTo(0.4);
+
     sub.playGrabPose(true);
     const rimLight = sub.group.children.find((c): c is THREE.PointLight => c instanceof THREE.PointLight);
     expect(rimLight?.intensity).toBe(2.2);
@@ -300,7 +314,7 @@ describe('Three Communicating Directors', () => {
     expect(rimLight?.intensity).toBe(0);
   });
 
-  it('ramps JawOpen & ScreamSplit morph targets, lunges modelPivot forward, & triggers HeadSnap on reveal scream, resetting cleanly on vanish', async () => {
+  it('ramps JawOpen & ScreamSplit morph targets, lunges modelPivot forward, & triggers ShoulderGrabScream on reveal scream, resetting cleanly on vanish', async () => {
     const geom = new THREE.BoxGeometry(0.4, 1.8, 0.2);
     const posAttr = geom.attributes.position!;
     geom.morphAttributes.position = [posAttr.clone(), posAttr.clone()];
@@ -311,7 +325,7 @@ describe('Three Communicating Directors', () => {
     const rootScene = new THREE.Group();
     rootScene.add(mesh);
     const idleClip = new THREE.AnimationClip('IdleStillness', 1, []);
-    const snapClip = new THREE.AnimationClip('HeadSnap', 1, []);
+    const snapClip = new THREE.AnimationClip('ShoulderGrabScream', 1, []);
 
     const sub = new SubstituteEntity();
     await sub.init({

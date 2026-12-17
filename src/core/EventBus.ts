@@ -53,6 +53,7 @@ export type GameEventMap = {
   'substitute:visibility': { visible: boolean; position?: [number, number, number] };
   'atmosphere:tension': { tension: number; layer: number };
   'atmosphere:jolt': { intensity: number };
+  'hallucination:pulse': { intensity: number; durationMs: number; silent: boolean };
   'shoulder:grab': { durationMs: number };
   'drive:start': { durationMs: number };
   'narration:play': {
@@ -64,6 +65,7 @@ export type GameEventMap = {
     binauralPan?: number;
     dualVoiceEcho?: boolean;
   };
+  'narration:clear': Record<string, never>;
   'chapter:end': { title: string; subtitle: string };
   'audio:cue': {
     cue:

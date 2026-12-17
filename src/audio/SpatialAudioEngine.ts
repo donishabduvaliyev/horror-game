@@ -81,6 +81,8 @@ export class SpatialAudioEngine {
   private bedsStarted = false;
 
   private activeNarratorNodes: AudioBufferSourceNode[] = [];
+  private activeNarratorGains: GainNode[] = [];
+  private narrationToken = 0;
   private readonly activeCueUntil = new Map<AudioCue, number>();
   private currentTension = 0;
   private lastRoomId: RoomId = 'apartment';
@@ -317,9 +319,21 @@ export class SpatialAudioEngine {
   }
 
   private stopActiveNarrator(): void {
+    this.narrationToken += 1;
+    const now = this.ctx?.currentTime ?? 0;
+    for (const g of this.activeNarratorGains) {
+      try {
+        g.gain.cancelScheduledValues(now);
+        g.gain.setTargetAtTime(0.0001, now, 0.015);
+      } catch {
+        // ignore disconnected gain
+      }
+    }
+    this.activeNarratorGains = [];
+
     for (const src of this.activeNarratorNodes) {
       try {
-        src.stop();
+        src.stop(now + 0.065);
       } catch {
         // already stopped
       }
@@ -329,14 +343,18 @@ export class SpatialAudioEngine {
 
   private async playNarration(payload: NarrationPayload): Promise<void> {
     if (!this.ctx) return;
+    // Invalidate any in-flight narration decode immediately so 2 voices can never overlap
+    this.stopActiveNarrator();
+    const token = this.narrationToken;
+
     await this.loadIndex();
+    if (token !== this.narrationToken) return;
+
     const matches = this.resolveAvailable([payload.audioUrl]);
     if (matches.length === 0) return;
 
     const buf = await this.decodeBuffer(matches[0]!);
-    if (!buf || !this.ctx) return;
-
-    this.stopActiveNarrator();
+    if (!buf || !this.ctx || token !== this.narrationToken) return;
 
     const t = this.ctx.currentTime;
     const stage: NarrationStage = payload.stage;
@@ -389,10 +407,12 @@ export class SpatialAudioEngine {
       const wetGain = this.ctx.createGain();
       wetGain.gain.value = stage === 1 ? 0.14 : stage === 2 ? 0.24 : 0.34;
       panner.connect(wetGain).connect(this.narrationReverbNode);
+      this.activeNarratorGains.push(wetGain);
     }
 
     mainSrc.start(t);
     this.activeNarratorNodes.push(mainSrc);
+    this.activeNarratorGains.push(dryGain);
 
     // Hellblade-style dual-voice binaural shadow whisper in opposite ear (Stage 3-4)
     if (payload.dualVoiceEcho) {
@@ -417,9 +437,11 @@ export class SpatialAudioEngine {
         const echoWet = this.ctx.createGain();
         echoWet.gain.value = 0.55;
         echoPan.connect(echoWet).connect(this.narrationReverbNode);
+        this.activeNarratorGains.push(echoWet);
       }
       echoSrc.start(t + 0.115);
       this.activeNarratorNodes.push(echoSrc);
+      this.activeNarratorGains.push(echoGain);
     }
   }
 

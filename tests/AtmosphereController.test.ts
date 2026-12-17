@@ -8,11 +8,13 @@ describe('AtmosphereController', () => {
     expect(calm.sputterTriggered).toBe(false);
 
     expect(AtmosphereController.computeFlashlightIntensity(11.5, 5.2, 10, false)).toBe(11.5);
-    expect(AtmosphereController.computeHeartbeatIntervalMs(30)).toBeNull();
+    expect(
+      AtmosphereController.shouldTriggerAmbientHeartbeatBurst(30, true, 60_000, 0, 40_000),
+    ).toBe(false);
     expect(AtmosphereController.computeTargetFov(10, false, false)).toBe(64);
   });
 
-  it('escalates flicker, flashlight sag, heartbeat speed, and dread FOV under high tension', () => {
+  it('escalates flicker, flashlight sag, intermittent heartbeat bursts, and dread FOV under high tension', () => {
     // Sample across time steps to observe sputter window & deep voltage cut
     let minLamp = 1.0;
     let sawSputter = false;
@@ -31,10 +33,22 @@ describe('AtmosphereController', () => {
     expect(sawSputter).toBe(true);
     expect(minFlashlight).toBeLessThan(8.0);
 
-    const hb70 = AtmosphereController.computeHeartbeatIntervalMs(70)!;
-    const hb100 = AtmosphereController.computeHeartbeatIntervalMs(100)!;
-    expect(hb100).toBeLessThan(hb70);
-    expect(hb100).toBeLessThanOrEqual(500);
+    const cooldownCalm = AtmosphereController.nextHeartbeatBurstCooldownMs(60, 0.5);
+    const cooldownMax = AtmosphereController.nextHeartbeatBurstCooldownMs(100, 0.5);
+    expect(cooldownCalm).toBeGreaterThanOrEqual(35_000);
+    expect(cooldownMax).toBeGreaterThanOrEqual(32_000);
+    expect(cooldownMax).toBeLessThan(cooldownCalm);
+
+    // Heartbeat never loops continuously every second: respects cooldown & indoor gate
+    expect(
+      AtmosphereController.shouldTriggerAmbientHeartbeatBurst(85, false, 90_000, 10_000, 40_000),
+    ).toBe(false);
+    expect(
+      AtmosphereController.shouldTriggerAmbientHeartbeatBurst(85, true, 30_000, 10_000, 40_000),
+    ).toBe(false);
+    expect(
+      AtmosphereController.shouldTriggerAmbientHeartbeatBurst(85, true, 52_000, 10_000, 40_000),
+    ).toBe(true);
 
     // Narrow dread FOV without overriding the 46deg DSLR viewfinder
     expect(AtmosphereController.computeTargetFov(85, true, false)).toBeLessThan(56);

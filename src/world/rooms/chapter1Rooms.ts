@@ -307,6 +307,21 @@ export async function buildChapter1Room(
       spawnYaw,
       lights,
       shotTargetZone: { id: 'reception', center: new THREE.Vector3(-0.8, 1.2, -1.0) },
+      hallucinationAnchors: [
+        {
+          id: 'reception_ne_corner',
+          position: [2.8, 0, -2.7],
+          yaw: Math.PI - 0.5,
+          allowedModes: ['corner_stare'],
+        },
+        {
+          id: 'reception_door_peek',
+          position: [0.95, 0, -3.05],
+          yaw: Math.PI - 0.35,
+          allowedModes: ['doorway_peek'],
+          recoilOffset: [-0.7, 0, 0.65],
+        },
+      ],
     };
   }
 
@@ -438,6 +453,34 @@ export async function buildChapter1Room(
       flickerLight,
       substituteAnchor,
       shotTargetZone: { id: 'main_corridor', center: new THREE.Vector3(0, 1.4, -2.0) },
+      hallucinationAnchors: [
+        {
+          id: 'corridor_north_end',
+          position: [0, 0, -10.8],
+          yaw: Math.PI,
+          allowedModes: ['lunge_fakeout', 'corner_stare'],
+        },
+        {
+          id: 'corridor_south_end',
+          position: [0, 0, 10.2],
+          yaw: 0,
+          allowedModes: ['lunge_fakeout', 'corner_stare'],
+        },
+        {
+          id: 'corridor_205_peek',
+          position: [-1.15, 0, 1.0],
+          yaw: -Math.PI / 2,
+          allowedModes: ['doorway_peek'],
+          recoilOffset: [0, 0, 0.72],
+        },
+        {
+          id: 'corridor_206_peek',
+          position: [1.15, 0, -5.5],
+          yaw: Math.PI / 2,
+          allowedModes: ['doorway_peek'],
+          recoilOffset: [0, 0, 0.72],
+        },
+      ],
     };
   }
 
@@ -509,6 +552,20 @@ export async function buildChapter1Room(
         center: new THREE.Vector3(-0.85, 0.8, -3.05),
         caption: t.world3d.hiddenClues.room204Caption,
       },
+      hallucinationAnchors: [
+        {
+          id: 'r204_front_right',
+          position: [3.35, 0, -3.25],
+          yaw: Math.PI - 0.55,
+          allowedModes: ['corner_stare', 'lunge_fakeout'],
+        },
+        {
+          id: 'r204_back_right',
+          position: [3.35, 0, 3.1],
+          yaw: -0.65,
+          allowedModes: ['corner_stare'],
+        },
+      ],
     };
   }
 
@@ -565,5 +622,14 @@ export async function buildChapter1Room(
     spawnYaw: 0,
     lights,
     shotTargetZone: { id: 'archive_door', center: new THREE.Vector3(0, 1.3, -1.8) },
+    hallucinationAnchors: [
+      {
+        id: 'archive_north_peek',
+        position: [-0.35, 0, -1.65],
+        yaw: Math.PI,
+        allowedModes: ['doorway_peek', 'corner_stare'],
+        recoilOffset: [0, 0, 0.65],
+      },
+    ],
   };
 }

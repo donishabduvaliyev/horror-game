@@ -38,6 +38,7 @@ export class HudController {
   private readonly vignette: HTMLDivElement;
   private readonly grainOverlay: HTMLDivElement;
   private readonly joltOverlay: HTMLDivElement;
+  private readonly hallucinationOverlay: HTMLDivElement;
   private readonly reticle: HTMLDivElement;
   private readonly promptBox: HTMLDivElement;
   private readonly toastBox: HTMLDivElement;
@@ -77,6 +78,7 @@ export class HudController {
     this.vignette = this.el('div', 'tla-vignette');
     this.grainOverlay = this.el('div', 'tla-grain');
     this.joltOverlay = this.el('div', 'tla-jolt');
+    this.hallucinationOverlay = this.el('div', 'tla-hallucination-pulse');
     this.reticle = this.el('div', 'tla-reticle');
     this.promptBox = this.el('div', 'tla-prompt hidden');
     this.toastBox = this.el('div', 'tla-toast hidden');
@@ -102,6 +104,7 @@ export class HudController {
       this.vignette,
       this.grainOverlay,
       this.joltOverlay,
+      this.hallucinationOverlay,
       this.reticle,
       this.promptBox,
       this.toastBox,
@@ -254,6 +257,18 @@ export class HudController {
     bus.on('atmosphere:jolt', () => {
       this.joltOverlay.classList.add('fire');
       window.setTimeout(() => this.joltOverlay.classList.remove('fire'), 210);
+    });
+
+    bus.on('hallucination:pulse', ({ durationMs, silent }) => {
+      this.hallucinationOverlay.classList.toggle('silent', silent);
+      this.hallucinationOverlay.classList.remove('fire');
+      void this.hallucinationOverlay.offsetWidth;
+      this.hallucinationOverlay.classList.add('fire');
+      window.setTimeout(() => this.hallucinationOverlay.classList.remove('fire'), Math.max(180, durationMs));
+    });
+
+    bus.on('narration:clear', () => {
+      this.clearNarration();
     });
 
     bus.on('narration:play', ({ text, stage, durationMs }) => {
@@ -942,6 +957,25 @@ export class HudController {
       @keyframes grainShift { 0% { transform: translate(0, 0); } 50% { transform: translate(2px, -1px); } 100% { transform: translate(-1px, 2px); } }
       .tla-jolt { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle, transparent 42%, rgba(95,12,12,0.52) 100%); transition: opacity 220ms ease-out; }
       .tla-jolt.fire { opacity: 1; transition: none; }
+      .tla-hallucination-pulse {
+        position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 6;
+        background:
+          radial-gradient(circle, transparent 48%, rgba(6,8,10,0.88) 100%),
+          repeating-linear-gradient(0deg, rgba(168,188,186,0.06) 0px, rgba(168,188,186,0.06) 1px, transparent 1px, transparent 4px);
+        box-shadow: inset 6px 0 28px rgba(150,24,24,0.22), inset -6px 0 28px rgba(60,115,125,0.22);
+        transition: opacity 220ms ease-out;
+      }
+      .tla-hallucination-pulse.silent {
+        background: radial-gradient(circle, transparent 54%, rgba(5,7,9,0.72) 100%);
+        box-shadow: inset 3px 0 18px rgba(110,130,132,0.16), inset -3px 0 18px rgba(80,30,30,0.14);
+      }
+      .tla-hallucination-pulse.fire { opacity: 1; transition: none; animation: hallucinationJitter 240ms steps(3) 1; }
+      @keyframes hallucinationJitter {
+        0% { transform: translate(0, 0) scale(1); }
+        35% { transform: translate(-2px, 1px) scale(1.008); }
+        70% { transform: translate(2px, -1px) scale(1.004); }
+        100% { transform: translate(0, 0) scale(1); }
+      }
       .tla-reticle { position: fixed; top: 50%; left: 50%; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; border-radius: 50%; background: rgba(232,225,211,0.58); box-shadow: 0 0 6px rgba(0,0,0,0.85); }
 
       /* Boxless Archival Prompt */

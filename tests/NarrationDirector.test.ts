@@ -73,6 +73,42 @@ describe('NarrationDirector & Child Echo Gating', () => {
     expect(grabLine.binauralPan).toBeLessThan(-0.5);
   });
 
+  it('prevents overlapping narrations, queues room-validated lines, discards wrong-room queues, and hydrates saved history', () => {
+    const bus = new EventBus();
+    const played: GameEventMap['narration:play'][] = [];
+    bus.on('narration:play', (p) => played.push(p));
+
+    const nd = new NarrationDirector(bus);
+    const base = createInitialGameState(1000);
+
+    // Play apartment narration (durationMs = 7800ms) at t=10_000 -> active until 17_800ms
+    expect(nd.onRoomEntered('apartment', null, base, 10_000)).toBe(true);
+    expect(played).toHaveLength(1);
+
+    // Entering gate at t=12_000 while apartment clip is still speaking queues nar_02_gate cleanly
+    expect(nd.onRoomEntered('gate_entrance', 'apt_front_door', base, 12_000)).toBe(false);
+    expect(played).toHaveLength(1);
+
+    // Before activeUntilMs + 600 (18_400ms), tick does not overlap
+    expect(nd.tick('gate_entrance', 17_000)).toBe(false);
+    expect(played).toHaveLength(1);
+
+    // Once active finishes and player is still in gate_entrance -> fires queued line cleanly
+    expect(nd.tick('gate_entrance', 18_500)).toBe(true);
+    expect(played.map((p) => p.id)).toEqual(['nar_01_apartment', 'nar_02_gate']);
+
+    // If player leaves room before queued line flushes -> pending is discarded so no wrong-room voice plays
+    expect(nd.onRoomEntered('reception', 'school_main_doors', base, 20_000)).toBe(false); // queued for reception
+    expect(nd.tick('main_corridor', 30_000)).toBe(false);
+    expect(played).toHaveLength(2);
+
+    // Hydration preserves previously heard narrations across Continue without replaying them
+    const restored = new NarrationDirector(bus);
+    restored.hydratePlayed(nd.getPlayedIds());
+    expect(restored.hasPlayed('nar_01_apartment')).toBe(true);
+    expect(restored.onRoomEntered('apartment', null, base, 40_000)).toBe(false);
+  });
+
   it('triggers hesitation narration only inside school after 22s+ idle and resets cleanly', () => {
     const bus = new EventBus();
     const ids: string[] = [];

@@ -103,9 +103,21 @@ export class AtmosphereController {
     };
   }
 
-  static computeHeartbeatIntervalMs(tension: number): number | null {
-    if (tension < 55) return null;
-    const ratio = Math.min(1, Math.max(0, (tension - 55) / 45));
-    return Math.round(880 - ratio * 400);
+  static shouldTriggerAmbientHeartbeatBurst(
+    tension: number,
+    isSchoolInterior: boolean,
+    nowMs: number,
+    lastHeartbeatAtMs: number,
+    cooldownMs: number,
+  ): boolean {
+    if (!isSchoolInterior || tension < 55) return false;
+    return nowMs - lastHeartbeatAtMs >= cooldownMs;
+  }
+
+  static nextHeartbeatBurstCooldownMs(tension: number, roll = Math.random()): number {
+    const tNorm = Math.min(1, Math.max(0, (tension - 55) / 45));
+    const minMs = 38_000 - tNorm * 6_000; // 38s down to 32s at max tension
+    const maxMs = 56_000 - tNorm * 8_000; // 56s down to 48s at max tension
+    return Math.round(minMs + Math.max(0, Math.min(1, roll)) * (maxMs - minMs));
   }
 }

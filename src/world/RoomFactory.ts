@@ -1,6 +1,7 @@
 /** Reusable modular room builder, architectural trim, and Blender GLB prop placement. */
 import * as THREE from 'three';
 import type { AssetLoader, ModelId } from '../core/AssetLoader.ts';
+import type { HallucinationAnchor } from '../directors/ApparitionDirector.ts';
 import type { BoxCollider } from './CollisionSystem.ts';
 
 export interface InteractableTarget {
@@ -52,6 +53,7 @@ export interface RoomBuildResult {
     yaw: number;
     windowCenter: THREE.Vector3;
   };
+  readonly hallucinationAnchors?: readonly HallucinationAnchor[];
   readonly breakerLed?: THREE.Mesh;
 }
 

@@ -56,6 +56,8 @@ export interface PlayerActionLedger {
   readonly breakerSolved: boolean;
   readonly crossedOutName: boolean;
   readonly shoulderGrabTriggered: boolean;
+  readonly shoulderGrabCount: number;
+  readonly playedNarrationIds: readonly string[];
 }
 
 export interface GameStateSnapshot {
@@ -103,6 +105,8 @@ export function createInitialGameState(now = Date.now()): GameStateSnapshot {
       breakerSolved: false,
       crossedOutName: false,
       shoulderGrabTriggered: false,
+      shoulderGrabCount: 0,
+      playedNarrationIds: [],
     },
     updatedAt: now,
   };

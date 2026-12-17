@@ -7,11 +7,14 @@ import { MemoryDirector } from './MemoryDirector.ts';
 
 export class HorrorDirector {
   static readonly MIN_MINOR_COOLDOWN_MS = 12_000;
+  static readonly SHOULDER_GRAB_COOLDOWN_MS = 45_000;
+  static readonly MAX_SHOULDER_GRABS = 2;
   static readonly BREAKER_SOLUTION: readonly string[] = ['204', '205', '206'];
 
   private readonly bus: EventBus;
   private readonly getLanguage: () => Language;
   private state: GameStateSnapshot;
+  private lastShoulderGrabAtMs = 0;
 
   constructor(
     bus: EventBus,
@@ -510,19 +513,48 @@ export class HorrorDirector {
     return now - this.state.lastHorrorEventAtMs >= HorrorDirector.MIN_MINOR_COOLDOWN_MS;
   }
 
+  recordNarrationPlayed(id: string, now = Date.now()): GameStateSnapshot {
+    if (this.state.ledger.playedNarrationIds.includes(id)) return this.state;
+    const next: GameStateSnapshot = {
+      ...this.state,
+      ledger: {
+        ...this.state.ledger,
+        playedNarrationIds: [...this.state.ledger.playedNarrationIds, id],
+      },
+      updatedAt: now,
+    };
+    this.setState(next);
+    return next;
+  }
+
   triggerShoulderGrabEvent(now = Date.now(), force = false): boolean {
-    if (this.state.ledger.shoulderGrabTriggered && !force) return false;
+    if (!force) {
+      if (this.state.ledger.shoulderGrabCount >= HorrorDirector.MAX_SHOULDER_GRABS) {
+        return false;
+      }
+      if (
+        this.lastShoulderGrabAtMs > 0 &&
+        now - this.lastShoulderGrabAtMs < HorrorDirector.SHOULDER_GRAB_COOLDOWN_MS
+      ) {
+        return false;
+      }
+    }
+    this.lastShoulderGrabAtMs = now;
     const next: GameStateSnapshot = {
       ...this.state,
       tension: Math.max(this.state.tension, 90),
       lastHorrorEventAtMs: now,
-      ledger: { ...this.state.ledger, shoulderGrabTriggered: true },
+      ledger: {
+        ...this.state.ledger,
+        shoulderGrabTriggered: true,
+        shoulderGrabCount: this.state.ledger.shoulderGrabCount + 1,
+      },
       updatedAt: now,
     };
     this.setState(next);
     this.bus.emit('audio:cue', { cue: 'shoulder_grab' });
     this.bus.emit('atmosphere:jolt', { intensity: 0.6 });
-    this.bus.emit('shoulder:grab', { durationMs: 2450 });
+    this.bus.emit('shoulder:grab', { durationMs: 2550 });
     return true;
   }
 }
