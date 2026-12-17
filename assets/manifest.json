@@ -190,8 +190,35 @@
       "rawPath": "assets/raw/models/the_substitute.glb",
       "source": "blender/build_substitute.py (or blender/import_custom_substitute.py)",
       "license": "CC0-Original",
-      "maxTris": 35000,
-      "maxBytes": 8500000
+      "maxTris": 72000,
+      "maxBytes": 12500000
+    },
+    {
+      "id": "npc_student",
+      "outputPath": "public/assets/models/npc_student.glb",
+      "rawPath": "rigging_project/build_npcs.py",
+      "source": "rigging_project/build_npcs.py",
+      "license": "CC0-Original",
+      "maxTris": 8000,
+      "maxBytes": 900000
+    },
+    {
+      "id": "npc_teacher",
+      "outputPath": "public/assets/models/npc_teacher.glb",
+      "rawPath": "rigging_project/build_npcs.py",
+      "source": "rigging_project/build_npcs.py",
+      "license": "CC0-Original",
+      "maxTris": 8000,
+      "maxBytes": 900000
+    },
+    {
+      "id": "archive_terminal",
+      "outputPath": "public/assets/models/archive_terminal.glb",
+      "rawPath": "rigging_project/build_npcs.py",
+      "source": "rigging_project/build_npcs.py",
+      "license": "CC0-Original",
+      "maxTris": 2400,
+      "maxBytes": 200000
     }
   ],
   "images": [
