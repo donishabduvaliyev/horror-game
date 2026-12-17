@@ -162,7 +162,7 @@ export class CaseboardPanel {
       const clues = callbacks.getHiddenCluesCount();
       bodyHtml = `
         <div style="font-size:11px;color:#b89e69;margin-bottom:10px;">
-          ${this.esc(full.gallery.cluesCount(clues))}
+          ${this.esc(full.gallery.hiddenCluesBadge(clues))}
         </div>
         <div class="tla-shotlist">
           ${shotList
@@ -175,7 +175,7 @@ export class CaseboardPanel {
         <div class="tla-photo-grid">
           ${
             photos.length === 0
-              ? `<div style="grid-column:1/-1;color:#989286;font-size:12px;">${this.esc(full.gallery.emptyPhotos)}</div>`
+              ? `<div style="grid-column:1/-1;color:#989286;font-size:12px;">${this.esc(full.gallery.emptyMsg)}</div>`
               : photos
                   .map(
                     (p) => `
@@ -247,7 +247,7 @@ export class CaseboardPanel {
           this.selectedPhotoUrl = displayUrl;
           this.selectedPhotoCaption =
             found && found.hasDisappearingAnomaly && found.openCount >= 2
-              ? full.gallery.chairMissingCaption
+              ? full.gallery.chairDisappearedNote
               : found?.clueCaption ?? '';
           this.render(inv, lang, callbacks);
         }

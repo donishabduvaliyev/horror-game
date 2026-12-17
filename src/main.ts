@@ -1,7 +1,12 @@
 /** Main Desktop-First Three.js runtime orchestrating Directors, Rooms, Camera, Audio, and SaveStore. */
 import * as THREE from 'three';
 import { EventBus } from './core/EventBus.ts';
-import { createInitialGameState, type RoomId } from './core/GameState.ts';
+import {
+  createInitialGameState,
+  type InterrogationTopic,
+  type RoomId,
+  type SuspectMark,
+} from './core/GameState.ts';
 import { AssetLoader } from './core/AssetLoader.ts';
 import { HorrorDirector } from './directors/HorrorDirector.ts';
 import { SpatialDirector } from './directors/SpatialDirector.ts';
@@ -20,6 +25,12 @@ import { SaveStore } from './persistence/SaveStore.ts';
 import { SettingsStore, type GameSettings } from './persistence/SettingsStore.ts';
 import { I18nManager } from './i18n/I18nManager.ts';
 import { HudController } from './ui/HudController.ts';
+import { NpcRoomController } from './characters/NpcRoomController.ts';
+import { ArchiveTerminalPanel } from './ui/panels/ArchiveTerminalPanel.ts';
+import { NotebookModal } from './ui/panels/NotebookModal.ts';
+import { InterrogationPanel } from './ui/panels/InterrogationPanel.ts';
+import { CaseboardPanel, type CaseboardTab } from './ui/panels/CaseboardPanel.ts';
+import { PeriodDebriefPanel } from './ui/panels/PeriodDebriefPanel.ts';
 
 async function bootstrap(): Promise<void> {
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -72,6 +83,19 @@ async function bootstrap(): Promise<void> {
   substitute.setLanguage(currentSettings.language);
   await substitute.init(loader);
   scene.add(substitute.group);
+
+  const npcRoomController = new NpcRoomController(loader);
+  const archivePanel = new ArchiveTerminalPanel(hudRoot);
+  const notebookModal = new NotebookModal(hudRoot);
+  const interrogationPanel = new InterrogationPanel(hudRoot);
+  const caseboardPanel = new CaseboardPanel(hudRoot);
+  const debriefPanel = new PeriodDebriefPanel(hudRoot);
+  const escapeHuntState = {
+    active: false,
+    cooldownUntil: 0,
+    pendingResetAfterGrab: false,
+    startTimerId: null as number | null,
+  };
 
   let activeRoom: RoomBuildResult | null = null;
   let baseLightIntensities: number[] = [];
@@ -139,6 +163,11 @@ async function bootstrap(): Promise<void> {
     if (!modalOpen) return;
     modalOpen = false;
     bus.emit('gallery:toggle', { open: false });
+    archivePanel.close();
+    notebookModal.close();
+    interrogationPanel.close();
+    caseboardPanel.close();
+    debriefPanel.close();
 
     if (horrorDirector.getState().beat === 'REGISTER_REVEAL' && !guidedPastReveal) {
       guidedPastReveal = true;
@@ -196,7 +225,7 @@ async function bootstrap(): Promise<void> {
       modalOpen = true;
       input.setFrozen(true);
       input.exitLock();
-      bus.emit('gallery:toggle', { open: true });
+      openCaseboard();
     },
     onTogglePhone: () => {
       if (!started || pauseOpen || inDriveTransition || chapterEnded) return;
@@ -277,6 +306,7 @@ async function bootstrap(): Promise<void> {
     ];
     const subYaw = substitute.group.rotation.y;
 
+    npcRoomController.clear(scene);
     if (activeRoom) {
       scene.remove(activeRoom.root);
       RoomFactory.disposeRoomGroup(activeRoom.root);
@@ -294,6 +324,15 @@ async function bootstrap(): Promise<void> {
       i18n.getLang(),
     );
     scene.add(activeRoom.root);
+    if (activeRoom.npcPlacements && activeRoom.npcPlacements.length > 0) {
+      await npcRoomController.mountRoomNpcs(
+        activeRoom.root,
+        activeRoom.npcPlacements,
+        st.investigation,
+        activeRoom.interactables,
+        i18n.getLang(),
+      );
+    }
     baseLightIntensities = activeRoom.lights.map((l) => l.intensity);
     collision.setColliders(activeRoom.colliders);
     player.setSpawn(savedPos, savedAngles.yaw);
@@ -310,6 +349,12 @@ async function bootstrap(): Promise<void> {
     onBeginClick: () => {
       started = true;
       pauseOpen = false;
+      if (escapeHuntState.startTimerId !== null) {
+        window.clearTimeout(escapeHuntState.startTimerId);
+        escapeHuntState.startTimerId = null;
+      }
+      escapeHuntState.active = false;
+      escapeHuntState.pendingResetAfterGrab = false;
       narrationDirector.reset();
       apparitionDirector.reset();
       lastMovedAt = performance.now();
@@ -320,7 +365,20 @@ async function bootstrap(): Promise<void> {
       blackoutArmed = false;
       saveStore.clearAll();
       photoSystem.hydratePhotos([]);
-      horrorDirector.setState(createInitialGameState());
+      const baseState = createInitialGameState();
+      const bootState =
+        initialRoom === 'classroom_204'
+          ? {
+              ...baseState,
+              beat: 'ROOM_204_ENTERED' as const,
+              ledger: {
+                ...baseState.ledger,
+                pickedUpKeys: true,
+                pickedUpCamera: true,
+              },
+            }
+          : baseState;
+      horrorDirector.setState(bootState);
       audio.unlock();
       input.setFrozen(false);
       input.requestLock();
@@ -446,10 +504,123 @@ async function bootstrap(): Promise<void> {
     },
   });
 
+  bus.on('evidence:added', ({ title }) => {
+    hud.showToast(i18n.t().investigation.toasts.evidenceLogged(title));
+  });
+
+  function openArchive(): void {
+    archivePanel.open(horrorDirector.getState().investigation, i18n.getLang(), {
+      onQueryRecord: (recordId: string) => {
+        const next = horrorDirector.queryArchiveRecord(recordId);
+        saveStore.saveState(next);
+        openArchive();
+      },
+      onClose: () => closeActiveModal(),
+    });
+  }
+
+  function openNotebook(npcId: string): void {
+    notebookModal.open(npcId, horrorDirector.getState().investigation, i18n.getLang(), {
+      onLogNotebook: (id: string) => {
+        const next = horrorDirector.inspectStudentNotebook(id);
+        saveStore.saveState(next);
+        openNotebook(id);
+      },
+      onClose: () => closeActiveModal(),
+    });
+  }
+
+  function openInterrogation(npcId: string, lastReplyNotice?: string): void {
+    interrogationPanel.open(
+      npcId,
+      horrorDirector.getState().investigation,
+      i18n.getLang(),
+      {
+        onAskTopic: (id: string, topic: InterrogationTopic) => {
+          const res = horrorDirector.interrogateNpc(id, topic);
+          saveStore.saveState(horrorDirector.getState());
+          openInterrogation(id, res.reply);
+        },
+        onClose: () => closeActiveModal(),
+      },
+      lastReplyNotice,
+    );
+  }
+
+  function openCaseboard(initialTab?: CaseboardTab): void {
+    caseboardPanel.open(
+      horrorDirector.getState().investigation,
+      i18n.getLang(),
+      {
+        getShotList: () => {
+          const labels = i18n.t().gallery.shotLabels;
+          return photoSystem
+            .getShotListStatus(horrorDirector.getState().ledger.photographedTargets)
+            .map((item) => ({ ...item, label: labels[item.id] ?? item.label }));
+        },
+        getPhotos: () => photoSystem.getPhotos(),
+        onOpenPhoto: (photoId) => {
+          const res = photoSystem.markPhotoOpened(photoId);
+          if (!res) return null;
+          horrorDirector.onPhotoInspected(photoId);
+          if (res.photo.hasDisappearingAnomaly) {
+            narrationDirector.onPhotoAnomalyInspected(Date.now());
+          }
+          void saveStore.savePhoto(res.photo);
+          return res.displayUrl;
+        },
+        getHiddenCluesCount: () => horrorDirector.getState().ledger.hiddenCluesFound.length,
+        onMarkSuspect: (npcId: string, mark: SuspectMark) => {
+          horrorDirector.markSuspect(npcId, mark);
+          saveStore.saveState(horrorDirector.getState());
+          openCaseboard('suspects');
+        },
+        onSubmitQuarantine: (npcId: string) => {
+          const res = horrorDirector.submitQuarantineVote(npcId);
+          saveStore.saveState(res.state);
+          npcRoomController.hideNpc(npcId);
+          closeActiveModal();
+          const tInv = i18n.t().investigation.toasts;
+          const npcName = horrorDirector.getCharacterDisplayName(npcId);
+          hud.showToast(
+            res.outcome === 'correct_mimic'
+              ? tInv.quarantineCorrect(npcName)
+              : tInv.quarantineWrong(npcName),
+          );
+          if (escapeHuntState.startTimerId !== null) {
+            window.clearTimeout(escapeHuntState.startTimerId);
+          }
+          escapeHuntState.startTimerId = window.setTimeout(() => {
+            escapeHuntState.startTimerId = null;
+            if (!started || chapterEnded) return;
+            const cur = horrorDirector.getState();
+            if (cur.currentRoom !== 'classroom_204') return;
+            horrorDirector.startPeriod1EscapeHunt();
+            npcRoomController.hideNpc('stu_204_oliver');
+            substitute.setSighting(true, [0.6, 0, -2.9], 0, 'lunge');
+            substitute.faceToward(player.position.x, player.position.z);
+            escapeHuntState.active = true;
+            escapeHuntState.cooldownUntil = performance.now() + 1000;
+            saveStore.saveState(horrorDirector.getState());
+          }, 2600);
+        },
+        onClose: () => closeActiveModal(),
+      },
+      initialTab,
+    );
+  }
+
   async function enterRoom(roomId: RoomId, fromDoorId: string | null = null, persist = true): Promise<void> {
     clearRollCallTimers();
+    if (escapeHuntState.startTimerId !== null) {
+      window.clearTimeout(escapeHuntState.startTimerId);
+      escapeHuntState.startTimerId = null;
+    }
+    escapeHuntState.active = false;
+    escapeHuntState.pendingResetAfterGrab = false;
     windowPeekActive = false;
     currentFromDoorId = fromDoorId;
+    npcRoomController.clear(scene);
     if (activeRoom) {
       scene.remove(activeRoom.root);
       RoomFactory.disposeRoomGroup(activeRoom.root);
@@ -495,6 +666,15 @@ async function bootstrap(): Promise<void> {
       lang,
     );
     scene.add(activeRoom.root);
+    if (activeRoom.npcPlacements && activeRoom.npcPlacements.length > 0) {
+      await npcRoomController.mountRoomNpcs(
+        activeRoom.root,
+        activeRoom.npcPlacements,
+        latest.investigation,
+        activeRoom.interactables,
+        lang,
+      );
+    }
     baseLightIntensities = activeRoom.lights.map((l) => l.intensity);
     collision.setColliders(activeRoom.colliders);
     player.setSpawn(activeRoom.spawn, activeRoom.spawnYaw);
@@ -622,6 +802,33 @@ async function bootstrap(): Promise<void> {
       return;
     }
 
+    if (focused.kind === 'archive_terminal') {
+      closeViewfinder();
+      modalOpen = true;
+      input.setFrozen(true);
+      input.exitLock();
+      openArchive();
+      return;
+    }
+
+    if (focused.kind === 'notebook' && focused.npcId) {
+      closeViewfinder();
+      modalOpen = true;
+      input.setFrozen(true);
+      input.exitLock();
+      openNotebook(focused.npcId);
+      return;
+    }
+
+    if (focused.kind === 'npc' && focused.npcId) {
+      closeViewfinder();
+      modalOpen = true;
+      input.setFrozen(true);
+      input.exitLock();
+      openInterrogation(focused.npcId);
+      return;
+    }
+
     if (focused.kind === 'seat') {
       closeViewfinder();
       chapterEnded = true;
@@ -634,6 +841,39 @@ async function bootstrap(): Promise<void> {
 
     if (focused.kind === 'door' && focused.doorId) {
       const curState = horrorDirector.getState();
+      if (
+        focused.doorId === 'exit_204' &&
+        curState.investigation.periodPhase === 'escape_hunt'
+      ) {
+        escapeHuntState.active = false;
+        escapeHuntState.pendingResetAfterGrab = false;
+        substitute.setSighting(false);
+        const completed = horrorDirector.completePeriod1Escape();
+        saveStore.saveState(completed);
+        closeViewfinder();
+        modalOpen = true;
+        input.setFrozen(true);
+        input.exitLock();
+        debriefPanel.open(completed.investigation, i18n.getLang(), {
+          onExplore: () => {
+            closeActiveModal();
+            void enterRoom('main_corridor', 'exit_204');
+          },
+          onReplay: () => {
+            closeActiveModal();
+            const fresh = createInitialGameState();
+            horrorDirector.setState({
+              ...fresh,
+              beat: 'ROOM_204_ENTERED',
+              ledger: { ...fresh.ledger, pickedUpKeys: true, pickedUpCamera: true },
+            });
+            photoSystem.hydratePhotos([]);
+            saveStore.clearAll();
+            void enterRoom('classroom_204', null, false);
+          },
+        });
+        return;
+      }
       if (curState.currentRoom === 'apartment') {
         if (!horrorDirector.canLeaveApartment()) {
           hud.showToast(t.toasts.needGearFirst);
@@ -745,11 +985,26 @@ async function bootstrap(): Promise<void> {
       Boolean(clue) &&
       (isFirst204 || photoSystem.isTargetFramed(camera, clue!.center, 11));
 
+    let framedSubj: { npcId: string; anomalyObj?: THREE.Object3D } | undefined;
+    if (activeRoom.dslrSubjects && activeRoom.dslrSubjects.length > 0) {
+      let bestDist = Infinity;
+      for (const subj of activeRoom.dslrSubjects) {
+        if (stateBefore.investigation.npcStates[subj.npcId]?.vanished) continue;
+        if (photoSystem.isTargetFramed(camera, subj.center, 11)) {
+          const dist = camera.position.distanceTo(subj.center);
+          if (dist < bestDist) {
+            bestDist = dist;
+            framedSubj = subj;
+          }
+        }
+      }
+    }
+
     const anomalyObj = isFirst204
       ? activeRoom.anomalyChairAnchor
       : clueMatched
         ? clue!.object
-        : undefined;
+        : framedSubj?.anomalyObj;
     const clueMeta = clueMatched && clue ? { id: clue.id, caption: clue.caption } : undefined;
     const finalLabel = matched ? label : clueMatched ? labels.hiddenEvidence : label;
 
@@ -768,6 +1023,16 @@ async function bootstrap(): Promise<void> {
     horrorDirector.onPhotoCaptured(captured.id, matched);
     if (clueMatched && clue) {
       horrorDirector.onHiddenClueDiscovered(clue.id, clue.caption);
+    }
+    if (framedSubj) {
+      const subjRes = horrorDirector.recordDslrSubjectEvidence(
+        framedSubj.npcId,
+        captured.primaryDataUrl,
+      );
+      const subjName = horrorDirector.getCharacterDisplayName(framedSubj.npcId);
+      hud.showToast(
+        i18n.t().investigation.toasts.dslrSubjectLogged(subjName, subjRes.isAnomalous),
+      );
     }
     emitInventory();
     await saveStore.savePhoto(captured);
@@ -906,6 +1171,7 @@ async function bootstrap(): Promise<void> {
       !inDriveTransition &&
       !chapterEnded &&
       !grabSequence.active &&
+      !escapeHuntState.active &&
       !windowPeekActive &&
       st.currentRoom !== 'attendance_hall';
 
@@ -960,6 +1226,51 @@ async function bootstrap(): Promise<void> {
       playerLooking: staringAtSubstitute,
       highTension: st.tension >= 60,
     });
+    npcRoomController.update(
+      dt,
+      player.position,
+      player.getForwardXZ(),
+      st.tension,
+      interrogationPanel.getActiveNpcId(),
+    );
+
+    if (
+      escapeHuntState.active &&
+      st.currentRoom === 'classroom_204' &&
+      started &&
+      !pauseOpen &&
+      !modalOpen &&
+      !grabSequence.active &&
+      !chapterEnded
+    ) {
+      const dx = player.position.x - substitute.group.position.x;
+      const dz = player.position.z - substitute.group.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.01) {
+        const step = Math.min(dist, 1.85 * dt);
+        substitute.group.position.x += (dx / dist) * step;
+        substitute.group.position.z += (dz / dist) * step;
+      }
+      substitute.faceToward(player.position.x, player.position.z);
+      substitute.playClip('lunge', 0.14, 0.72);
+
+      if (dist < 1.15 && now >= escapeHuntState.cooldownUntil) {
+        horrorDirector.recordEscapeBlackoutReset();
+        const unauthorized = photoSystem.capturePhoto(
+          () => {
+            renderer.render(scene, camera);
+            return canvas.toDataURL('image/jpeg', 0.85);
+          },
+          null,
+          i18n.t().investigation.labels.unauthorizedPhotoCaption,
+          undefined,
+          Date.now(),
+        );
+        void saveStore.savePhoto(unauthorized);
+        escapeHuntState.pendingResetAfterGrab = true;
+        horrorDirector.triggerShoulderGrabEvent(Date.now(), true);
+      }
+    }
 
     // Realistic irregular fluorescent ballast flicker across indoor school lamps
     if (activeRoom && !inBlackout && isSchoolInterior) {
@@ -1035,8 +1346,17 @@ async function bootstrap(): Promise<void> {
         if (!modalOpen && !pauseOpen && !chapterEnded) {
           input.setFrozen(false);
         }
-        saveStore.saveState(horrorDirector.getState());
-        hud.showToast(i18n.t().toasts.shoulderGrabAfter);
+        if (escapeHuntState.pendingResetAfterGrab) {
+          escapeHuntState.pendingResetAfterGrab = false;
+          player.setSpawn(new THREE.Vector3(-3.45, 1.65, 2.6), -0.60);
+          substitute.setSighting(true, [2.4, 0, -2.9], 0, 'lunge');
+          escapeHuntState.cooldownUntil = performance.now() + 2600;
+          saveStore.saveState(horrorDirector.getState());
+          hud.showToast(i18n.t().investigation.toasts.blackoutReset);
+        } else {
+          saveStore.saveState(horrorDirector.getState());
+          hud.showToast(i18n.t().toasts.shoulderGrabAfter);
+        }
       }
     }
 
