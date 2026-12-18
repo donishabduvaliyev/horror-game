@@ -244,6 +244,10 @@ export class NpcEntity {
       tension: number;
       playerPos?: THREE.Vector3;
       teacherClipOverride?: NpcClipKey;
+      playerSpeed?: number;
+      teacherPos?: THREE.Vector3;
+      anyClassmateMissing?: boolean;
+      isImpersonated?: boolean;
     },
   ): void {
     this.elapsed += dt;
@@ -288,27 +292,77 @@ export class NpcEntity {
       return;
     }
 
-    // Return smoothly to natural seat facing when conversation ends
-    this.faceYawSmooth(this.baseRotY, dt);
+    const distToPlayer = options.playerPos
+      ? Math.hypot(
+          options.playerPos.x - this.group.position.x,
+          options.playerPos.z - this.group.position.z,
+        )
+      : 99;
+    const yawToPlayer = options.playerPos
+      ? Math.atan2(
+          options.playerPos.x - this.group.position.x,
+          options.playerPos.z - this.group.position.z,
+        ) + Math.PI
+      : this.baseRotY;
 
-    // Subtle mimic creep: Oliver freezes unnaturally and tilts head when unseen under rising tension
+    // Mimic / Impersonator off-gaze stare: watches Daniel while he isn't looking
     if (
-      this.profile.isMimic &&
+      (this.profile.isMimic || options.isImpersonated) &&
       !options.beingLookedAt &&
-      options.tension >= 30 &&
-      Math.sin(this.elapsed * 0.45) > 0.35
+      options.playerPos &&
+      distToPlayer < 4.8 &&
+      (options.tension >= 24 ||
+        Boolean(options.isImpersonated) ||
+        Math.sin(this.elapsed * 0.45) > 0.25)
     ) {
-      this.play('mimic_stare', 0.4);
+      this.faceYawSmooth(yawToPlayer, dt, 0.36);
+      this.play('mimic_stare', 0.32);
       return;
     }
 
+    // Snap back to normal behavior as soon as Daniel looks directly at them (unless high tension mimic reveal)
     if (options.beingLookedAt) {
-      this.play(this.profile.isMimic ? 'mimic_stare' : 'look', 0.28);
+      this.faceYawSmooth(yawToPlayer, dt, 0.34);
+      if (this.profile.isMimic || options.isImpersonated) {
+        const writeClip: NpcClipKey =
+          this.profile.liveWritingHand === 'left' ? 'write_left' : 'write_right';
+        this.play(options.tension >= 65 ? 'mimic_stare' : writeClip, 0.22);
+      } else {
+        this.play('look', 0.28);
+      }
       return;
     }
 
-    // Seeded ambient classroom routine so every student works naturally on an offset timer
-    this.routineTimer -= dt;
+    // Footstep reaction: nearby human students glance toward brisk footsteps when not already focused
+    if (
+      !this.profile.isMimic &&
+      options.playerPos &&
+      (options.playerSpeed ?? 0) > 1.75 &&
+      distToPlayer < 2.75
+    ) {
+      this.faceYawSmooth(yawToPlayer, dt, 0.32);
+      this.play('look_around', 0.28);
+      return;
+    }
+
+    // Periodically glance toward the teacher while pretending to work, else return to desk forward
+    if (
+      this.routineStep === 'look_around' &&
+      options.teacherPos &&
+      Math.sin(this.elapsed * 0.6) > 0.4
+    ) {
+      const yawToTeacher =
+        Math.atan2(
+          options.teacherPos.x - this.group.position.x,
+          options.teacherPos.z - this.group.position.z,
+        ) + Math.PI;
+      this.faceYawSmooth(yawToTeacher, dt, 0.26);
+    } else {
+      this.faceYawSmooth(this.baseRotY, dt);
+    }
+
+    // Seeded ambient classroom routine; classmates fidget slightly faster if someone has vanished
+    this.routineTimer -= dt * (options.anyClassmateMissing ? 1.4 : 1.0);
     if (this.routineTimer <= 0) {
       const roll = this.rng();
       if (roll < 0.50) {

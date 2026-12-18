@@ -85,6 +85,14 @@ export interface InvestigationLocale {
     readonly campaignStatPeriods: string;
     readonly campaignStatDeductions: string;
     readonly campaignStatEvidence: string;
+    readonly unauthorizedPhotoP3Caption: string;
+    readonly unauthorizedPhotoP4Caption: string;
+    readonly unauthorizedPhotoP5Caption: string;
+    readonly epilogueBannerDeparture: string;
+    readonly epilogueBannerReplacement: string;
+    readonly epilogueBannerContinuity: string;
+    readonly impersonatorGlitchSuffix: string;
+    readonly repeatGlitchPrefix: string;
   };
   readonly toasts: {
     readonly evidenceLogged: (title: string) => string;
@@ -109,6 +117,12 @@ export interface InvestigationLocale {
     readonly period5Start: string;
     readonly period5FullHunt: string;
     readonly period5ContinuityRestored: string;
+    readonly period1Vanish: string;
+    readonly unauthorizedPhotoInjected: string;
+    readonly period4DanielPhoto: string;
+    readonly period5SelfBehindSelf: string;
+    readonly repeatMemoryGlitch: string;
+    readonly impersonatorTellToast: string;
   };
   readonly archiveRecords: Readonly<
     Record<
@@ -338,6 +352,14 @@ export const INVESTIGATION_EN: InvestigationLocale = {
     campaignStatPeriods: 'Periods Contained',
     campaignStatDeductions: 'Confirmed Deductions',
     campaignStatEvidence: 'Total Evidence',
+    unauthorizedPhotoP3Caption: 'Unauthorized Frame — Faculty Window at Rainstorm (You never pressed the shutter)',
+    unauthorizedPhotoP4Caption: 'Unauthorized Frame — Figure in Your Coat Over Seat 21 (1994-11-14)',
+    unauthorizedPhotoP5Caption: 'FINAL FRAME — Look Closer: Both Figures in the Attendance Hall Are You',
+    epilogueBannerDeparture: '03:18 · BACK AT YOUR APARTMENT — Something white sticks to your fingers beside the keys…',
+    epilogueBannerReplacement: 'FINAL BELL · ALDERBROOK NO. 14 — Seat 21 is occupied. Tomorrow’s investigator is already driving.',
+    epilogueBannerContinuity: '21:14 · RAIN AT YOUR KITCHEN WINDOW — No SMS arrives. Only the 1994 register lies closed on your desk.',
+    impersonatorGlitchSuffix: ' — "…wait. Wasn’t your damp coat already hanging over Seat 21 yesterday?"',
+    repeatGlitchPrefix: '[Notice: Exact same phrasing—yet the date they remember just shifted to October 1994.]',
   },
   toasts: {
     evidenceLogged: (title) => `Logged to Caseboard: ${title}`,
@@ -379,6 +401,18 @@ export const INVESTIGATION_EN: InvestigationLocale = {
       'FULL LOCKDOWN — The Master Register tears beneath your pen! The Substitute is hunting the Hall—reach the North-East Exit!',
     period5ContinuityRestored:
       'IDENTITY RESTORED — All twenty-one names freeze across 1994 ink. Step toward the North-East Exit Door.',
+    period1Vanish:
+      'Hannah Park’s desk is empty—when you glance at the others, no one remembers anyone ever sitting in Seat 6.',
+    unauthorizedPhotoInjected:
+      'CAMERA ROLL ANOMALY — An unauthorized photograph you never took just appeared in Field Photos [Tab].',
+    period4DanielPhoto:
+      'CAMERA ROLL ANOMALY — A new frame shows someone wearing YOUR coat standing directly behind Seat 21.',
+    period5SelfBehindSelf:
+      'DSLR REVELATION — Check Photos [Tab]: the shadow behind Daniel in the Attendance Hall is Daniel himself.',
+    repeatMemoryGlitch:
+      'Their opening sentence repeated word-for-word—yet the date in their memory just changed.',
+    impersonatorTellToast:
+      'WAIT — Their voice cadence just slipped into rehearsal.',
   },
   archiveRecords: {
     stu_204_oliver: {

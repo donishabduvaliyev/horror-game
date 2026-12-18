@@ -197,8 +197,21 @@ export class NpcRoomController {
     playerFwd: THREE.Vector2,
     tension: number,
     activeInterrogationNpcId: string | null,
+    extras?: {
+      playerSpeed?: number;
+      activeImpersonatorNpcId?: string | null;
+      anyVanished?: boolean;
+    },
   ): void {
     if (this.entities.size === 0) return;
+
+    let teacherPos: THREE.Vector3 | undefined;
+    for (const ent of this.entities.values()) {
+      if (ent.profile.role === 'teacher' && ent.group.visible) {
+        teacherPos = ent.group.position;
+        break;
+      }
+    }
 
     for (const [id, ent] of this.entities.entries()) {
       if (!ent.group.visible) continue;
@@ -227,6 +240,10 @@ export class NpcRoomController {
         tension,
         playerPos,
         teacherClipOverride: teacherClip,
+        ...(extras?.playerSpeed !== undefined ? { playerSpeed: extras.playerSpeed } : {}),
+        ...(teacherPos ? { teacherPos } : {}),
+        anyClassmateMissing: Boolean(extras?.anyVanished),
+        isImpersonated: id === extras?.activeImpersonatorNpcId,
       });
     }
   }

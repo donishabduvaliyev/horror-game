@@ -802,6 +802,25 @@ export class HorrorDirector {
     );
   }
 
+  markStudentVanished(npcId: string, now = Date.now()): GameStateSnapshot {
+    const existing = this.state.investigation.npcStates[npcId];
+    if (!existing || existing.vanished) return this.state;
+    return this.setInvestigation(
+      {
+        ...this.state.investigation,
+        npcStates: {
+          ...this.state.investigation.npcStates,
+          [npcId]: {
+            ...existing,
+            vanished: true,
+          },
+        },
+      },
+      6,
+      now,
+    );
+  }
+
   startPeriodEscapeHunt(now = Date.now()): GameStateSnapshot {
     const period = this.state.investigation.period;
     const next: GameStateSnapshot = {

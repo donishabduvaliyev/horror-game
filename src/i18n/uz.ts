@@ -7,10 +7,10 @@ export const UZ_TRANSLATIONS: TranslationBundle = {
     pageTitle: 'SO‘NGGI YO‘QLAMA',
   },
   menu: {
-    eyebrow: 'SESHANBA · 14-NOYABR · 21:15 · ARXIV TEKSHIRUVI',
+    eyebrow: 'SESHANBA · 14-NOYABR · 21:15 · HALCYON DALA TEKSHIRUVI',
     title: 'SO‘NGGI YO‘QLAMA',
     synopsis:
-      'Halcyon Demolition Group ertangi soat 06:00 dagi buzilishdan oldin Alderbrook 14-sonli maktabni tungi fotosuratga tushirishni topshirdi. Har bir yo‘lakni suratga oling, qolgan hujjatlarni tekshiring va tong otmasdan chiqib keting.',
+      'Halcyon sizni rasman 1994-yil 14-noyabrda yopilgan Alderbrook 14-sonli maktabga yubordi — sababi yo‘qolgan o‘quvchilar, g‘alati xodimlar va yangi sana bilan chiqayotgan davomat jurnallaridir. Har bir shaxsni tekshiring va tonggacha yakuniy hisobot topshiring.',
     continueShift: 'Saqlangan smenani davom ettirish',
     newShift: 'Yangi tungi smena',
     beginShift: 'Tungi smenani boshlash',
@@ -55,9 +55,9 @@ export const UZ_TRANSLATIONS: TranslationBundle = {
     resetDefaults: 'Asl holiga qaytarish',
   },
   hud: {
-    phoneHeader: 'TARMOQ YO‘Q · SMS · Martin Halstead (Halcyon Demo) · 21:14',
+    phoneHeader: 'TARMOQ YO‘Q · SMS · Martin Halstead (Halcyon Bo‘limi) · 21:14',
     phoneBody:
-      'Alderbrook #14 darvoza kodi — <strong>0419</strong>. DSLR kamera va kalitlarni ol. Tonggi 06:00 brigadasidan oldin Qabulxona, Asosiy yo‘lak, 204-sinfxona va 2-qavat arxiv eshigi suratlari kerak.',
+      'Alderbrook #14 darvoza kodi — <strong>0419</strong>. DSLR kamera va kalitlarni ol. Maktab 94-yilda yopilgan bo‘lsa-da, yangi yo‘qlamalar kelmoqda — Qabulxona, Asosiy yo‘lak, 204-sinf va 2-qavat arxiv eshigini hujjatlashtirib, hisobot topshir.',
     phoneHint: '[P] Telefonni yashirish · [Tab] Vazifa va suratlar · [Esc] Pauza',
     equipKeys: 'Kalitlar',
     equipDslr: 'DSLR',
@@ -79,7 +79,7 @@ export const UZ_TRANSLATIONS: TranslationBundle = {
     evidenceTamperedToast: 'Qaydlaringizda nimadir o‘zgardi — avvalgi yozuv boshqacha ko‘rinmoqda.',
   },
   gallery: {
-    header: 'DALA PLANSHETI — HALCYON BUZISH TEKSHIRUVI',
+    header: 'DALA PLANSHETI — HALCYON SHAXS TEKSHIRUVI',
     hiddenCluesBadge: (count) => `Yashirin dalillar: ${count}/4`,
     resumeBtn: 'Davom etish [Tab]',
     emptyMsg: 'Hali suratga olinmadi. Fotoapparatni ko‘tarish uchun [O‘ng tugma] yoki [C] ni bosing.',

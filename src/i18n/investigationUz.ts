@@ -135,6 +135,14 @@ export const INVESTIGATION_UZ: InvestigationLocale = {
     campaignStatPeriods: 'Hal qilingan darslar',
     campaignStatDeductions: 'Tasdiqlangan xulosalar',
     campaignStatEvidence: 'Jami dalillar',
+    unauthorizedPhotoP3Caption: 'Ruxsatsiz kadr — Yomg‘irli O‘qituvchilar oynasida soya (Tugmani bosmagansiz)',
+    unauthorizedPhotoP4Caption: 'Ruxsatsiz kadr — 21-parta ustida sizning paltongizdagi shaxs (1994-11-14)',
+    unauthorizedPhotoP5Caption: 'SO‘NGGI KADR — Diqqat bilan qarang: Yo‘qlama zalidagi ikkala qiyofa ham SIZSIZ',
+    epilogueBannerDeparture: '03:18 · KVARTIRANGIZDA — Kalitlar yonida barmoqlaringizga yangi oq bo‘r ilashgan…',
+    epilogueBannerReplacement: 'SO‘NGGI QO‘NG‘IROQ · ALDERBROOK 14 — 21-parta band. Ertangi tergovchi allaqachon yo‘lda.',
+    epilogueBannerContinuity: '21:14 · OSHXONA OYNASIDA YOMG‘IR — SMS kelmaydi. Stolda faqat 1994-yilgi jurnal yopiq yotibdi.',
+    impersonatorGlitchSuffix: ' — "…shoshmang. Ho‘l paltongiz kecha ham 21-partada ilig‘liq emasmidingiz?"',
+    repeatGlitchPrefix: '[Kuzatuv: Xuddi o‘sha so‘zlar — biroq ular eslagan sana 1994-yil oktabrga o‘zgarib qoldi.]',
   },
   toasts: {
     evidenceLogged: (title) => `Ish taxtasiga qo‘shildi: ${title}`,
@@ -178,6 +186,18 @@ export const INVESTIGATION_UZ: InvestigationLocale = {
       'TO‘LIQ QAMAL — Asosiy Jurnal qalamingiz ostida yirtildi! O‘rinbosar zal bo‘ylab quvmoqda — Shimoli-sharqiy eshikka yuguring!',
     period5ContinuityRestored:
       'SHAXSLAR TIKLANDI — Barcha yigirma bir ism 1994-yil siyohida qotib qoldi. Shimoli-sharqiy chiqish eshigiga yuring.',
+    period1Vanish:
+      'Hannah Parkning partasi bo‘sh — qolganlarga qaraganingizda, 6-o‘rinda kimdir o‘tirganini hech kim eslamaydi.',
+    unauthorizedPhotoInjected:
+      'KAMERA ANOMALIYASI — Siz hech qachon tushirmagan ruxsatsiz surat Suratlar [Tab] bo‘limida paydo bo‘ldi.',
+    period4DanielPhoto:
+      'KAMERA ANOMALIYASI — Yangi kadrda 21-parta ortida SIZNING paltongizni kiygan qiyofa turibdi.',
+    period5SelfBehindSelf:
+      'DSLR KASHFIYOTI — Suratlarni ko‘ring [Tab]: Yo‘qlama zalida Daniel ortida turgan soya — Danielning o‘zi.',
+    repeatMemoryGlitch:
+      'Birinchi jumla so‘zma-so‘z takrorlandi — lekin ularning xotirasidagi sana o‘zgardi.',
+    impersonatorTellToast:
+      'SHOSHILING — Uning ovoz ohangi birdan yodlangan taqlidga o‘tdi.',
   },
   archiveRecords: {
     stu_204_oliver: {

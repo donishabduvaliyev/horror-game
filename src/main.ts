@@ -36,6 +36,7 @@ import { MimicSystem } from './infection/MimicSystem.ts';
 import { InfectionDirector } from './infection/InfectionDirector.ts';
 import { pickFarthestHuntCorner } from './investigation/EscapeHuntHelper.ts';
 import { CampaignDirector } from './narrative/CampaignDirector.ts';
+import { EndingDirector } from './narrative/EndingDirector.ts';
 import { StealthSystem, type StealthPosture } from './survival/StealthSystem.ts';
 import {
   ATTENDANCE_HALL_PATROL_WAYPOINTS,
@@ -122,6 +123,10 @@ async function bootstrap(): Promise<void> {
   let lastEchoRollAt = 0;
   let lastMovedAt = performance.now();
   let pendingSurpriseGrab2 = false;
+  let period1VanishDone = false;
+  let lastPlayerSpeed = 0;
+  let lastHallTremorAt = 0;
+  let inEpilogueSequence = false;
   const grabSequence = {
     active: false,
     startedAt: 0,
@@ -382,6 +387,8 @@ async function bootstrap(): Promise<void> {
       nextHeartbeatCooldownMs = AtmosphereController.nextHeartbeatBurstCooldownMs(0);
       lastChildEchoAt = 0;
       pendingSurpriseGrab2 = false;
+      period1VanishDone = false;
+      inEpilogueSequence = false;
       blackoutArmed = false;
       saveStore.clearAll();
       photoSystem.hydratePhotos([]);
@@ -554,6 +561,7 @@ async function bootstrap(): Promise<void> {
         escapeHuntState.pendingResetAfterGrab = false;
         substitute.setChaseKinematics(null);
         substitute.setSighting(false);
+        refreshHallExitDoorPrompt();
         closeActiveModal();
         hud.showToast(
           res.state.investigation.period >= 5
@@ -561,6 +569,7 @@ async function bootstrap(): Promise<void> {
             : t.toasts.ledgerDismissed,
         );
       } else if (action === 'cross_out') {
+        refreshHallExitDoorPrompt();
         closeActiveModal();
         if (res.state.investigation.period >= 5) {
           hud.showToast(t.investigation.toasts.period5FullHunt);
@@ -645,12 +654,19 @@ async function bootstrap(): Promise<void> {
           const res = horrorDirector.interrogateNpc(id, topic);
           const postNpc = res.state.npcStates[id];
           const hasStareTell = MimicSystem.hasTell(id, 'prolonged_stare', res.state);
+          if (res.repeatedMemoryGlitch) {
+            bus.emit('audio:cue', { cue: 'chalk_scratch' });
+            hud.showToast(i18n.t().investigation.toasts.repeatMemoryGlitch);
+          } else if (res.impersonatorGlitch) {
+            bus.emit('audio:cue', { cue: 'substitute_breath' });
+            hud.showToast(i18n.t().investigation.toasts.impersonatorTellToast);
+          }
           npcRoomController.triggerInterrogationReaction(
             id,
             topic,
             postNpc?.trust ?? 50,
-            id === 'stu_204_oliver',
-            hasStareTell,
+            id === 'stu_204_oliver' || Boolean(res.impersonatorGlitch),
+            hasStareTell || Boolean(res.impersonatorGlitch),
           );
           saveStore.saveState(horrorDirector.getState());
           openInterrogation(id, res.reply);
@@ -782,7 +798,102 @@ async function bootstrap(): Promise<void> {
     );
   }
 
-  async function enterRoom(roomId: RoomId, fromDoorId: string | null = null, persist = true): Promise<void> {
+  function refreshHallExitDoorPrompt(): void {
+    if (!activeRoom) return;
+    const idx = activeRoom.interactables.findIndex((i) => i.id === 'hall_exit_door');
+    if (idx < 0) return;
+    const prev = activeRoom.interactables[idx]!;
+    const nextPrompt = i18n.t().prompts.stepOutExitDoor;
+    activeRoom.interactables[idx] = { ...prev, prompt: nextPrompt };
+    if (focusedTargetId === 'hall_exit_door') {
+      focusedPromptText = nextPrompt;
+      bus.emit('interact:prompt', { text: nextPrompt, targetId: 'hall_exit_door' });
+    }
+  }
+
+  async function triggerUnauthorizedDslrFrame(stage: 3 | 4 | 5): Promise<void> {
+    if (photoSystem.getPhotos().some((p) => p.unauthorizedStage === stage)) return;
+    const full = i18n.t();
+    const caption =
+      stage === 5
+        ? full.investigation.labels.unauthorizedPhotoP5Caption
+        : stage === 4
+          ? full.investigation.labels.unauthorizedPhotoP4Caption
+          : full.investigation.labels.unauthorizedPhotoP3Caption;
+    const photo = photoSystem.injectUnauthorizedPhoto(
+      stage,
+      full.gallery.shotLabels.fallback,
+      caption,
+    );
+    bus.emit('audio:cue', { cue: 'shutter' });
+    hud.showToast(
+      stage === 5
+        ? full.investigation.toasts.period5SelfBehindSelf
+        : stage === 4
+          ? full.investigation.toasts.period4DanielPhoto
+          : full.investigation.toasts.unauthorizedPhotoInjected,
+    );
+    emitInventory();
+    await saveStore.savePhoto(photo);
+  }
+
+  async function playEndingWithVisualEpilogue(
+    mode: 'departure' | 'replacement' | 'continuity',
+  ): Promise<void> {
+    if (inEpilogueSequence) return;
+    inEpilogueSequence = true;
+    escapeHuntState.active = false;
+    escapeHuntState.pendingResetAfterGrab = false;
+    substitute.setChaseKinematics(null);
+    substitute.setSighting(false);
+    closeViewfinder();
+    chapterEnded = true;
+    modalOpen = false;
+    input.setFrozen(true);
+    input.exitLock();
+
+    const invT = i18n.t().investigation;
+    if (mode === 'replacement') {
+      cameraFocus.focusOn(
+        camera,
+        new THREE.Vector3(0, 1.85, -7.4),
+        new THREE.Vector3(0, 1.15, 2.0),
+        38,
+        'interrogation',
+      );
+      hud.showToast(invT.labels.epilogueBannerReplacement);
+      window.setTimeout(() => {
+        horrorDirector.triggerEnding();
+        saveStore.saveState(horrorDirector.getState());
+      }, 2200);
+      return;
+    }
+
+    await enterRoom('apartment', null, false, mode);
+    cameraFocus.focusOn(
+      camera,
+      new THREE.Vector3(0.35, 1.38, -1.05),
+      new THREE.Vector3(0.92, 0.78, -2.08),
+      36,
+      'interrogation',
+    );
+    hud.showToast(
+      mode === 'continuity'
+        ? invT.labels.epilogueBannerContinuity
+        : invT.labels.epilogueBannerDeparture,
+    );
+    window.setTimeout(() => {
+      horrorDirector.triggerEnding();
+      saveStore.saveState(horrorDirector.getState());
+    }, 2600);
+  }
+
+  async function enterRoom(
+    roomId: RoomId,
+    fromDoorId: string | null = null,
+    persist = true,
+    epilogueMode?: 'departure' | 'continuity',
+  ): Promise<void> {
     clearRollCallTimers();
     if (escapeHuntState.startTimerId !== null) {
       window.clearTimeout(escapeHuntState.startTimerId);
@@ -839,6 +950,7 @@ async function bootstrap(): Promise<void> {
       fromDoorId,
       lang,
       latest.investigation.period,
+      epilogueMode,
     );
     scene.add(activeRoom.root);
     if (activeRoom.npcPlacements && activeRoom.npcPlacements.length > 0) {
@@ -879,8 +991,15 @@ async function bootstrap(): Promise<void> {
       substitute.setSighting(false);
     }
 
-    if (started && !demoGrabMode) {
+    if (started && !demoGrabMode && !epilogueMode) {
       narrationDirector.onRoomEntered(roomId, fromDoorId, latest, Date.now());
+      if (latest.investigation.period === 3 && roomId === 'faculty_office') {
+        void triggerUnauthorizedDslrFrame(3);
+      } else if (latest.investigation.period === 4 && roomId === 'infinite_classroom') {
+        void triggerUnauthorizedDslrFrame(4);
+      } else if (latest.investigation.period === 5 && roomId === 'attendance_hall') {
+        void triggerUnauthorizedDslrFrame(5);
+      }
     }
 
     const canTriggerRollCall =
@@ -1117,17 +1236,28 @@ async function bootstrap(): Promise<void> {
           hud.showToast(t.toasts.hallExitLocked);
           return;
         }
-        escapeHuntState.active = false;
-        escapeHuntState.pendingResetAfterGrab = false;
-        substitute.setChaseKinematics(null);
-        substitute.setSighting(false);
-        closeViewfinder();
-        chapterEnded = true;
-        input.setFrozen(true);
-        input.exitLock();
         bus.emit('audio:cue', { cue: 'door' });
-        horrorDirector.triggerEnding();
-        saveStore.saveState(horrorDirector.getState());
+        if (curState.investigation.period >= 5) {
+          const evalRes = EndingDirector.evaluateCampaignEnding(curState);
+          const epMode =
+            evalRes.endingId === 'CONTINUITY'
+              ? 'continuity'
+              : evalRes.endingId === 'REPLACEMENT'
+                ? 'replacement'
+                : 'departure';
+          await playEndingWithVisualEpilogue(epMode);
+        } else {
+          escapeHuntState.active = false;
+          escapeHuntState.pendingResetAfterGrab = false;
+          substitute.setChaseKinematics(null);
+          substitute.setSighting(false);
+          closeViewfinder();
+          chapterEnded = true;
+          input.setFrozen(true);
+          input.exitLock();
+          horrorDirector.triggerEnding();
+          saveStore.saveState(horrorDirector.getState());
+        }
         return;
       }
 
@@ -1222,6 +1352,11 @@ async function bootstrap(): Promise<void> {
     const clueMeta = clueMatched && clue ? { id: clue.id, caption: clue.caption } : undefined;
     const finalLabel = matched ? label : clueMatched ? labels.hiddenEvidence : label;
 
+    const stBeforeShot = horrorDirector.getState();
+    const useSubtleDslr =
+      Boolean(framedSubj) &&
+      stBeforeShot.investigation.period >= 2 &&
+      stBeforeShot.investigation.profiler.countermeasure === 'corrupt_dslr';
     const captured = photoSystem.capturePhoto(
       () => {
         renderer.render(scene, camera);
@@ -1232,6 +1367,7 @@ async function bootstrap(): Promise<void> {
       anomalyObj,
       Date.now(),
       clueMeta,
+      useSubtleDslr,
     );
 
     horrorDirector.onPhotoCaptured(captured.id, matched);
@@ -1375,6 +1511,8 @@ async function bootstrap(): Promise<void> {
     const breath = AtmosphereController.computeBreathingRig(timeSec, st.tension, isMoving);
     const shock = atmosphere.sampleShock(dt, timeSec);
     const focusOwnsCamera = cameraFocus.update(camera, dt);
+    const prevPX = player.position.x;
+    const prevPZ = player.position.z;
     if (!focusOwnsCamera) {
       player.update(dt, () => bus.emit('audio:cue', { cue: 'footstep' }), {
         breathY: breath.offsetY,
@@ -1384,6 +1522,8 @@ async function bootstrap(): Promise<void> {
         shockRoll: shock.rollOffset,
       });
     }
+    lastPlayerSpeed =
+      dt > 0.001 ? Math.hypot(player.position.x - prevPX, player.position.z - prevPZ) / dt : 0;
     const stealth = StealthSystem.computeProfile({
       playerX: player.position.x,
       playerZ: player.position.z,
@@ -1477,7 +1617,54 @@ async function bootstrap(): Promise<void> {
       player.getForwardXZ(),
       st.tension,
       interrogationPanel.getActiveNpcId(),
+      {
+        playerSpeed: lastPlayerSpeed,
+        activeImpersonatorNpcId: st.investigation.activeImpersonatorNpcId,
+        anyVanished: Object.values(st.investigation.npcStates).some((n) => n.vanished),
+      },
     );
+
+    // Period 1 mid-investigation horror event: Hannah Park vanishes unseen once 2+ clues are logged
+    if (
+      started &&
+      !pauseOpen &&
+      !modalOpen &&
+      !chapterEnded &&
+      !period1VanishDone &&
+      st.currentRoom === 'classroom_204' &&
+      st.investigation.period === 1 &&
+      st.investigation.periodPhase === 'investigate' &&
+      st.investigation.evidence.length >= 2
+    ) {
+      const hannahEnt = npcRoomController.getEntity('stu_204_hannah');
+      if (hannahEnt && hannahEnt.group.visible) {
+        const toHannah = new THREE.Vector2(
+          hannahEnt.group.position.x - player.position.x,
+          hannahEnt.group.position.z - player.position.z,
+        );
+        if (spatialDirector.isZoneOccluded(player.getForwardXZ(), toHannah)) {
+          period1VanishDone = true;
+          npcRoomController.hideNpc('stu_204_hannah');
+          horrorDirector.markStudentVanished('stu_204_hannah');
+          saveStore.saveState(horrorDirector.getState());
+          bus.emit('audio:cue', { cue: 'chair_scrape' });
+          hud.showToast(i18n.t().investigation.toasts.period1Vanish);
+        }
+      }
+    }
+
+    // Period 5 Attendance Hall lockdown tremor pulses during active hunt
+    if (
+      started &&
+      !chapterEnded &&
+      escapeHuntState.active &&
+      st.currentRoom === 'attendance_hall' &&
+      st.investigation.period >= 5 &&
+      now - lastHallTremorAt >= 4500
+    ) {
+      lastHallTremorAt = now;
+      atmosphere.triggerShock(0.28);
+    }
 
     const activePeriodMeta = CampaignDirector.getPeriodMeta(st.investigation.period);
     if (

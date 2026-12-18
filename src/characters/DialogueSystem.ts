@@ -17,6 +17,8 @@ export interface InterrogationResult {
   readonly reply: string;
   readonly evidenceAdded: EvidenceRecord | null;
   readonly refused: boolean;
+  readonly repeatedMemoryGlitch?: boolean;
+  readonly impersonatorGlitch?: boolean;
 }
 
 export class DialogueSystem {
@@ -60,6 +62,16 @@ export class DialogueSystem {
     // Re-reading an already-asked topic costs 0 budget and replays the recorded answer
     const topicCopy = copy.topics[topic];
     if (npc.askedTopics.includes(topic)) {
+      if (state.period >= 2 && isActualMimic) {
+        const glitchPrefix = getTranslations(lang).investigation.labels.repeatGlitchPrefix;
+        return {
+          state,
+          reply: `${topicCopy.reply} ${glitchPrefix}`,
+          evidenceAdded: null,
+          refused: false,
+          repeatedMemoryGlitch: true,
+        };
+      }
       return {
         state,
         reply: topicCopy.reply,
@@ -77,6 +89,12 @@ export class DialogueSystem {
       };
     }
 
+    const isImpersonated = state.activeImpersonatorNpcId === npcId;
+    const impersonatorSuffix = getTranslations(lang).investigation.labels.impersonatorGlitchSuffix;
+    const finalReply = isImpersonated
+      ? `${topicCopy.reply}${impersonatorSuffix}`
+      : topicCopy.reply;
+
     const updatedNpc: NpcRuntimeState = {
       ...npc,
       questionsAsked: npc.questionsAsked + 1,
@@ -91,7 +109,7 @@ export class DialogueSystem {
         {
           topic,
           question: topicCopy.question,
-          reply: topicCopy.reply,
+          reply: finalReply,
         },
       ],
     };
@@ -152,9 +170,10 @@ export class DialogueSystem {
     const evRes = EvidenceManager.addEvidence(nextInv, record);
     return {
       state: evRes.state,
-      reply: topicCopy.reply,
+      reply: finalReply,
       evidenceAdded: evRes.added ? record : null,
       refused: false,
+      ...(isImpersonated ? { impersonatorGlitch: true } : {}),
     };
   }
 }

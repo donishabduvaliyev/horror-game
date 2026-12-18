@@ -46,6 +46,7 @@ export async function buildChapter1Room(
   fromDoorId: string | null = null,
   lang: Language = 'en',
   activePeriod = 1,
+  epilogueMode?: 'departure' | 'continuity',
 ): Promise<RoomBuildResult> {
   const t = getTranslations(lang);
   const root = new THREE.Group();
@@ -131,24 +132,53 @@ export async function buildChapter1Room(
     root.add(amb);
     lights.push(amb);
 
-    if (!stateFlags.pickedUpKeys) {
-      const keysObj = await factory.placeProp(root, 'key_ring', [1.06, 0.762, -1.98], 0.4, 1.6);
-      interactables.push({
-        id: 'apt_keys',
-        prompt: t.prompts.aptKeys,
-        object: keysObj,
-        kind: 'keys',
-      });
-    }
+    if (epilogueMode === 'departure') {
+      const epilogueSheet = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.006, 0.42),
+        new THREE.MeshStandardMaterial({ color: 0xe6dec8, roughness: 0.72 }),
+      );
+      epilogueSheet.position.set(0.92, 0.768, -2.06);
+      epilogueSheet.rotation.y = 0.14;
+      epilogueSheet.userData.ownedByRoom = true;
+      root.add(epilogueSheet);
 
-    if (!stateFlags.pickedUpCamera) {
-      const camObj = await factory.placeProp(root, 'dslr_camera', [0.76, 0.76, -2.12], Math.PI + 0.32);
-      interactables.push({
-        id: 'apt_camera',
-        prompt: t.prompts.aptCamera,
-        object: camObj,
-        kind: 'camera',
-      });
+      const ruledInk = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.28, 0.36),
+        new THREE.MeshBasicMaterial({
+          map: ProceduralTextures.createHiddenClueOverlay(
+            ['ALDERBROOK NO. 14 — ATTENDANCE', '21. _____________________'],
+            '#22252a',
+          ),
+          transparent: true,
+        }),
+      );
+      ruledInk.rotation.x = -Math.PI / 2;
+      ruledInk.rotation.z = 0.14;
+      ruledInk.position.set(0.92, 0.772, -2.06);
+      ruledInk.userData.ownedByRoom = true;
+      root.add(ruledInk);
+    } else if (epilogueMode === 'continuity') {
+      await factory.placeProp(root, 'attendance_register', [0.92, 0.765, -2.06], 0.18);
+    } else {
+      if (!stateFlags.pickedUpKeys) {
+        const keysObj = await factory.placeProp(root, 'key_ring', [1.06, 0.762, -1.98], 0.4, 1.6);
+        interactables.push({
+          id: 'apt_keys',
+          prompt: t.prompts.aptKeys,
+          object: keysObj,
+          kind: 'keys',
+        });
+      }
+
+      if (!stateFlags.pickedUpCamera) {
+        const camObj = await factory.placeProp(root, 'dslr_camera', [0.76, 0.76, -2.12], Math.PI + 0.32);
+        interactables.push({
+          id: 'apt_camera',
+          prompt: t.prompts.aptCamera,
+          object: camObj,
+          kind: 'camera',
+        });
+      }
     }
 
     const frontDoor = await placeFramedDoor(factory, root, [0, 0, 2.59], 0);

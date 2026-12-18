@@ -7,10 +7,10 @@ export const EN_TRANSLATIONS: TranslationBundle = {
     pageTitle: 'THE LAST ATTENDANCE',
   },
   menu: {
-    eyebrow: 'TUESDAY · NOV 14 · 21:15 · MUNICIPAL ARCHIVE SURVEY',
+    eyebrow: 'TUESDAY · NOV 14 · 21:15 · HALCYON FIELD INVESTIGATION',
     title: 'THE LAST ATTENDANCE',
     synopsis:
-      'Halcyon Demolition Group contracted an overnight photo survey of Alderbrook Municipal School No. 14 before tomorrow’s 06:00 tear-down. Photograph every corridor, inspect the remaining records, and be out before dawn.',
+      'Assigned by Halcyon to investigate Alderbrook Municipal School No. 14—officially closed November 14, 1994—following reports of missing students, irregular staff behavior, and recent impossible attendance logs. Verify every identity and submit a final report before dawn.',
     continueShift: 'Continue Saved Shift',
     newShift: 'New Evening Shift',
     beginShift: 'Begin Evening Shift',
@@ -55,9 +55,9 @@ export const EN_TRANSLATIONS: TranslationBundle = {
     resetDefaults: 'Reset Defaults',
   },
   hud: {
-    phoneHeader: 'NO SERVICE · SMS · Martin Halstead (Halcyon Demo) · 21:14',
+    phoneHeader: 'NO SERVICE · SMS · Martin Halstead (Halcyon Intake) · 21:14',
     phoneBody:
-      'Alderbrook #14 gate code is <strong>0419</strong>. Grab your DSLR & keys. Need shots of Reception, Main Corridor, Classroom 204 & 2nd-floor archive door before 6am crew.',
+      'Alderbrook #14 gate code is <strong>0419</strong>. Grab your DSLR & keys. School closed in ’94, yet new roll calls keep arriving—document Reception, Main Corridor, Classroom 204 & 2nd-floor archive door and file a final attendance report.',
     phoneHint: '[P] Hide/Show Phone · [Tab] Shot List & Photos · [Esc] Pause',
     equipKeys: 'Keys',
     equipDslr: 'DSLR',
@@ -79,7 +79,7 @@ export const EN_TRANSLATIONS: TranslationBundle = {
     evidenceTamperedToast: 'Something shifted in your records—an earlier entry no longer reads the same.',
   },
   gallery: {
-    header: 'FIELD CLIPBOARD — HALCYON DEMOLITION SURVEY',
+    header: 'FIELD CLIPBOARD — HALCYON IDENTITY INVESTIGATION',
     hiddenCluesBadge: (count) => `Hidden Clues: ${count}/4`,
     resumeBtn: 'Resume [Tab]',
     emptyMsg: 'No photographs captured yet. Press [RMB] or [C] to raise your DSLR.',
