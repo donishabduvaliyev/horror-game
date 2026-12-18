@@ -14,7 +14,8 @@ export type RoomId =
   | 'archive_door'
   | 'infinite_corridor'
   | 'infinite_classroom'
-  | 'attendance_hall';
+  | 'attendance_hall'
+  | 'night_shift_hub';
 
 export type Chapter1Beat =
   | 'APARTMENT_INTRO'

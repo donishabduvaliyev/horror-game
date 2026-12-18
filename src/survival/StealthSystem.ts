@@ -20,6 +20,8 @@ export interface StealthInput {
   readonly flashlightOn: boolean;
   readonly colliders: readonly BoxCollider[];
   readonly tension?: number;
+  readonly sprinting?: boolean;
+  readonly inLocker?: boolean;
 }
 
 export class StealthSystem {
@@ -55,14 +57,28 @@ export class StealthSystem {
       input.crouching && StealthSystem.isNearCover(input.playerX, input.playerZ, input.colliders);
 
     let noiseRadius: number;
-    if (!input.isMoving) {
+    if (input.inLocker) {
+      noiseRadius = 0.25;
+    } else if (!input.isMoving) {
       noiseRadius = (input.tension ?? 0) >= 85 ? 1.1 : 0.4;
     } else if (input.crouching) {
       noiseRadius = 1.9;
     } else if (input.slowWalk) {
       noiseRadius = 3.2;
+    } else if (input.sprinting) {
+      noiseRadius = 10.5;
     } else {
       noiseRadius = 7.5;
+    }
+
+    if (input.inLocker && !input.flashlightOn) {
+      return {
+        crouching: true,
+        inCover: true,
+        noiseRadius,
+        visibilityFactor: 0,
+        posture: 'hidden',
+      };
     }
 
     let visibility = 1.0;

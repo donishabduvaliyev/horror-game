@@ -19,6 +19,12 @@ export class PlayerController {
   private baseEyeHeight = 1.65;
   private currentEyeHeight = 1.65;
   private crouching = false;
+  private stamina = 100;
+  private exhausted = false;
+  private regenDelayTimer = 0;
+  private sprinting = false;
+  private lockerLocked = false;
+  private flashlightBaseIntensity = 11.5;
 
   constructor(camera: THREE.PerspectiveCamera, collision: CollisionSystem, input: InputController) {
     this.camera = camera;
@@ -58,10 +64,81 @@ export class PlayerController {
     this.flashlight.intensity = this.flashlightOn ? intensity : 0;
   }
 
+  setFlashlightEnabled(on: boolean): void {
+    this.flashlightOn = on;
+    this.flashlight.intensity = on ? this.flashlightBaseIntensity : 0;
+  }
+
+  setNightShiftFlashlight(enabled: boolean): void {
+    if (enabled) {
+      this.flashlight.color.setHex(0xfff1d6);
+      this.flashlight.distance = 18.0;
+      this.flashlight.angle = Math.PI / 6.8;
+      this.flashlight.penumbra = 0.52;
+      this.flashlight.decay = 1.8;
+      this.flashlightBaseIntensity = 12.5;
+    } else {
+      this.flashlight.color.setHex(0xfff4de);
+      this.flashlight.distance = 22.0;
+      this.flashlight.angle = Math.PI / 5.4;
+      this.flashlight.penumbra = 0.55;
+      this.flashlight.decay = 1.6;
+      this.flashlightBaseIntensity = 11.5;
+    }
+    this.flashlight.intensity = this.flashlightOn ? this.flashlightBaseIntensity : 0;
+  }
+
   toggleFlashlight(): boolean {
+    if (this.lockerLocked) return false;
     this.flashlightOn = !this.flashlightOn;
-    this.flashlight.intensity = this.flashlightOn ? 11.5 : 0;
+    this.flashlight.intensity = this.flashlightOn ? this.flashlightBaseIntensity : 0;
     return this.flashlightOn;
+  }
+
+  getStamina01(): number {
+    return Math.max(0, Math.min(1, this.stamina / 100));
+  }
+
+  isSprinting(): boolean {
+    return this.sprinting;
+  }
+
+  isExhausted(): boolean {
+    return this.exhausted;
+  }
+
+  resetStamina(): void {
+    this.stamina = 100;
+    this.exhausted = false;
+    this.regenDelayTimer = 0;
+    this.sprinting = false;
+  }
+
+  setLockerLock(active: boolean, baseYaw = 0, pos?: THREE.Vector3): void {
+    this.lockerLocked = active;
+    if (active) {
+      this.sprinting = false;
+      this.setFlashlightEnabled(false);
+      if (pos) {
+        this.position.copy(pos);
+        this.currentEyeHeight = pos.y;
+      }
+      this.input.setLookAngles(baseYaw, 0);
+      this.input.setYawPitchClamp({
+        baseYaw,
+        maxYawOffset: (35 * Math.PI) / 180,
+        maxPitch: (15 * Math.PI) / 180,
+      });
+      this.syncCamera(0);
+    } else {
+      this.input.setYawPitchClamp(null);
+      if (pos) {
+        this.position.copy(pos);
+        this.currentEyeHeight = pos.y;
+        this.baseEyeHeight = pos.y;
+      }
+      this.syncCamera(0);
+    }
   }
 
   isFlashlightOn(): boolean {
@@ -87,9 +164,15 @@ export class PlayerController {
   ): void {
     const { yaw, pitch } = this.input.getLookAngles();
     const snap = this.input.getMovementSnapshot();
-    this.crouching = snap.crouching;
-    const targetEye = snap.crouching ? Math.max(0.95, this.baseEyeHeight - 0.58) : this.baseEyeHeight;
-    this.currentEyeHeight += (targetEye - this.currentEyeHeight) * Math.min(1, dt * 9.0);
+    this.crouching = this.lockerLocked ? true : snap.crouching;
+    const targetEye = this.lockerLocked
+      ? this.currentEyeHeight
+      : snap.crouching
+        ? Math.max(0.95, this.baseEyeHeight - 0.58)
+        : this.baseEyeHeight;
+    if (!this.lockerLocked) {
+      this.currentEyeHeight += (targetEye - this.currentEyeHeight) * Math.min(1, dt * 9.0);
+    }
 
     const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -98,20 +181,45 @@ export class PlayerController {
       .addScaledVector(forward, snap.forward)
       .addScaledVector(right, snap.strafe);
 
+    const moving = !this.lockerLocked && move.lengthSq() > 0;
+    const wantsSprint = moving && snap.sprint && !snap.crouching && !this.exhausted;
+    if (wantsSprint) {
+      this.sprinting = true;
+      this.regenDelayTimer = 1.1;
+      this.stamina = Math.max(0, this.stamina - 22.0 * dt);
+      if (this.stamina <= 0) {
+        this.exhausted = true;
+        this.sprinting = false;
+      }
+    } else {
+      this.sprinting = false;
+      if (this.regenDelayTimer > 0) {
+        this.regenDelayTimer = Math.max(0, this.regenDelayTimer - dt);
+      } else {
+        const rate = moving ? 11.0 : 16.0;
+        this.stamina = Math.min(100, this.stamina + rate * dt);
+        if (this.exhausted && this.stamina >= 25) {
+          this.exhausted = false;
+        }
+      }
+    }
+
     let bobOffset = 0;
-    if (move.lengthSq() > 0) {
+    if (moving) {
       move.normalize();
-      const speed = snap.crouching ? 1.18 : snap.slowWalk ? 1.45 : 2.65;
+      const speed = snap.crouching ? 1.25 : snap.slowWalk ? 1.45 : this.sprinting ? 4.85 : 2.65;
       const next = this.collision.resolveMovement(
         this.position,
         move.x * speed * dt,
         move.z * speed * dt,
       );
       this.position.copy(next);
-      this.stridePhase += dt * (snap.crouching ? 4.8 : snap.slowWalk ? 6.2 : 9.4);
-      bobOffset = Math.sin(this.stridePhase) * (snap.crouching ? 0.008 : snap.slowWalk ? 0.012 : 0.024);
+      this.stridePhase += dt * (snap.crouching ? 4.8 : snap.slowWalk ? 6.2 : this.sprinting ? 14.5 : 9.4);
+      bobOffset =
+        Math.sin(this.stridePhase) *
+        (snap.crouching ? 0.008 : snap.slowWalk ? 0.012 : this.sprinting ? 0.036 : 0.024);
 
-      this.stepAccum += dt * (snap.crouching ? 0.85 : snap.slowWalk ? 1.15 : 1.9);
+      this.stepAccum += dt * (snap.crouching ? 0.85 : snap.slowWalk ? 1.15 : this.sprinting ? 3.05 : 1.9);
       if (this.stepAccum >= 1) {
         this.stepAccum = 0;
         onFootstep();

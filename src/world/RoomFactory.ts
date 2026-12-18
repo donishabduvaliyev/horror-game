@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { AssetLoader, ModelId } from '../core/AssetLoader.ts';
 import type { RoomNpcPlacement } from '../characters/NpcRoomController.ts';
 import type { HallucinationAnchor } from '../directors/ApparitionDirector.ts';
+import type { NightShiftHubHandles } from '../nightshift/types.ts';
 import type { BoxCollider } from './CollisionSystem.ts';
 
 export interface InteractableTarget {
@@ -20,7 +21,18 @@ export interface InteractableTarget {
     | 'seat'
     | 'archive_terminal'
     | 'notebook'
-    | 'npc';
+    | 'npc'
+    | 'locker'
+    | 'entry_point'
+    | 'plank_stack'
+    | 'snare_crate'
+    | 'snare_spot'
+    | 'flare_crate'
+    | 'light_switch'
+    | 'shutter_button'
+    | 'glass_smudge'
+    | 'desk_phone'
+    | 'desk_crt';
   readonly doorId?: string;
   readonly npcId?: string;
 }
@@ -80,6 +92,7 @@ export interface RoomBuildResult {
     readonly lookAt: THREE.Vector3;
   };
   readonly breakerLed?: THREE.Mesh;
+  readonly nightShiftHub?: NightShiftHubHandles;
 }
 
 export class RoomFactory {

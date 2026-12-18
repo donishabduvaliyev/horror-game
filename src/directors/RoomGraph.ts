@@ -124,6 +124,12 @@ const CHAPTER_1_NODES: Record<RoomId, RoomNode> = {
       { doorId: 'hall_back_corridor', label: 'North Wing', targetRoom: 'infinite_corridor' },
     ],
   },
+  night_shift_hub: {
+    id: 'night_shift_hub',
+    title: 'Reception — Night Shift',
+    criticalPath: false,
+    exits: [],
+  },
 };
 
 export class RoomGraph {

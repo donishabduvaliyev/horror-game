@@ -37,6 +37,7 @@ import { InfectionDirector } from './infection/InfectionDirector.ts';
 import { pickFarthestHuntCorner } from './investigation/EscapeHuntHelper.ts';
 import { CampaignDirector } from './narrative/CampaignDirector.ts';
 import { EndingDirector } from './narrative/EndingDirector.ts';
+import { NightShiftRuntime } from './nightshift/NightShiftRuntime.ts';
 import { StealthSystem, type StealthPosture } from './survival/StealthSystem.ts';
 import {
   ATTENDANCE_HALL_PATROL_WAYPOINTS,
@@ -202,9 +203,15 @@ async function bootstrap(): Promise<void> {
     }
   }
 
+  let nightShiftRuntime: NightShiftRuntime | null = null;
+  const urlParams = new URLSearchParams(window.location.search);
+  const gameMode: 'nightshift' | 'classic' =
+    urlParams.get('mode') === 'classic' ? 'classic' : 'nightshift';
+
   function setPaused(open: boolean): void {
     if (!started || inDriveTransition || chapterEnded) return;
     pauseOpen = open;
+    nightShiftRuntime?.setPaused(open);
     if (open) {
       closeViewfinder();
       input.setFrozen(true);
@@ -214,18 +221,61 @@ async function bootstrap(): Promise<void> {
       hud.setPauseVisible(false);
       if (!modalOpen) {
         input.setFrozen(false);
-        input.requestLock();
+        if (!nightShiftRuntime?.shouldSuppressPointerLockPause()) {
+          input.requestLock();
+        }
       }
     }
   }
 
   const input = new InputController(canvas, {
-    onInteract: () => void handleInteract(),
+    onInteract: () => {
+      if (nightShiftRuntime?.isActive()) {
+        nightShiftRuntime.handleInteractTap();
+        return;
+      }
+      void handleInteract();
+    },
     onToggleFlashlight: () => {
       if (!started || pauseOpen || inDriveTransition || chapterEnded) return;
+      if (nightShiftRuntime?.isActive()) {
+        player.toggleFlashlight();
+        bus.emit('nightshift:audio', { cue: 'lamp_click' });
+        return;
+      }
       if (horrorDirector.getState().currentRoom === 'apartment') return;
       player.toggleFlashlight();
       emitInventory();
+    },
+    onQuickKey:
+      gameMode === 'nightshift'
+        ? (num) => {
+            nightShiftRuntime?.handleQuickQuestion(num);
+          }
+        : undefined,
+    onPhotoSnap: () => {
+      if (nightShiftRuntime?.isActive()) nightShiftRuntime.handlePhotograph();
+    },
+    onApprove: () => {
+      if (nightShiftRuntime?.isActive()) nightShiftRuntime.handleApprove();
+    },
+    onShutterToggle: () => {
+      if (nightShiftRuntime?.isActive()) nightShiftRuntime.handleQuarantine();
+    },
+    onFlareToggle: () => {
+      if (nightShiftRuntime?.isActive()) nightShiftRuntime.handleToggleFlare();
+    },
+    onDeskLampToggle: () => {
+      if (nightShiftRuntime?.isActive()) nightShiftRuntime.handleToggleLamp();
+    },
+    onPrimaryFire: () => {
+      if (nightShiftRuntime?.isActive()) {
+        return nightShiftRuntime.handlePrimaryFire();
+      }
+      return false;
+    },
+    onSpaceAction: () => {
+      if (nightShiftRuntime?.isActive()) nightShiftRuntime.handleSpaceAction();
     },
     onToggleViewfinder: () => {
       if (!started || pauseOpen || inDriveTransition || chapterEnded || modalOpen) return;
@@ -239,6 +289,10 @@ async function bootstrap(): Promise<void> {
     onShutter: () => void handleShutter(),
     onToggleGallery: () => {
       if (!started || pauseOpen || inDriveTransition || chapterEnded) return;
+      if (nightShiftRuntime?.isActive()) {
+        nightShiftRuntime.handleToggleCrt();
+        return;
+      }
       if (modalOpen) {
         closeActiveModal();
         return;
@@ -274,6 +328,7 @@ async function bootstrap(): Promise<void> {
       }
     },
     onPointerLockLost: () => {
+      if (nightShiftRuntime?.shouldSuppressPointerLockPause()) return;
       if (started && !pauseOpen && !modalOpen && !inDriveTransition && !chapterEnded && !grabSequence.active) {
         setPaused(true);
       }
@@ -310,12 +365,24 @@ async function bootstrap(): Promise<void> {
     'infinite_corridor',
     'infinite_classroom',
     'attendance_hall',
+    'night_shift_hub',
   ]);
-  const urlParams = new URLSearchParams(window.location.search);
   const requestedRoomRaw = urlParams.get('room') as RoomId | null;
   const requestedPeriod = Number(urlParams.get('period') ?? '1');
   const demoGrabMode = urlParams.get('demo') === 'grab';
-  const initialRoom: RoomId = requestedRoomRaw && allowedRooms.has(requestedRoomRaw) ? requestedRoomRaw : 'apartment';
+  const nsNightParam = Math.max(1, Math.min(1, Number(urlParams.get('night') ?? '1') || 1));
+  const nsVisitorRaw = urlParams.get('visitor');
+  const nsVisitorParam = nsVisitorRaw !== null ? Number(nsVisitorRaw) : undefined;
+  const nsSkipBrief = urlParams.get('skipBrief') === '1';
+  const nsLockdownRaw = urlParams.get('lockdown');
+  const nsLockdownParam: 'prep' | 'hunt' | null =
+    nsLockdownRaw === 'hunt' ? 'hunt' : nsLockdownRaw === '1' || nsLockdownRaw === 'prep' ? 'prep' : null;
+  const initialRoom: RoomId =
+    gameMode === 'nightshift'
+      ? 'night_shift_hub'
+      : requestedRoomRaw && allowedRooms.has(requestedRoomRaw)
+        ? requestedRoomRaw
+        : 'apartment';
 
   async function rebuildCurrentRoomForLanguage(): Promise<void> {
     const st = horrorDirector.getState();
@@ -369,8 +436,24 @@ async function bootstrap(): Promise<void> {
   const hud = new HudController(hudRoot, bus, {
     i18n,
     initialSettings: currentSettings,
-    hasSavedShift: canContinueSave,
+    hasSavedShift: gameMode === 'nightshift' ? false : canContinueSave,
     onBeginClick: () => {
+      if (gameMode === 'nightshift') {
+        started = true;
+        pauseOpen = false;
+        audio.unlock();
+        hud.setNightShiftMode(true);
+        bus.emit('room:enter', { roomId: 'night_shift_hub', fromDoorId: null });
+        nightShiftRuntime?.startNight(nsNightParam, {
+          visitorIndex: nsVisitorParam,
+          skipBrief: nsSkipBrief,
+          lockdown: nsLockdownParam,
+        });
+        if (nsVisitorParam === undefined && !nsLockdownParam) {
+          input.requestLock();
+        }
+        return;
+      }
       started = true;
       pauseOpen = false;
       if (escapeHuntState.startTimerId !== null) {
@@ -473,6 +556,15 @@ async function bootstrap(): Promise<void> {
     },
     onResumeClick: () => setPaused(false),
     onMainMenuClick: () => {
+      if (gameMode === 'nightshift') {
+        nightShiftRuntime?.stopToMenu();
+        pauseOpen = false;
+        started = false;
+        input.setFrozen(true);
+        input.exitLock();
+        hud.setStartMenuVisible(true, false);
+        return;
+      }
       clearRollCallTimers();
       closeViewfinder();
       modalOpen = false;
@@ -501,7 +593,11 @@ async function bootstrap(): Promise<void> {
         i18n.setLang(currentSettings.language);
         audio.setLanguage(currentSettings.language);
         substitute.setLanguage(currentSettings.language);
-        void rebuildCurrentRoomForLanguage();
+        if (gameMode === 'nightshift') {
+          nightShiftRuntime?.onLanguageChanged();
+        } else {
+          void rebuildCurrentRoomForLanguage();
+        }
       }
       hud.applySettings(currentSettings);
     },
@@ -923,10 +1019,17 @@ async function bootstrap(): Promise<void> {
     const lang = i18n.getLang();
     const delta = spatialDirector.computeActiveDelta(roomId, latest, inBlackout, lang);
 
-    if (roomId === 'gate_entrance') {
+    if (roomId === 'night_shift_hub') {
+      renderer.toneMappingExposure = 0.78;
+      scene.background = new THREE.Color(0x06080b);
+      scene.fog = new THREE.FogExp2(0x07090c, 0.038);
+      camera.layers.enable(2);
+    } else if (roomId === 'gate_entrance') {
+      renderer.toneMappingExposure = 0.96;
       scene.background = new THREE.Color(0x080c14);
       scene.fog = new THREE.FogExp2(0x080c14, 0.032);
     } else {
+      renderer.toneMappingExposure = 0.96;
       const fogDensity =
         roomId === 'apartment'
           ? 0.015
@@ -1035,6 +1138,10 @@ async function bootstrap(): Promise<void> {
       }, 2400);
     }
 
+    if (gameMode === 'nightshift' && roomId === 'night_shift_hub') {
+      hud.setNightShiftMode(true);
+      nightShiftRuntime?.attachRoom(activeRoom);
+    }
     if (persist) {
       saveStore.saveState(latest);
     }
@@ -1490,6 +1597,33 @@ async function bootstrap(): Promise<void> {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
+  if (gameMode === 'nightshift') {
+    nightShiftRuntime = new NightShiftRuntime({
+      scene,
+      camera,
+      renderer,
+      canvas,
+      hudRoot,
+      bus,
+      loader,
+      i18n,
+      input,
+      player,
+      collision,
+      atmosphere,
+      substitute,
+      onReturnToMenu: () => {
+        nightShiftRuntime?.stopToMenu();
+        pauseOpen = false;
+        started = false;
+        input.setFrozen(true);
+        input.exitLock();
+        hud.setStartMenuVisible(true, false);
+      },
+    });
+    hud.setNightShiftMode(true);
+  }
+
   await enterRoom(initialRoom, null, false);
 
   let lastStealthKey = '';
@@ -1499,6 +1633,31 @@ async function bootstrap(): Promise<void> {
     const dt = Math.min(0.05, (now - prevTime) / 1000);
     prevTime = now;
     const timeSec = now * 0.001;
+
+    if (gameMode === 'nightshift') {
+      const snap = input.getMovementSnapshot();
+      const isMoving = snap.forward !== 0 || snap.strafe !== 0;
+      const breath = AtmosphereController.computeBreathingRig(
+        timeSec,
+        nightShiftRuntime?.isActive() ? 35 : 10,
+        isMoving,
+      );
+      const shock = atmosphere.sampleShock(dt, timeSec);
+      if (started && !pauseOpen) {
+        player.update(dt, () => bus.emit('audio:cue', { cue: 'footstep' }), {
+          breathY: breath.offsetY,
+          rollZ: breath.rollZ,
+          shockPitch: shock.pitchOffset,
+          shockYaw: shock.yawOffset,
+          shockRoll: shock.rollOffset,
+        });
+      }
+      nightShiftRuntime?.update(dt, now);
+      renderer.render(scene, camera);
+      requestAnimationFrame(tick);
+      return;
+    }
+
     const st = horrorDirector.getState();
 
     const snap = input.getMovementSnapshot();

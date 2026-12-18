@@ -81,11 +81,13 @@ export class AtmosphereController {
     tension: number,
     staringAtSubstitute: boolean,
     viewfinderOpen: boolean,
+    sprinting = false,
   ): number {
     if (viewfinderOpen) return 46;
     const tensionDrop = Math.max(0, (tension - 30) / 70) * 6.0;
     const entityDrop = staringAtSubstitute ? 4.5 : 0;
-    return Math.max(52, 64 - tensionDrop - entityDrop);
+    const sprintBoost = sprinting ? 7.0 : 0;
+    return Math.min(72, Math.max(52, 64 - tensionDrop - entityDrop + sprintBoost));
   }
 
   static computeBreathingRig(

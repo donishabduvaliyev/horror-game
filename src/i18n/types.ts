@@ -1,9 +1,10 @@
 /** Typed English & Uzbek (O‘zbekcha Latin) localization bundle definitions. */
 import type { EndingId, ShotTargetId } from '../core/GameState.ts';
 import type { InvestigationLocale } from './investigationEn.ts';
+import type { NightShiftLocale } from './nightShiftEn.ts';
 
 export type Language = 'en' | 'uz';
-export type { InvestigationLocale };
+export type { InvestigationLocale, NightShiftLocale };
 
 export interface TranslationBundle {
   readonly meta: {
@@ -234,5 +235,6 @@ export interface TranslationBundle {
     };
   };
   readonly investigation: InvestigationLocale;
+  readonly nightShift: NightShiftLocale;
   readonly narration: Readonly<Record<string, string>>;
 }

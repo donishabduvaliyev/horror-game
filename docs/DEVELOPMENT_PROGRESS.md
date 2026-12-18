@@ -53,3 +53,14 @@
 - [x] **Campaign Phase B — Period 3 (*The Continuity Project*, Faculty Office & Restricted Archive):** Staff cover-up logs (`stf_301_grant`, `stf_301_keller`, `stf_301_wade`, `stf_301_cross`), Dr. Victor Brennan (`tch_301_brennan`) impersonation & tampering escalation, and Daniel's 1994 pre-arrival archive photograph (`photo_1994_daniel`)
 - [x] **Campaign Phase C — Period 4 (*The School Remembers*, Infinite Wing):** Seat 21 doppelgänger (`dop_401_daniel`), Halcyon Charter #94-21 (`halcyon_contract_daniel`), Daniel's suppressed 1994 timeline (`mem_401_clara`, `mem_401_arthur`, `mem_401_elena`, `tch_401_mercer`), and playable Unnumbered Homeroom (`infinite_classroom`)
 - [x] **Campaign Phase D — Period 5 (*The Last Attendance*, Attendance Hall) & Three Endings:** `EndingDirector.ts` (*The Departure*, *The Replacement*, *The Continuity*) with clean/scarred campaign consequence variants, Period 5 Continuity Archive Terminal inside `attendance_hall`, Master Register lockdown (`full_hunt`), EN/UZ localization, and full regression verification
+
+---
+
+## Night-Shift Reception Rebuild (`docs/NIGHTSHIFT_MASTER_SPEC.md`)
+
+> Canonical anti-drift specification suite — Classic 5-period mode remains intact behind `?mode=classic`.
+
+- [x] **Canonical Spec Suite:** [NIGHTSHIFT_MASTER_SPEC.md](NIGHTSHIFT_MASTER_SPEC.md) + `docs/nightshift/01_CORE_LOOP_AND_MECHANICS.md` through `06_TECHNICAL_ARCHITECTURE_AND_MILESTONES.md` (0 placeholders, verified audio paths & colliders)
+- [x] **Milestone 1 (Prototypes A + B + C — Complete Night 1):** Lean `night_shift_hub`, sprint/stamina, desk-lamp `GlassReflectionController`, DSLR dual-render w/ flash Polaroid, Halcyon UV launcher, 5 Night 1 visitors (incl. Bicycle Boy, Ceiling Walker, Perfect Visitor), chores, lockdown/barricades/snare/lockers/mic, Substitute 12-state Hunt AI, 31 real-audio cues, EN/UZ parity, `32/32` test suites (`106/106` tests) & Chromium QA
+- [ ] **Milestone 2 (Prototype D — Nights 2–5 & Seat 21 Finale):** Remaining 9 archetypes & props, Bicycle Boy & Janitor multi-night memory, Nights 2–4 escalation, Night 5 `AB-1994-021` inverted-booth DSLR & 3 Seat 21 endings, EN/UZ parity, tests & Chromium QA
+- [ ] **Milestone 3 (Prototype E — Endless Mode & Polish):** Endless Mode unlocked post-Night 5, mic calibration & UX polish, performance/disposal verification, regression QA & walkthrough

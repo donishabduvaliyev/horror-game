@@ -1,5 +1,6 @@
 /** Complete English translation dictionary (1994 Alderbrook Archive tone). */
 import { INVESTIGATION_EN } from './investigationEn.ts';
+import { NIGHT_SHIFT_EN } from './nightShiftEn.ts';
 import type { TranslationBundle } from './types.ts';
 
 export const EN_TRANSLATIONS: TranslationBundle = {
@@ -7,26 +8,26 @@ export const EN_TRANSLATIONS: TranslationBundle = {
     pageTitle: 'THE LAST ATTENDANCE',
   },
   menu: {
-    eyebrow: 'TUESDAY · NOV 14 · 21:15 · HALCYON FIELD INVESTIGATION',
+    eyebrow: 'ALDERBROOK NO. 14 · 12:00 AM · NIGHT SHIFT',
     title: 'THE LAST ATTENDANCE',
     synopsis:
-      'Assigned by Halcyon to investigate Alderbrook Municipal School No. 14—officially closed November 14, 1994—following reports of missing students, irregular staff behavior, and recent impossible attendance logs. Verify every identity and submit a final report before dawn.',
-    continueShift: 'Continue Saved Shift',
-    newShift: 'New Evening Shift',
-    beginShift: 'Begin Evening Shift',
+      'Assigned by Halcyon to the graveyard reception desk at Alderbrook No. 14—closed November 14, 1994—where visitors arriving at your glass may have been dead for decades, and some of the strangest ones are the least dangerous.',
+    continueShift: 'Continue Night Shift',
+    newShift: 'Begin Night 1',
+    beginShift: 'Begin Night 1',
     settings: 'Settings',
     languageLabel: 'LANGUAGE',
-    controlsHint: 'DESKTOP ARCHIVAL EDITION · WEAR HEADPHONES',
+    controlsHint: 'DESKTOP EDITION · WEAR HEADPHONES · OPTIONAL LOCAL MIC',
     controls: {
       move: ['WASD', 'Move'],
-      slow: ['SHIFT', 'Slow Step'],
-      crouch: ['CTRL / X', 'Crouch / Hide'],
-      look: ['MOUSE', 'Look'],
-      interact: ['E', 'Interact'],
-      light: ['F', 'Flashlight'],
-      viewfinder: ['RMB / C', 'DSLR Lens'],
-      shutter: ['LMB', 'Shutter'],
-      gallery: ['TAB', 'Clipboard'],
+      slow: ['SHIFT / ALT', 'Sprint / Slow'],
+      crouch: ['CTRL / X', 'Crouch'],
+      look: ['MOUSE / RMB', 'Look'],
+      interact: ['E', 'Interact / Hold'],
+      light: ['F / L', 'Flashlight / Lamp'],
+      viewfinder: ['Q', 'DSLR Photo'],
+      shutter: ['V / R', 'Approve / Shutter'],
+      gallery: ['G / TAB', 'UV Flare / CRT'],
       pause: ['ESC', 'Pause'],
     },
   },
@@ -257,6 +258,7 @@ export const EN_TRANSLATIONS: TranslationBundle = {
     },
   },
   investigation: INVESTIGATION_EN,
+  nightShift: NIGHT_SHIFT_EN,
   narration: {
     nar_01_apartment:
       'Just a routine survey before sunrise, Daniel. Keys and camera are on the desk—nothing to hurry for.',

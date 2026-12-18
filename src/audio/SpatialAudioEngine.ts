@@ -11,6 +11,7 @@ import type { EventBus, GameEventMap } from '../core/EventBus.ts';
 import type { RoomId } from '../core/GameState.ts';
 import type { NarrationStage } from '../directors/NarrationDirector.ts';
 import type { Language } from '../i18n/types.ts';
+import type { NightShiftAudioCue } from '../nightshift/types.ts';
 
 type AudioCue = GameEventMap['audio:cue']['cue'];
 type NarrationPayload = GameEventMap['narration:play'];
@@ -84,11 +85,13 @@ export class SpatialAudioEngine {
   private activeNarratorGains: GainNode[] = [];
   private narrationToken = 0;
   private readonly activeCueUntil = new Map<AudioCue, number>();
+  private readonly nsCueUntil = new Map<NightShiftAudioCue, number>();
   private currentTension = 0;
   private lastRoomId: RoomId = 'apartment';
 
   constructor(bus: EventBus) {
     bus.on('audio:cue', ({ cue }) => void this.playCue(cue));
+    bus.on('nightshift:audio', ({ cue, pan }) => void this.playLayeredNightShiftCue(cue, pan));
     bus.on('narration:play', (payload) => void this.playNarration(payload));
     bus.on('room:enter', ({ roomId }) => {
       this.lastRoomId = roomId;
@@ -278,6 +281,7 @@ export class SpatialAudioEngine {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     const isOutdoorOrApt = roomId === 'apartment' || roomId === 'gate_entrance';
+    const isNightShift = roomId === 'night_shift_hub';
     const isDeepZone =
       roomId === 'infinite_corridor' ||
       roomId === 'infinite_classroom' ||
@@ -288,19 +292,23 @@ export class SpatialAudioEngine {
 
     if (this.rainBed) {
       this.rainBed.gain.gain.setTargetAtTime(
-        isOutdoorOrApt ? (roomId === 'gate_entrance' ? 0.30 : 0.15) : 0.03,
+        isOutdoorOrApt ? (roomId === 'gate_entrance' ? 0.30 : 0.15) : isNightShift ? 0.09 : 0.03,
         t,
         0.35,
       );
     }
     if (this.hallBed) {
-      this.hallBed.gain.gain.setTargetAtTime(isOutdoorOrApt ? 0 : 0.16, t, 0.35);
+      this.hallBed.gain.gain.setTargetAtTime(isOutdoorOrApt ? 0 : isNightShift ? 0.15 : 0.16, t, 0.35);
     }
     if (this.humBed) {
-      this.humBed.gain.gain.setTargetAtTime(isOutdoorOrApt ? 0 : 0.075, t, 0.35);
+      this.humBed.gain.gain.setTargetAtTime(isOutdoorOrApt ? 0 : isNightShift ? 0.07 : 0.075, t, 0.35);
     }
     if (this.deepHallBed) {
-      this.deepHallBed.gain.gain.setTargetAtTime(!isOutdoorOrApt && isDeepZone ? 0.19 : 0, t, 0.45);
+      this.deepHallBed.gain.gain.setTargetAtTime(
+        isNightShift ? 0.12 : !isOutdoorOrApt && isDeepZone ? 0.19 : 0,
+        t,
+        0.45,
+      );
     }
   }
 
@@ -543,6 +551,209 @@ export class SpatialAudioEngine {
       g.gain.setValueAtTime(0.45, now + 2.4);
       g.gain.linearRampToValueAtTime(0.001, now + 3.4);
       src.stop(now + 3.45);
+    }
+  }
+
+  /**
+   * Plays all 31 Night-Shift cues by layering verified real audio files from available.json
+   * (docs/nightshift/05_SUBSTITUTE_AI_AND_AUDIO_UI.md Section 6). Zero synthetic oscillators, zero 404s.
+   */
+  async playLayeredNightShiftCue(cue: NightShiftAudioCue, panOverride?: number): Promise<void> {
+    if (!this.ctx) return;
+    await this.loadIndex();
+    if (!this.ctx) return;
+
+    interface LayerSpec {
+      readonly path: string;
+      readonly gain: number;
+      readonly rate: number;
+      readonly delayMs?: number;
+      readonly filterType?: BiquadFilterType;
+      readonly freq?: number;
+      readonly pan?: number;
+      readonly wet?: number;
+    }
+
+    const defs: Record<NightShiftAudioCue, { cooldownMs: number; layers: readonly LayerSpec[] }> = {
+      flare_draw: { cooldownMs: 200, layers: [{ path: '/assets/audio/sfx/pickup.mp3', gain: 0.55, rate: 0.88 }] },
+      flare_fire: {
+        cooldownMs: 400,
+        layers: [
+          { path: '/assets/audio/sfx/blackout.mp3', gain: 0.95, rate: 1.18, filterType: 'highpass', freq: 120 },
+          { path: '/assets/audio/sfx/shutter.mp3', gain: 0.85, rate: 0.68, filterType: 'highpass', freq: 120 },
+          { path: '/assets/audio/sfx/substitute_rasp.mp3', gain: 0.5, rate: 1.35, delayMs: 45 },
+        ],
+      },
+      flare_empty: {
+        cooldownMs: 250,
+        layers: [{ path: '/assets/audio/sfx/pickup.mp3', gain: 0.42, rate: 1.55, filterType: 'highpass', freq: 900 }],
+      },
+      shutter_slam: {
+        cooldownMs: 500,
+        layers: [
+          { path: '/assets/audio/sfx/door.mp3', gain: 0.9, rate: 0.62, filterType: 'lowpass', freq: 1800 },
+          { path: '/assets/audio/sfx/blackout.mp3', gain: 0.72, rate: 0.82, delayMs: 25 },
+        ],
+      },
+      shutter_open: {
+        cooldownMs: 400,
+        layers: [{ path: '/assets/audio/sfx/chair_scrape_02.mp3', gain: 0.48, rate: 0.78, filterType: 'lowpass', freq: 1600 }],
+      },
+      plank_pickup: { cooldownMs: 200, layers: [{ path: '/assets/audio/sfx/pickup.mp3', gain: 0.55, rate: 0.76 }] },
+      plank_nail: {
+        cooldownMs: 180,
+        layers: [
+          { path: '/assets/audio/sfx/distant_knock.mp3', gain: 0.78, rate: 1.45 },
+          { path: '/assets/audio/sfx/pickup.mp3', gain: 0.52, rate: 0.9, delayMs: 12 },
+        ],
+      },
+      plank_bang: {
+        cooldownMs: 300,
+        layers: [
+          { path: '/assets/audio/sfx/distant_knock.mp3', gain: 0.92, rate: 0.72, pan: panOverride ?? 0 },
+          { path: '/assets/audio/sfx/door.mp3', gain: 0.65, rate: 0.7, delayMs: 18, pan: panOverride ?? 0 },
+        ],
+      },
+      plank_break: {
+        cooldownMs: 500,
+        layers: [
+          { path: '/assets/audio/sfx/chair_scrape.mp3', gain: 0.85, rate: 0.65, pan: panOverride ?? 0 },
+          { path: '/assets/audio/sfx/door.mp3', gain: 0.92, rate: 0.58, delayMs: 35, pan: panOverride ?? 0 },
+        ],
+      },
+      snare_place: { cooldownMs: 250, layers: [{ path: '/assets/audio/sfx/pickup.mp3', gain: 0.48, rate: 0.7 }] },
+      snare_snap: {
+        cooldownMs: 500,
+        layers: [
+          { path: '/assets/audio/sfx/shoulder_grab.mp3', gain: 0.9, rate: 1.35 },
+          { path: '/assets/audio/sfx/substitute_rasp.mp3', gain: 0.8, rate: 0.92, delayMs: 20 },
+        ],
+      },
+      phone_ring: {
+        cooldownMs: 2400,
+        layers: [{ path: '/assets/audio/sfx/pa_chime.mp3', gain: 0.62, rate: 1.28, filterType: 'bandpass', freq: 1400, pan: -0.35 }],
+      },
+      phone_pickup: { cooldownMs: 250, layers: [{ path: '/assets/audio/sfx/pickup.mp3', gain: 0.58, rate: 1.12, pan: -0.35 }] },
+      bell_ding: {
+        cooldownMs: 350,
+        layers: [{ path: '/assets/audio/sfx/pa_chime.mp3', gain: 0.5, rate: 1.65, filterType: 'highpass', freq: 1200 }],
+      },
+      locker_enter: {
+        cooldownMs: 300,
+        layers: [{ path: '/assets/audio/sfx/door.mp3', gain: 0.65, rate: 1.22, filterType: 'lowpass', freq: 2200 }],
+      },
+      locker_exit: { cooldownMs: 300, layers: [{ path: '/assets/audio/sfx/door.mp3', gain: 0.62, rate: 1.1 }] },
+      locker_rip: {
+        cooldownMs: 600,
+        layers: [
+          { path: '/assets/audio/sfx/chair_scrape.mp3', gain: 0.88, rate: 1.2 },
+          { path: '/assets/audio/sfx/shoulder_grab.mp3', gain: 0.95, rate: 0.85, delayMs: 30 },
+        ],
+      },
+      lockdown_alarm: {
+        cooldownMs: 1800,
+        layers: [
+          { path: '/assets/audio/sfx/pa_chime.mp3', gain: 0.82, rate: 0.64 },
+          { path: '/assets/audio/sfx/blackout.mp3', gain: 0.72, rate: 0.95 },
+        ],
+      },
+      glass_knock: {
+        cooldownMs: 450,
+        layers: [{ path: '/assets/audio/sfx/distant_knock.mp3', gain: 0.68, rate: 1.15, filterType: 'highpass', freq: 500, pan: panOverride ?? 0 }],
+      },
+      glass_slam: {
+        cooldownMs: 1000,
+        layers: [
+          { path: '/assets/audio/sfx/door.mp3', gain: 1.0, rate: 0.55 },
+          { path: '/assets/audio/sfx/stinger_02.mp3', gain: 0.88, rate: 0.88 },
+        ],
+      },
+      glass_wipe: {
+        cooldownMs: 300,
+        layers: [{ path: '/assets/audio/sfx/chalk_scratch.mp3', gain: 0.38, rate: 0.85, filterType: 'lowpass', freq: 1900 }],
+      },
+      breaker_trip: { cooldownMs: 600, layers: [{ path: '/assets/audio/sfx/blackout.mp3', gain: 0.95, rate: 0.9 }] },
+      breaker_restore: {
+        cooldownMs: 500,
+        layers: [
+          { path: '/assets/audio/sfx/fluorescent_buzz_02.mp3', gain: 0.55, rate: 1.0 },
+          { path: '/assets/audio/sfx/pickup.mp3', gain: 0.65, rate: 0.82, delayMs: 40 },
+        ],
+      },
+      lamp_click: { cooldownMs: 150, layers: [{ path: '/assets/audio/sfx/pickup.mp3', gain: 0.45, rate: 1.42, pan: -0.3 }] },
+      dslr_snap: { cooldownMs: 1200, layers: [{ path: '/assets/audio/sfx/shutter.mp3', gain: 0.82, rate: 1.02 }] },
+      shift_bell: { cooldownMs: 2000, layers: [{ path: '/assets/audio/sfx/pa_chime.mp3', gain: 0.78, rate: 0.92, wet: 0.55 }] },
+      stamp_approve: { cooldownMs: 300, layers: [{ path: '/assets/audio/sfx/distant_knock.mp3', gain: 0.52, rate: 1.65, pan: 0.15 }] },
+      crt_toggle: { cooldownMs: 200, layers: [{ path: '/assets/audio/sfx/fluorescent_buzz_03.mp3', gain: 0.26, rate: 1.2, pan: 0.35 }] },
+      crt_glitch: { cooldownMs: 400, layers: [{ path: '/assets/audio/sfx/fluorescent_buzz_04.mp3', gain: 0.48, rate: 0.72, pan: 0.35 }] },
+      jumpscare_hit: {
+        cooldownMs: 1200,
+        layers: [
+          { path: '/assets/audio/sfx/stinger.mp3', gain: 1.0, rate: 1.0 },
+          { path: '/assets/audio/sfx/shoulder_grab.mp3', gain: 1.0, rate: 1.0 },
+          { path: '/assets/audio/sfx/substitute_rasp.mp3', gain: 0.95, rate: 1.0, delayMs: 120 },
+        ],
+      },
+      footstep_ceiling: {
+        cooldownMs: 260,
+        layers: [
+          {
+            path: '/assets/audio/sfx/footstep.mp3',
+            gain: 0.45,
+            rate: 1.24,
+            filterType: 'lowpass',
+            freq: 1300,
+            pan: Math.random() < 0.5 ? -0.4 : 0.4,
+          },
+        ],
+      },
+    };
+
+    const def = defs[cue];
+    const nowPerf = performance.now();
+    if (nowPerf < (this.nsCueUntil.get(cue) ?? 0)) return;
+    this.nsCueUntil.set(cue, nowPerf + def.cooldownMs);
+
+    const out = this.sfxBus ?? this.ctx.destination;
+    for (const layer of def.layers) {
+      if (!this.availableFiles?.has(layer.path)) continue;
+      const buf = await this.decodeBuffer(layer.path);
+      if (!buf || !this.ctx) continue;
+
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = layer.rate;
+      let node: AudioNode = src;
+
+      if (layer.filterType && layer.freq) {
+        const f = this.ctx.createBiquadFilter();
+        f.type = layer.filterType;
+        f.frequency.value = layer.freq;
+        node.connect(f);
+        node = f;
+      }
+
+      const g = this.ctx.createGain();
+      g.gain.value = layer.gain;
+      node.connect(g);
+      node = g;
+
+      if (layer.pan !== undefined && layer.pan !== 0) {
+        const panner = this.ctx.createStereoPanner();
+        panner.pan.value = Math.max(-0.95, Math.min(0.95, layer.pan));
+        node.connect(panner);
+        node = panner;
+      }
+
+      node.connect(out);
+      if (this.reverbNode && (layer.wet ?? 0.2) > 0) {
+        const wet = this.ctx.createGain();
+        wet.gain.value = layer.wet ?? 0.2;
+        node.connect(wet).connect(this.reverbNode);
+      }
+
+      const startAt = this.ctx.currentTime + (layer.delayMs ?? 0) / 1000;
+      src.start(startAt);
     }
   }
 }

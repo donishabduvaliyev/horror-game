@@ -243,6 +243,7 @@ export class HudController {
     bus.on('ending:triggered', ({ title, subtitle, epilogue, badgeLine, stats, campaignStats }) => {
       const t = this.i18n.t();
       this.clearNarration();
+      this.promptBox.classList.add('hidden');
       this.modalOverlay.classList.add('hidden');
       this.pauseOverlay.classList.add('hidden');
       this.settingsOverlay.classList.add('hidden');
@@ -338,6 +339,7 @@ export class HudController {
 
     bus.on('chapter:end', ({ title, subtitle }) => {
       const t = this.i18n.t();
+      this.promptBox.classList.add('hidden');
       this.clearNarration();
       this.endScreen.innerHTML = `
         <div class="tla-end-inner">
@@ -363,8 +365,15 @@ export class HudController {
     if (!this.settings.subtitlesEnabled) {
       this.clearNarration();
     }
+    const wasInMenu = !this.startOverlay.classList.contains('hidden');
     this.renderStaticUi();
-    this.root.classList.add('tla-in-menu');
+    if (wasInMenu) {
+      this.root.classList.add('tla-in-menu');
+    }
+  }
+
+  setNightShiftMode(active: boolean): void {
+    this.root.classList.toggle('tla-nightshift-mode', active);
   }
 
   setStartMenuVisible(visible: boolean, hasSavedShift?: boolean): void {

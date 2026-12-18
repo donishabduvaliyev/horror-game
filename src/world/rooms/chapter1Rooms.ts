@@ -9,6 +9,7 @@ import type { RoomBuildResult, RoomFactory, InteractableTarget } from '../RoomFa
 import type { BoxCollider } from '../CollisionSystem.ts';
 import { buildGateEntranceRoom } from './gateEntranceRoom.ts';
 import { addDoorPlaque, buildExpandedSchoolRoom } from './expandedSchoolRooms.ts';
+import { buildNightShiftHubRoom } from './nightShiftHubRoom.ts';
 
 function addFluorescentPool(
   parent: THREE.Group,
@@ -259,6 +260,10 @@ export async function buildChapter1Room(
         map: ProceduralTextures.createAcousticCeiling(floorTileX, floorTileY),
         roughness: 0.9,
       });
+
+  if (roomId === 'night_shift_hub') {
+    return buildNightShiftHubRoom(factory, { terrazzoMat, wallMat, ceilMat }, placeFramedDoor, lang);
+  }
 
   if (
     roomId === 'classroom_205' ||

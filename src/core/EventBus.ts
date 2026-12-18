@@ -1,4 +1,5 @@
 /** Strongly typed application event bus decoupling Directors, World, Audio, and HUD. */
+import type { NightShiftAudioCue } from '../nightshift/types.ts';
 import type { EndingId, RoomId } from './GameState.ts';
 
 export type GameEventMap = {
@@ -129,6 +130,7 @@ export type GameEventMap = {
     dualVoiceEcho?: boolean;
   };
   'narration:clear': Record<string, never>;
+  'nightshift:audio': { cue: NightShiftAudioCue; pan?: number };
   'chapter:end': { title: string; subtitle: string };
   'audio:cue': {
     cue:

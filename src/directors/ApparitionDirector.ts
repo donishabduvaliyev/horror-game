@@ -49,7 +49,12 @@ interface ActiveEncounter {
   triggeredBurstOnReact: boolean;
 }
 
-const EXCLUDED_ROOMS: ReadonlySet<RoomId> = new Set(['apartment', 'gate_entrance', 'attendance_hall']);
+const EXCLUDED_ROOMS: ReadonlySet<RoomId> = new Set([
+  'apartment',
+  'gate_entrance',
+  'attendance_hall',
+  'night_shift_hub',
+]);
 
 export class ApparitionDirector {
   private readonly bus: EventBus;

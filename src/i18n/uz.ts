@@ -1,5 +1,6 @@
 /** Complete literary Uzbek (O‘zbekcha Lotin) localization dictionary. */
 import { INVESTIGATION_UZ } from './investigationUz.ts';
+import { NIGHT_SHIFT_UZ } from './nightShiftUz.ts';
 import type { TranslationBundle } from './types.ts';
 
 export const UZ_TRANSLATIONS: TranslationBundle = {
@@ -7,26 +8,26 @@ export const UZ_TRANSLATIONS: TranslationBundle = {
     pageTitle: 'SO‘NGGI YO‘QLAMA',
   },
   menu: {
-    eyebrow: 'SESHANBA · 14-NOYABR · 21:15 · HALCYON DALA TEKSHIRUVI',
+    eyebrow: 'ALDERBROOK 14-MAKTAB · 00:00 · TUNGI SMENA',
     title: 'SO‘NGGI YO‘QLAMA',
     synopsis:
-      'Halcyon sizni rasman 1994-yil 14-noyabrda yopilgan Alderbrook 14-sonli maktabga yubordi — sababi yo‘qolgan o‘quvchilar, g‘alati xodimlar va yangi sana bilan chiqayotgan davomat jurnallaridir. Har bir shaxsni tekshiring va tonggacha yakuniy hisobot topshiring.',
-    continueShift: 'Saqlangan smenani davom ettirish',
-    newShift: 'Yangi tungi smena',
-    beginShift: 'Tungi smenani boshlash',
+      'Halcyon sizni 1994-yil 14-noyabrda yopilgan Alderbrook 14-sonli maktabning tungi qabulxonasiga tayinladi — oynangizga kelayotganlarning ba’zilari o‘nlab yillar oldin vafot etgan, eng g‘alati ko‘ringanlari esa ba’zan eng xavfsizi bo‘lishi mumkin.',
+    continueShift: 'Tungi smenani davom ettirish',
+    newShift: '1-tunni boshlash',
+    beginShift: '1-tunni boshlash',
     settings: 'Sozlamalar',
     languageLabel: 'TIL',
-    controlsHint: 'KOMPYUTER ARXIV VERSIYASI · QULOQCHINDA O‘YNASH TAVSIYA ETILADI',
+    controlsHint: 'KOMPYUTER VERSIYASI · QULOQCHIN TAVSIYA ETILADI · IXTIYORIY MIKROFON',
     controls: {
       move: ['WASD', 'Yurish'],
-      slow: ['SHIFT', 'Sekin qadam'],
-      crouch: ['CTRL / X', 'Cho‘kkalash / Yashirinish'],
+      slow: ['SHIFT / ALT', 'Yugurish / Sekin'],
+      crouch: ['CTRL / X', 'Cho‘kkalash'],
       look: ['SICHQONCHA', 'Qarash'],
-      interact: ['E', 'Ta’sir / Ochish'],
-      light: ['F', 'Fonar'],
-      viewfinder: ['O‘NG / C', 'Fotoapparat'],
-      shutter: ['CHAP', 'Suratga olish'],
-      gallery: ['TAB', 'Planshet / Suratlar'],
+      interact: ['E', 'Ta’sir / Ushlash'],
+      light: ['F / L', 'Fonar / Chiroq'],
+      viewfinder: ['Q', 'DSLR Surat'],
+      shutter: ['V / R', 'Ruxsat / Karantin'],
+      gallery: ['G / TAB', 'UV / CRT'],
       pause: ['ESC', 'Pauza'],
     },
   },
@@ -263,6 +264,7 @@ export const UZ_TRANSLATIONS: TranslationBundle = {
     },
   },
   investigation: INVESTIGATION_UZ,
+  nightShift: NIGHT_SHIFT_UZ,
   narration: {
     nar_01_apartment:
       'Tong otmasdan oddiy bir tekshiruv, Daniel. Kalitlar va kamera stol ustida — shoshilishga hojat yo‘q.',
