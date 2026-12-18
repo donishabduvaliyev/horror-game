@@ -58,19 +58,45 @@ export const INVESTIGATION_UZ: InvestigationLocale = {
     debriefReplayBtn: '1-darsni qayta boshlash',
     debriefExploreBtn: 'Maktab bo‘ylab davom etish',
     debriefTitleForPeriod: (period) =>
-      period === 2
-        ? '2-DARS YAKUNLANDI — HECH KIM ESLAMAYDI'
-        : '1-DARS YAKUNLANDI — NIMADIR NOTO‘G‘RI',
+      period === 5
+        ? '5-DARS YAKUNLANDI — SO‘NGGI YO‘QLAMA'
+        : period === 4
+          ? '4-DARS YAKUNLANDI — MAKTAB ESLAB QOLADI'
+          : period === 3
+            ? '3-DARS YAKUNLANDI — UZVIYLIK LOYIHASI'
+            : period === 2
+              ? '2-DARS YAKUNLANDI — HECH KIM ESLAMAYDI'
+              : '1-DARS YAKUNLANDI — NIMADIR NOTO‘G‘RI',
     debriefAdvanceBtn: (nextPeriod) =>
-      `${nextPeriod}-darsga o‘tish: Hech kim eslamaydi`,
+      nextPeriod === 5
+        ? '5-DARSGA O‘TISH — SO‘NGGI YO‘QLAMA'
+        : nextPeriod === 4
+          ? '4-DARSGA O‘TISH — MAKTAB ESLAB QOLADI'
+          : nextPeriod === 3
+            ? '3-darsga o‘tish: Uzviylik loyihasi'
+            : `${nextPeriod}-darsga o‘tish: Hech kim eslamaydi`,
     debriefAccuracyCorrectP2:
       'QAROR TASDIQLANDI: 205-sinf 2-o‘rinda ikkala ro‘yxatda takrorlangan soxta shaxs bor edi.',
     debriefAccuracyWrongP2:
       'QAROR XATO BO‘LDI: Haqiqiy guvoh ajratildi, Samuel Ortiz esa jilmaygancha chiqib ketdi.',
+    debriefAccuracyCorrectP3:
+      'QAROR TASDIQLANDI: Doktor Victor Brennan Uzviylik arxividagi faol almashtirilgan xodim edi.',
+    debriefAccuracyWrongP3:
+      'QAROR XATO BO‘LDI: Sodiq maktab xodimi ajratildi, doktor Brennan esa 1994-yilgi qorong‘i xonani qulfladi.',
+    debriefAccuracyCorrectP4:
+      'QAROR TASDIQLANDI: 21-partada Daniel Vancening tugallanmagan soxta nusxasi o‘tirgan edi.',
+    debriefAccuracyWrongP4:
+      'QAROR XATO BO‘LDI: 1994-yildagi tirik guvoh qurbon qilindi, qiyofadoshingiz esa 21-o‘rinni egalladi.',
     caseboardTitleForPeriod: (period) =>
-      period === 2
-        ? 'HALCYON ISH TAXTASI — 2-DARS (205 VA 206-SINF)'
-        : 'HALCYON ISH TAXTASI — 1-DARS (204-SINF)',
+      period === 5
+        ? 'ISH TAXTASI — 5-DARS (YO‘QLAMA ZALI)'
+        : period === 4
+          ? 'ISH TAXTASI — 4-DARS (RAQAMSIZ QANOT)'
+          : period === 3
+            ? 'HALCYON ISH TAXTASI — 3-DARS (O‘QITUVCHILAR XONASI VA ARXIV)'
+            : period === 2
+              ? 'HALCYON ISH TAXTASI — 2-DARS (205 VA 206-SINF)'
+              : 'HALCYON ISH TAXTASI — 1-DARS (204-SINF)',
     archiveTamperedTag: '[YOZUV O‘ZGARTIRILGAN?]',
     unauthorizedPhotoCaption: 'Ruxsatsiz kadr — Vaqt belgisi 1994-11-14 (Siz tugmani bosmagansiz)',
     confirmedDeductionsHeader: 'TASDIQLANGAN XULOSALAR',
@@ -90,12 +116,25 @@ export const INVESTIGATION_UZ: InvestigationLocale = {
     consequenceHeader: 'QAROR OQIBATLARI',
     consequenceContained:
       '1-parta sovuq jimjitlikda bo‘shab qoldi. Qolganlar biroz tinchlandi — biroq nega partada hamon iliq qalam yotganini hech kim tushuntira olmadi.',
+    consequenceContainedForPeriod: (period) =>
+      period === 5
+        ? 'Yo‘qlama zali ichida so‘nggi qo‘ng‘iroq tindi. Yigirma bir parta bo‘r changi ostida jim qoldi.'
+        : period === 4
+          ? '21-parta kulrang bo‘r kuliga aylanib qulab tushdi. Bilagingizdagi chandiq lo‘qillaydi — yo‘lak endi yakuniy Davomat zaliga ochilmoqda.'
+          : period === 3
+            ? 'Elektr qutisi ortidagi o‘qituvchi stoli jim bo‘lib qoldi. Stol ustida esa Danielning 1994-yilgi surati bugungi xodimlar ro‘yxatiga qistirilgancha yotardi.'
+            : period === 2
+              ? '205-sinf 2-partasi changga aylanib bo‘shadi. Ikkala davomat ro‘yxati yana o‘n to‘qqiz ismga qaytdi — oktabrda qaytmagan boladan tashqari.'
+              : '1-parta sovuq jimjitlikda bo‘shab qoldi. Qolganlar biroz tinchlandi — biroq nega partada hamon iliq qalam yotganini hech kim tushuntira olmadi.',
     consequenceAlienated: (names) => `Hamkorlikdan bosh tortgan guvohlar: ${names}.`,
     consequenceWitnessAltered: (name) =>
       `Xato karantindan so‘ng ${name} avvalgi ko‘rsatmasini jimgina o‘zgartirdi.`,
     consequenceUncontained:
       'Nazoratdan chiqqan taqlid: Vahima chog‘ida ko‘rinmas shaxs boshqa o‘quvchilar orasiga singib ketdi.',
     profilerHeader: 'HALCYON / XULQ-ATVOR KUZATUVI',
+    campaignStatPeriods: 'Hal qilingan darslar',
+    campaignStatDeductions: 'Tasdiqlangan xulosalar',
+    campaignStatEvidence: 'Jami dalillar',
   },
   toasts: {
     evidenceLogged: (title) => `Ish taxtasiga qo‘shildi: ${title}`,
@@ -121,6 +160,24 @@ export const INVESTIGATION_UZ: InvestigationLocale = {
       '2-DARS: HECH KIM ESLAMAYDI — Takroriy yozuvlar va qarama-qarshi guvohliklarni topish uchun 205 va 206-sinflarni tekshiring.',
     quarantineCorrectP2: (name) =>
       `${name} bo‘r panjarasi ortida g‘oyib bo‘ldi. Janob Hale pichirlaydi: "Shoshmang… Ortiz oktabrda ketgan ediku…"`,
+    period3Start:
+      '3-DARS: UZVIYLIK LOYIHASI — Maxfiy 1994-yil suratlari va xodimlar hujjatlarini tekshirish uchun O‘qituvchilar xonasiga kiring.',
+    quarantineCorrectP3: (name) =>
+      `${name} qorong‘i xona tumaniga singib yo‘qoldi. Eleanor Grant pichirlaydi: "Demak… o‘qituvchilarning o‘zi ham almashtirilgan ekan…"`,
+    danielPhotoReveal:
+      'KASHFIYOT: 1994-yilgi hovli suratida SIZNING yuzingiz — Halcyon sizni yuborishidan ancha yillar oldin tushirilgan.',
+    period4Start:
+      '4-DARS: MAKTAB ESLAB QOLADI — Sizning familiyangiz yozilgan 21-parta atrofida raqamsiz 4-qanot sinfxonasi ochildi.',
+    quarantineCorrectP4: (name) =>
+      `${name} 21-partada kuygan plyonkadek g‘oyib bo‘ldi. Clara pichirlaydi: "Oxirgi qo‘ng‘iroqda ismingiz aytilsa javob bermang…"`,
+    danielMemoryReveal:
+      'XOTIRA OCHILDI: #94-21 Halcyon shartnomasi siz hech qachon ishga olinmaganingizni — 21-guruhni Alderbrookka qaytarish uchun tuzilganini isbotlaydi.',
+    period5Start:
+      '5-DARS: SO‘NGGI YO‘QLAMA — Maktab to‘liq yopildi. Yo‘qlama zali ichidagi 1994-yilgi Asosiy Jurnal taqdirini hal qiling.',
+    period5FullHunt:
+      'TO‘LIQ QAMAL — Asosiy Jurnal qalamingiz ostida yirtildi! O‘rinbosar zal bo‘ylab quvmoqda — Shimoli-sharqiy eshikka yuguring!',
+    period5ContinuityRestored:
+      'SHAXSLAR TIKLANDI — Barcha yigirma bir ism 1994-yil siyohida qotib qoldi. Shimoli-sharqiy chiqish eshigiga yuring.',
   },
   archiveRecords: {
     stu_204_oliver: {
@@ -318,6 +375,151 @@ export const INVESTIGATION_UZ: InvestigationLocale = {
       evidenceTitle: 'Arxiv AB-206-03: Devon Brooks hujjati',
       evidenceDetail: '206-sinf chapaqay o‘quvchisi; 1994-yilgi e’lonlarni to‘playdi.',
     },
+    tch_301_brennan: {
+      code: 'FAC-301-01',
+      name: 'Dr. Victor Brennan',
+      homeroom: 'O‘qituvchilar xonasi — Uzviylik dasturi rahbari',
+      status: 'LOYIHA DIREKTORI · FAOL',
+      familyNote: 'Halcyon buzishdan oldingi tekshiruviga biriktirilgan tuman vakili.',
+      historyNote: '1994-yil sentabrda Uzviylik loyihasi nizomini imzolagan; asl guvohnomasida chapaqay.',
+      attendanceNote: 'Yarim tunda qozonxona va maxfiy qorong‘i xonaga kirgani qayd etilgan.',
+      handednessNote: 'Qayd etilgan yetakchi qo‘l: CHAPAQAY (1994-yil asl karta)',
+      evidenceTitle: 'Arxiv FAC-301-01: Doktor Victor Brennan',
+      evidenceDetail: 'Uzviylik loyihasi rahbari; 1994-yilgi guvohnomaga ko‘ra asli chapaqay.',
+    },
+    photo_1994_daniel: {
+      code: 'CONT-IMG-94',
+      name: '1994-yil Hovli Foto-varaqasi #11',
+      homeroom: 'MAXFIY QORONG‘I XONA · 1994-YIL 12-NOYABR',
+      status: 'KELISHDAN OLDINGI ANOMALIYA · RO‘YXATSIZ',
+      familyNote: 'Orqasidagi muhr: Brennan, V. / Alderbrook qo‘shimcha binosi.',
+      historyNote: 'Maktab yopilishidan ikki kun avval — 1994-yil 12-noyabrda chiqarilgan negativ.',
+      attendanceNote: 'KADRDA: Daniel Mercer (21-o‘rin ro‘yxati yonida xuddi shunday 35mm kamera bilan).',
+      handednessNote: 'MUHR: QAYTA OCHILMASIN · 21-GURUH NOMZODI',
+      evidenceTitle: 'Maxfiy surat CONT-IMG-94: 1994-yildagi Daniel',
+      evidenceDetail:
+        'Maktab yopilishidan ikki kun oldin chiqarilgan 1994-yilgi suratda Daniel Mercer doktor Brennan jurnali yonida turibdi.',
+    },
+    stf_301_grant: {
+      code: 'FAC-301-02',
+      name: 'Eleanor Grant',
+      homeroom: 'O‘qituvchilar xonasi — Arxiv mudirasi',
+      status: 'DOIMIY KOTIBA · FAOL',
+      familyNote: 'Singlisi: Margaret Grant.',
+      historyNote: 'Hujjatlar muhrlanishidan oldin barcha 1994-yil suratlarini kataloglagan.',
+      attendanceNote: 'Tungi smenada ishlagan; shu hafta negativ konvertlari yo‘qolganini payqagan.',
+      handednessNote: 'Qayd etilgan yetakchi qo‘l: O‘NG QO‘L',
+      evidenceTitle: 'Arxiv FAC-301-02: Eleanor Grant',
+      evidenceDetail: 'Tasdiqlangan arxiv mudirasi; 1994-yildan beri qulflangan negativ tortmalarini saqlaydi.',
+    },
+    stf_301_keller: {
+      code: 'FAC-301-03',
+      name: 'Raymond Keller',
+      homeroom: 'O‘qituvchilar xonasi — Xo‘jalik va qozonxona ustasi',
+      status: 'TEXNIK XODIM · FAOL',
+      familyNote: 'O‘g‘li: Thomas Keller.',
+      historyNote: 'Qozonxona yo‘lagi kalit kirish jurnalini qo‘lda yuritadi.',
+      attendanceNote: 'Yarim tunda #301 tuman ruxsatnomasi bilan qorong‘i xona ochilganini yozib qo‘ygan.',
+      handednessNote: 'Qayd etilgan yetakchi qo‘l: O‘NG QO‘L',
+      evidenceTitle: 'Arxiv FAC-301-03: Raymond Keller',
+      evidenceDetail: 'Qorong‘i xonani kim ochganini jismoniy daftarda yuritadigan tungi usta.',
+    },
+    stf_301_wade: {
+      code: 'FAC-301-04',
+      name: 'Miriam Wade',
+      homeroom: 'O‘qituvchilar xonasi — Maktab hamshirasi',
+      status: 'TIBBIY XODIM · FAOL',
+      familyNote: 'Favqulodda aloqa: Alderbrook shifoxonasi.',
+      historyNote: 'Uzviylik ishtirokchilari uchun yetakchi qo‘l va xotira varaqalarini tuzgan.',
+      attendanceNote: '1994-yil 13–14-noyabr kunlari navbatchi bo‘lgan.',
+      handednessNote: 'Qayd etilgan yetakchi qo‘l: CHAPAQAY',
+      evidenceTitle: 'Arxiv FAC-301-04: Miriam Wade',
+      evidenceDetail: 'Yetakchi qo‘l va klinik kuzatuv jadvallarini yuritgan hamshira.',
+    },
+    stf_301_cross: {
+      code: 'FAC-301-05',
+      name: 'Julian Cross',
+      homeroom: 'O‘qituvchilar xonasi — Halcyon kichik tahlilchisi',
+      status: 'VAQTINCHA VAKIL · SINOV',
+      familyNote: 'Halcyon hududiy bo‘limidan yuborilgan.',
+      historyNote: 'Tunda bitta oxirgi suratchini chaqirish haqidagi doktor Brennan so‘rovini imzolagan.',
+      attendanceNote: 'Daniel Mercer nomi oldindan yozilgan qabul buyrug‘i bilan kelgan.',
+      handednessNote: 'Qayd etilgan yetakchi qo‘l: O‘NG QO‘L',
+      evidenceTitle: 'Arxiv FAC-301-05: Julian Cross',
+      evidenceDetail: 'Daniel Mercerning kechki topshirig‘ini qarshi imzolagan Halcyon tahlilchisi.',
+    },
+    dop_401_daniel: {
+      code: 'MEM-401-21',
+      name: 'Daniel Vance (21-parta)',
+      homeroom: '4-qanot — Raqamsiz 21-parta',
+      status: 'VAQTINCHA TIKLANISH · DAVOMAT KUTILMOQDA',
+      familyNote: 'Singlisi: Clara Vance; 1994-yil tibbiy ko‘rigida chap bilagida kuyish izi qayd etilgan.',
+      historyNote: 'Bu kecha #21 yo‘lak partasida paydo bo‘lib, qotib qolgan o‘ng qo‘l bilan yozyapti.',
+      attendanceNote: '21-partada o‘tiribdi, garchi tashqi buyruqlarda Daniel Mercer yo‘lda deyilgan bo‘lsa ham.',
+      handednessNote: 'Asl qabul qo‘li: CHAPAQAY (Hozirgi shaxs: O‘NG QO‘L)',
+      evidenceTitle: 'Arxiv MEM-401-21: 21-parta tiklanishi',
+      evidenceDetail: '21-guruh jurnali 21-partada Daniel Vancening tugallanmagan nusxasi borligini ko‘rsatadi.',
+    },
+    halcyon_contract_daniel: {
+      code: 'HLC-94-21',
+      name: 'Halcyon chaqiruv nizomi #21',
+      homeroom: '4-qanot — Maxfiy kod buyrug‘i',
+      status: 'MAXFIY BUYRUQ · 1994 IMZOLANGAN',
+      familyNote: 'Halcyon bo‘limi va Jonah Mercer birgalikda imzolagan vasiylik ruxsatnomasi.',
+      historyNote: 'Danielni istalgan yillik kechada chaqirish uchun sana joyi ochiq qoldirilgan.',
+      attendanceNote: '4-band: "Yigirma birinchi qatorni to‘ldirish uchun #21 shaxsni qorong‘idan keyin yolg‘iz qaytaring."',
+      handednessNote: 'Tasdiqlash shifri: COHORT-21-LEFT',
+      evidenceTitle: 'Nizom HLC-94-21: Halcyon Danielni qaytarish uchun tuzilgan',
+      evidenceDetail: 'Muhrlangan nizom tungi surat topshirig‘i 21-guruhni Alderbrookka qaytarish tuzog‘i ekanini isbotlaydi.',
+    },
+    mem_401_clara: {
+      code: 'MEM-401-02',
+      name: 'Clara Vance',
+      homeroom: '4-qanot — 2-qator',
+      status: '2-GURUH · 1994 GUVOHI',
+      familyNote: 'Akasi: Daniel Vance (14-noyabr zinapoya tirbandligida ajralib qolgan).',
+      historyNote: 'Geometriya jildi ichida Danielning chap bilak chandiqli suratini saqlagan.',
+      attendanceNote: '4-qanotdagi bugungi tungi xotira tiklanishida hozir.',
+      handednessNote: 'Qayd etilgan yetakchi qo‘l: O‘NG QO‘L',
+      evidenceTitle: 'Arxiv MEM-401-02: Clara Vance',
+      evidenceDetail: 'Clara chiroq o‘chishidan oldin Daniel bilan xizmat zinapoyasidan qochganini eslaydi.',
+    },
+    mem_401_arthur: {
+      code: 'MEM-401-03',
+      name: 'Arthur Pendelton',
+      homeroom: '4-qanot — 1-qator',
+      status: '3-GURUH · SINF SARADORI',
+      familyNote: 'Otasi: Thomas Pendelton.',
+      historyNote: '1994-yil kuzida 21-parta yonida o‘tirgan; har bir parta joyini chizib borgan.',
+      attendanceNote: '1994-yil noyabrdagi soxta 21-partali xaritaga imzo qo‘yishdan bosh tortgan.',
+      handednessNote: 'Qayd etilgan yetakchi qo‘l: O‘NG QO‘L',
+      evidenceTitle: 'Arxiv MEM-401-03: Arthur Pendelton',
+      evidenceDetail: 'Sinf saradori xaritalari 21-partaning tunda paydo bo‘lganini kuzatgan.',
+    },
+    mem_401_elena: {
+      code: 'MEM-401-04',
+      name: 'Hamshira Elena Ross',
+      homeroom: '4-qanot — Tibbiy kuzatuvchi',
+      status: '1994 TIBBIYOT XONASI GUVOHI',
+      familyNote: 'Singlisi: Hamshira Miriam Wade.',
+      historyNote: '1994-yil 12-noyabrda Daniel Vancening chap bilak kuyishini tikib bog‘lagan.',
+      attendanceNote: '4-qanot chizmalardan yo‘qolishidan oldin o‘quvchilarga yordam bergan.',
+      handednessNote: 'Qayd etilgan yetakchi qo‘l: CHAPAQAY',
+      evidenceTitle: 'Arxiv MEM-401-04: Hamshira Elena Ross',
+      evidenceDetail: 'Yopilishdan bir necha kun oldin Danielning chap qo‘l chandiğini davolagan hamshira.',
+    },
+    tch_401_mercer: {
+      code: 'MEM-401-01',
+      name: 'Direktor Jonah Mercer',
+      homeroom: '4-qanot — Doska minbari',
+      status: 'VAQTINCHA SAQLOVCHI · 1994',
+      familyNote: '21-guruh o‘quvchisi Daniel uchun vasiylik hujjatlarini imzolagan.',
+      historyNote: 'Daniel ismini umumiy jurnallardan o‘chirish sharti bilan HLC-94-21 nizomini imzolagan.',
+      attendanceNote: '4-qanot 14-noyabrni tiklaganida doska jurnalini qo‘riqlaydi.',
+      handednessNote: 'Qayd etilgan yetakchi qo‘l: O‘NG QO‘L',
+      evidenceTitle: 'Arxiv MEM-401-01: Direktor Jonah Mercer',
+      evidenceDetail: 'Direktor Mercer 1994-yildan keyin Danielni himoya qilish uchun hujjatlarni yashirgan.',
+    },
   },
   notebooks: {
     stu_204_oliver: {
@@ -428,6 +630,78 @@ export const INVESTIGATION_UZ: InvestigationLocale = {
         'Muqova ichiga yopishtirilgan oktabr xabarnomasi: "Ko‘chirilgan/Yo‘qolgan: Ortiz, Samuel — 206-sinfdagi o‘rni oilaviy tekshiruvgacha bo‘sh."',
       evidenceTitle: 'Devon saqlagan 1994-yil oktabr xabarnomasi',
       evidenceDetail: 'Gazeta kesmasi Samuel Ortiz 1994-yil oktabrda 206-sinfdan g‘oyib bo‘lganini isbotlaydi.',
+    },
+    stf_301_grant: {
+      header: 'Mudira jildi — Eleanor Grant (O‘qituvchilar xonasi)',
+      writtenDate: 'Muhr sanasi: 1994-yil 14-noyabr',
+      handObservation: 'Qalam yo‘nalishi: Aniq o‘ng qo‘l arxiv husnixati.',
+      excerpt:
+        'Katalog qaydi: "Doktor Brennan 11-noyabrgacha barcha Uzviylik hujjatlarini chap qo‘lda imzolagan. Bugungi buyruq esa qotib qolgan o‘ng qo‘lda yozilgan."',
+      evidenceTitle: 'Grant jildi: Brennan asli chapaqay edi',
+      evidenceDetail: 'Eleanor Grant qaydi doktor Brennan 12-noyabrgacha chapaqay bo‘lganini tasdiqlaydi.',
+    },
+    stf_301_keller: {
+      header: 'Qozonxona va Qorong‘i xona jurnali — Raymond Keller',
+      writtenDate: 'Jurnal varag‘i: 1994-YIL 13–14-NOYABR',
+      handObservation: 'Qalam yo‘nalishi: Og‘ir o‘ng qo‘l usta qalami.',
+      excerpt:
+        '"00:40 — Doktor Brennan raqamsiz mis guvohnoma bilan yerto‘ladagi qorong‘i xonani ochdi. O‘qituvchi stoligacha ho‘l bo‘r izi qoldirdi."',
+      evidenceTitle: 'Keller jurnali: Brennan qorong‘i xonaga kirgan',
+      evidenceDetail: 'Usta jurnali doktor Brennan yarim tunda qorong‘i xonani ochganini fosh qiladi.',
+    },
+    stf_301_wade: {
+      header: 'Uzviylik tibbiy varaqasi — Miriam Wade (Hamshira)',
+      writtenDate: 'Klinik qayd: 1994-YIL 14-NOYABR',
+      handObservation: 'Qalam yo‘nalishi: Tartibli chapaqay tibbiy yozuv.',
+      excerpt:
+        '"Kuzatuv: Hozir doktor Brennan paltosida o‘tirgan shaxs o‘ng qo‘lda yozyapti, gaplarni so‘zma-so‘z qaytaradi va uzun soya tashlayapti."',
+      evidenceTitle: 'Wade varaqasi: Xodim almashtirilgan',
+      evidenceDetail: 'Hamshira Wade doktor Brennan qo‘l o‘zgartirib, yodlangan iborani takrorlayotganini ogohlantiradi.',
+    },
+    stf_301_cross: {
+      header: 'Halcyon qabul xati — Julian Cross',
+      writtenDate: 'Teleks muhri: 21:14 · BUGUN TUNDA',
+      handObservation: 'Qalam yo‘nalishi: Rasmiy o‘ng qo‘l stenografiyasi.',
+      excerpt:
+        'Martin Halstead xati nusxasi: "Mercerga 21-guruh haqida aytmang. U O‘qituvchilar xonasidagi terminalga yolg‘iz yetib borishi shart."',
+      evidenceTitle: 'Cross xati: Qasddan chaqiruv buyrug‘i',
+      evidenceDetail: 'Qabul xati Halcyon Danielni ataylab Alderbrookka qaytarganini isbotlaydi.',
+    },
+    dop_401_daniel: {
+      header: 'Daftar — Daniel Vance (Raqamsiz 21-parta)',
+      writtenDate: 'Sarlavha sanasi: 1994-YIL 14-NOYABR / BUGUN',
+      handObservation: 'Qalam yo‘nalishi: Chap bilagi toza, qotib qolgan O‘NG QO‘L tik yozuvi.',
+      excerpt:
+        'Qotgan siyohda takrorlangan qatorlar: "Davomat tugamaguncha hovli zinapoyasida kuting. Mening chandig‘im hech qachon bo‘lmagan."',
+      evidenceTitle: '21-parta daftari: Chandiqsiz o‘ng qo‘lli qiyofadosh',
+      evidenceDetail: '21-partadagi shaxs o‘ng qo‘lda yozadi va Danielning 1994-yilgi chap bilak chandig‘ini inkor etadi.',
+    },
+    mem_401_clara: {
+      header: 'Daftar — Clara Vance (4-qanot)',
+      writtenDate: 'Chekka sanasi: 1994-YIL 14-NOYABR',
+      handObservation: 'Qalam yo‘nalishi: Tez yozilgan o‘ng qo‘l yozuvi.',
+      excerpt:
+        '"Daniel kamarida mis qozonxona kalitini taqib yurardi va 16:42 da meni zaxira eshikdan olib chiqqan. 21-partadagi bola uy qo‘shig‘imizni bilmaydi."',
+      evidenceTitle: 'Clara qaydi: Zaxira eshik xotirasi',
+      evidenceDetail: 'Clara 1994-yil 14-noyabrda Daniel uni zaxira eshikdan olib chiqqanini eslaydi.',
+    },
+    mem_401_arthur: {
+      header: 'Sarador xaritasi — Arthur Pendelton (4-qanot)',
+      writtenDate: 'Jurnal sanasi: 1994-YIL 14-NOYABR',
+      handObservation: 'Qalam yo‘nalishi: Chizmachining o‘ng qo‘l bosma harflari.',
+      excerpt:
+        '"15:00 da faqat 20 ta mahkamlangan parta bor edi. 16:15 da 21-parta o‘z-o‘zidan yo‘lakka siljib chiqdi — ustida Daniel Vance o‘ymasi bor edi."',
+      evidenceTitle: 'Arthur xaritasi: Imkonsiz 21-parta joylashuvi',
+      evidenceDetail: 'Arthur xaritasi 21-parta o‘yma bosh harflar bilan sun’iy paydo bo‘lganini isbotlaydi.',
+    },
+    mem_401_elena: {
+      header: 'Tibbiy varaq — Hamshira Elena Ross (4-qanot)',
+      writtenDate: 'Klinik yozuv: 1994-YIL 12-NOYABR',
+      handObservation: 'Qalam yo‘nalishi: Aniq chapaqay tibbiy yozuv.',
+      excerpt:
+        '"Bemor Daniel Vance — CHAP bilagining orqa qismida 1,8 sm yarim oy bug‘ kuyishi bor, qalamni chap qo‘lda ushlaydi."',
+      evidenceTitle: 'Tibbiy varaq: Chap bilak kuyishi va chapaqaylik tasdig‘i',
+      evidenceDetail: '1994-yilgi tibbiy varaq haqiqiy Daniel chapaqay va chap bilagida chandiq borligini isbotlaydi.',
     },
   },
   interrogations: {
@@ -794,6 +1068,246 @@ export const INVESTIGATION_UZ: InvestigationLocale = {
         },
       },
     },
+    tch_301_brennan: {
+      intro: 'Doktor Brennan jurnal ortida g‘ayritabiiy tik turadi — na ko‘z pirpiratadi, na nafas oladi.',
+      refusedReply: 'Doktor Brennan ikki qattiq qo‘lini ko‘ksiga qo‘yib mutlaqo qimirlamaydi.',
+      topics: {
+        personal: {
+          question: '1994-yilgi Uzviylik loyihasining asl maqsadi nima edi, doktor Brennan?',
+          reply: '"Alderbrookda hech qanday Uzviylik loyihasi bo‘lmagan. Siz faqat tong otmasdan Halcyon uchun devorlarni suratga olyapsiz."',
+          evidenceTitle: 'Brennan da’vosi: Loyihani inkor etadi',
+          evidenceDetail: 'Doktor Brennan Uzviylik loyihasi mavjud bo‘lganini keskin rad etdi.',
+        },
+        lesson: {
+          question: 'Kecha yarim tunda 00:40 da yerto‘la signali chalinganda qayerda edingiz?',
+          reply: '"Shahar tashqarisidagi uyimda edim. 1994-yildan beri qorong‘i xona kaliti hech kimda yo‘q."',
+          evidenceTitle: 'Brennan alibisi: Qorong‘i xonani rad etadi',
+          evidenceDetail: 'Brennan kecha 00:40 da maktabda bo‘lmaganini va kaliti yo‘qligini aytdi.',
+        },
+        peers: {
+          question: 'Eleanor Grant va hamshira Wade siz bilan qanchadan beri ishlaydi?',
+          reply: '"Eski muhrlarni chalg‘itib yuboradigan darajada uzoq. Ularning har bir shubhasi buzish chiqindisiga tashlanishi kerak."',
+          evidenceTitle: 'Brennan qaydi: Xodimlar jurnalini rad etadi',
+          evidenceDetail: 'Doktor Brennan o‘z xodimlarining arxiv qaydlarini chalkashlik deb atadi.',
+        },
+      },
+    },
+    stf_301_grant: {
+      intro: 'Eleanor Grant tirnalgan shisha negativlar solingan konvertni mahkam quchoqlab turadi.',
+      refusedReply: 'Eleanor negativ konvertini tortib oladi.',
+      topics: {
+        personal: {
+          question: 'Nega maxfiy CONT-IMG-94 negativida 1994-yilda mening yuzim turibdi?',
+          reply: '"Chunki tortma muhrlanishidan oldin 21-guruhda siz bor edingiz… Biz sizni boshqa hech qachon qaytmaydi deb o‘ylagandik."',
+          evidenceTitle: 'Grant guvohligi: 1994-yil Daniel suratini tasdiqlaydi',
+          evidenceDetail: 'Eleanor Grant Daniel 1994-yilda Alderbrook 21-guruhida suratga olinganini tasdiqladi.',
+        },
+        lesson: {
+          question: 'Bu xonada arxiv yozuvlarini o‘zgartirish qachon boshlangan?',
+          reply: '"1994-yil 12-noyabrdan darhol keyin. Elektr qutisi o‘chgandan keyin ham sanalar oldinga yurishda davom etdi."',
+          evidenceTitle: 'Grant guvohligi: 1994-yildan beri sanalar o‘zgaradi',
+          evidenceDetail: 'Grant arxiv yozuvlari 1994-yil 12-noyabrdan keyin o‘zini-o‘zi tahrirlaganini aytdi.',
+        },
+        peers: {
+          question: 'Bugungi xodimlar jurnaliga doktor Brennanning o‘zi imzo chekdimi?',
+          reply: '"Qaysi qo‘lda ruchka ushlayotganiga qarang — shubha qilsangiz, mening jildimni tekshiring."',
+          evidenceTitle: 'Grant ishorasi: Brennan qo‘lini kuzating',
+          evidenceDetail: 'Eleanor doktor Brennanning imzo qo‘lini 1994-yilgi hujjatlar bilan solishtirishni maslahat berdi.',
+        },
+      },
+    },
+    stf_301_keller: {
+      intro: 'Raymond Keller zanglagan mis kalitlar halqasidan bo‘r changini artadi.',
+      refusedReply: 'Raymond bosh chayqab, radiator quvurlariga o‘giriladi.',
+      topics: {
+        personal: {
+          question: '1994-yilgi buzish ro‘yxatida yo‘qolgan ismlarni taniysizmi?',
+          reply: '"Yigirmadan ortiq. Kechqurun chiqib ketmay qolgan har bir o‘quvchi yoki o‘qituvchi ustiga rahbariyat yangi sana bosib qo‘yavergan."',
+          evidenceTitle: 'Keller guvohligi: Yo‘qolganlar ustiga sana bosilgan',
+          evidenceDetail: 'Usta yo‘qolgan odamlar yangi sanalar bilan yashirilganini tasdiqladi.',
+        },
+        lesson: {
+          question: 'Nega ortingizdagi elektr qutisi 204-205-206 sinf raqamlarini ishlatadi?',
+          reply: '"Chunki uchala sinf yo‘qlama tartibidan chiqsa, Shimoliy qanot o‘z-o‘zidan qulflanadi."',
+          evidenceTitle: 'Keller ishorasi: Elektr qutisi qanotlarni bog‘laydi',
+          evidenceDetail: 'Keller elektr qutisi 204, 205 va 206-sinflarni Shimoliy qanotga ulashini tushuntirdi.',
+        },
+        peers: {
+          question: 'Kecha 00:40 da qorong‘i xonaga kim kirgan edi?',
+          reply: '"Doktor Brennanning o‘zi — raqamsiz mis guvohnoma taqib, stoligacha ho‘l bo‘r izi tortib chiqdi."',
+          evidenceTitle: 'Keller guvohligi: Brennan qorong‘i xonaga kirganini ko‘rgan',
+          evidenceDetail: 'Usta doktor Brennan yarim tunda qorong‘i xonani ochganini o‘z ko‘zi bilan ko‘rgan.',
+        },
+      },
+    },
+    stf_301_wade: {
+      intro: 'Hamshira Wade doktor Brennanga qaramaslikka urinib, mis fonarini asabiy bosadi.',
+      refusedReply: 'Hamshira Wade tibbiy jildini ohista yopadi.',
+      topics: {
+        personal: {
+          question: 'Uzviylik loyihasida qanday tibbiy ko‘rsatkichlarni o‘lchagan edingiz?',
+          reply: '"Yetakchi qo‘l, ko‘z qorachig‘i tezligi va hissiy xotira. Qaytib kelgan narsa xato bo‘lsa, qo‘li almashib qoladi."',
+          evidenceTitle: 'Wade qaydi: Yetakchi qo‘l va reaksiya belgilari',
+          evidenceDetail: 'Tibbiy jadvallar taqlidchini aniqlash uchun qo‘l almashishini kuzatadi.',
+        },
+        lesson: {
+          question: 'Nega qo‘shni tibbiyot xonasi muhrlab tashlangan?',
+          reply: '"Juda ko‘p o‘quvchilar bir vaqtning o‘zida 14-noyabrni ikki xil o‘n yillikdan eslay boshladi."',
+          evidenceTitle: 'Wade qaydi: O‘n yilliklar ustma-ust tushgan',
+          evidenceDetail: 'Ishtirokchilar turli o‘n yilliklardagi xotiralarni aralashtirib yuborgan.',
+        },
+        peers: {
+          question: 'Doktor Brennan hali ham 1992-yilda ishga kirgan o‘sha odammi?',
+          reply: '"Yo‘q. Brennan qat’iy chapaqay edi — bunisi o‘ng qo‘lda yozadi, yodlangan iborani qaytaradi va bo‘yi ham balandroq."',
+          evidenceTitle: 'Wade guvohligi: Brennan almashtirilgan',
+          evidenceDetail: 'Hamshira Wade hozirgi doktor Brennan barcha taqlid belgilari namoyon etayotganini tasdiqlaydi.',
+        },
+      },
+    },
+    stf_301_cross: {
+      intro: 'Julian Cross Halcyon nishonini to‘g‘rilab, siz yetib kelganingizdan g‘alati yengil tortgandek ko‘rinadi.',
+      refusedReply: 'Julian nishonini yoqasi ichiga yashirib javob bermaydi.',
+      topics: {
+        personal: {
+          question: 'Nega Halcyon MENI 1994-yilda yopilgan maktabga tungi suratga yubordi?',
+          reply: '"Chunki Arxiv qulfini boshqa hech bir suratchining ismi ochmaydi. Sizning kodingiz bu yerda Halcyon tuzilishidan oldin ham bor edi."',
+          evidenceTitle: 'Cross e’tirofi: Daniel oldindan ro‘yxatda edi',
+          evidenceDetail: 'Cross Alderbrook Danielning ismini avvaldan taniganini ochib berdi.',
+        },
+        lesson: {
+          question: 'Martin Halstead rostdan ham hududiy bo‘limda ishlaydimi?',
+          reply: '"Bugungi SMS vaqtiga qarang — o‘ttiz mil radiusda u xabarni o‘tkazgan birorta minora yo‘q."',
+          evidenceTitle: 'Cross ishorasi: Soxta SMS tarmog‘i',
+          evidenceDetail: 'Halstead SMSi hech qanday haqiqiy uyali tarmoq orqali kelmagan.',
+        },
+        peers: {
+          question: 'Nega hamon doktor Brennan imzosini himoya qilyapsiz?',
+          reply: '"Chunki agar u rahbar bo‘lmasa, bugun mening ish buyrug‘imga imzo qo‘ygan odam 1994-yil noyabrdan beri o‘lik bo‘lib chiqadi."',
+          evidenceTitle: 'Cross qo‘rquvi: Ish buyrug‘ini Brennan imzolagan',
+          evidenceDetail: 'Cross bugungi buyruqni imzolagan Brennan taqlidchi ekanini tan olishdan qo‘rqadi.',
+        },
+      },
+    },
+    dop_401_daniel: {
+      intro: 'U sizning harakatingizni yarim soniya kechikib takrorlaydi va ko‘z uzmay kamera tasmangizga tikiladi.',
+      refusedReply: 'U yuz burmasdan parta qopqog‘iga yigirma bir marta bir tekis uradi.',
+      topics: {
+        personal: {
+          question: 'Chap bilagingizni ko‘rsating — 1994-yilgi radiator chandig‘i qayerdan paydo bo‘lgan?',
+          reply: '"Hech qanday chandiq yo‘q. Qo‘llarim doim toza bo‘lgan va hamisha o‘ng qo‘lim bilan tekis yozganman."',
+          evidenceTitle: '21-parta inkori: Chandiqsiz o‘ng qo‘l da’vosi',
+          evidenceDetail: '21-parta egasi 1994-yilgi hujjatlashtirilgan bilak chandig‘ini inkor etib, o‘zini o‘ng qo‘l deydi.',
+        },
+        lesson: {
+          question: 'Oldingi chap yo‘lakda 21-parta qanchadan beri turibdi?',
+          reply: '"1988-yildan beri har chorakda yigirma bir parta. Siz shunchaki o‘z o‘rningiz qayerda ekanini unutgansiz."',
+          evidenceTitle: '21-parta da’vosi: Doim 21 parta bo‘lgan emish',
+          evidenceDetail: 'Qiyofadosh xonada hamisha 21 ta parta bo‘lganini ta’kidlaydi.',
+        },
+        peers: {
+          question: '1994-yilda zinapoya chiroqlari o‘chishidan oldin Clara nima degan edi?',
+          reply: '"Uyga ketishdan oldin davomat tugashini kuting."',
+          evidenceTitle: '21-parta javobi: Yodlangan davomat qoidasini aytdi',
+          evidenceDetail: 'Qiyofadosh Claraning haqiqiy xotirasini yodlama davomat iborasi bilan almashtiradi.',
+        },
+      },
+    },
+    mem_401_clara: {
+      intro: 'Clara ho‘l jildni bag‘riga bosib, siz bilan 21-parta orasiga asabiy qaraydi.',
+      refusedReply: 'Clara yomg‘ir urgan oynaga o‘girilib boshqa gapirmaydi.',
+      topics: {
+        personal: {
+          question: 'Nega 21-partadagi bola sizning familiyangizni biladi?',
+          reply: '"U faqat qog‘ozga muhrlangan ismlarni biladi. Siz meni 1994-yil noyabrda qorga olib chiqib, uy kalitini panjaraga tushirib yuborgansiz."',
+          evidenceTitle: 'Clara hikoyasi: 1994-yil noyabrdagi haqiqiy qochish',
+          evidenceDetail: 'Clara 1994-yil noyabrda haqiqiy Daniel bilan qorga qochib chiqqanini aytib beradi.',
+        },
+        lesson: {
+          question: 'Halcyon sizni bu yerga qanday qaytarganini direktor Mercer biladimi?',
+          reply: '"U sizni tirik qolganingiz uchun hibsga olmasliklari uchun ruxsatnomaga imzo qo‘ygan — bugun Halcyon sizga o‘z chaqiruvingizni yuborishini xayoliga ham keltirmagan."',
+          evidenceTitle: 'Clara ishorasi: Mercer maxfiy ruxsatnomani imzolagan',
+          evidenceDetail: 'Clara Mercer 1994-yilda Danielni asrash uchun uning shaxsini yashirganini tasdiqlaydi.',
+        },
+        peers: {
+          question: '21-partadagi daftarga qarang — bu Danielning yozuvimi?',
+          reply: '"Aslo. Akam o‘mrovi singandan keyin o‘ng qo‘lida qalam tutolmasdi, chiroq o‘chishidan oldin esa 21-parta umuman yo‘q edi."',
+          evidenceTitle: 'Clara guvohligi: 21-parta yozuvi soxta',
+          evidenceDetail: 'Clara 21-partaning o‘ng qo‘l daftari Danielning haqiqiy xotirasiga zid ekanini tasdiqlaydi.',
+        },
+      },
+    },
+    mem_401_arthur: {
+      intro: 'Arthur mis chizg‘ich bilan partalar orasini o‘lchab, qator raqamlarini pichirlaydi.',
+      refusedReply: 'Arthur chizg‘ichni yopib, pol taxtalariga tikilib qoladi.',
+      topics: {
+        personal: {
+          question: '1994-yilgi yopilishdan keyin bu raqamsiz qanotni kimdir tekshirganmi?',
+          reply: '"Buzish guruhi hech qachon 4-qanotga yetolmaydi, chunki u faqat davomat ochiq paytidagina paydo bo‘ladi."',
+          evidenceTitle: 'Arthur qaydi: 4-qanot faqat davomatda paydo bo‘ladi',
+          evidenceDetail: '4-qanot saqlanib qolgan sinfxona o‘tirish xotiralaridan qayta tiklanadi.',
+        },
+        lesson: {
+          question: 'Ro‘yxatda yigirma ism bo‘lsa, nega bu parta yigirma birinchi raqamli?',
+          reply: '"Chunki bitta o‘rin doim O‘rinbosar haqiqiy guvoh bilan to‘ldirishni istagan bo‘shliqni saqlaydi."',
+          evidenceTitle: 'Arthur fikri: 21-o‘rinning asl maqsadi',
+          evidenceDetail: '21-parta halqa ichiga haqiqiy o‘quvchini bog‘lab qo‘yish uchun mavjud.',
+        },
+        peers: {
+          question: 'Kecha tushdan keyin bu yerda yigirma bitta parta turganmidi?',
+          reply: '"Polga mahkamlangan yigirmata eman parta — qo‘ng‘iroqdan oldin ikki marta sanaganman! O‘sha yigirma birinchisi polning o‘zidan o‘sib chiqdi."',
+          evidenceTitle: 'Arthur guvohligi: 21-parta dars o‘rtasida paydo bo‘lgan',
+          evidenceDetail: 'Arthur 21-parta egasining 1988-yildan beri 21 parta bor degan gapini fosh qiladi.',
+        },
+      },
+    },
+    mem_401_elena: {
+      intro: 'Hamshira Elena Ross lampochka g‘o‘ng‘illashi ostida ikki rangsiz tibbiy bilakuzukni solishtiradi.',
+      refusedReply: 'Elena ikkala bilakuzukni fartuk cho‘ntagiga yashiradi.',
+      topics: {
+        personal: {
+          question: 'Sirena chalinishidan oldin 4-qanot ichida nimani davolagan edingiz?',
+          reply: '"Radio tizimi to‘rt daqiqa oldin jiringlagach, shok, sovqotish va xotira uzilishlarini."',
+          evidenceTitle: 'Elena qaydi: Qorong‘ida xotira o‘chirilishi',
+          evidenceDetail: 'Hamshira Ross 1994-yilda Danielning xotira uzilishi shokini davolagan.',
+        },
+        lesson: {
+          question: 'O‘rinbosar eski hujjatlardan qanday qilib butun boshli odam yasay oladi?',
+          reply: '"Hoshiyalardan, suratlardan va guvohlardan — ammo har bir nusxa siyohda yozilmagan narsani o‘tkazib yuboradi."',
+          evidenceTitle: 'Elena ogohlantirishi: Nusxalarda yozilmagan tana izi yo‘q',
+          evidenceDetail: 'Qayta tiklangan nusxalarda ma’muriy jadvallarga kirmagan jismoniy chandiqlar bo‘lmaydi.',
+        },
+        peers: {
+          question: '21-partadagi bolani 12-noyabr tibbiy varaqangiz bilan solishtiring.',
+          reply: '"Chap bilakda yarim oy kuyishi yo‘q, titroq nol, yetakchi qo‘li xato — 21-partada o‘tirgan shaxs tanadan emas, bosma blankadan yasalgan."',
+          evidenceTitle: 'Elena guvohligi: 21-parta tibbiy tekshiruvdan o‘tolmadi',
+          evidenceDetail: 'Hamshira Ross 21-partada Danielning 12-noyabrda tikilgan chap bilak kuyishi yo‘qligini tasdiqlaydi.',
+        },
+      },
+    },
+    tch_401_mercer: {
+      intro: 'Direktor Jonah Mercer doska yonida qotib qoladi — u sizning yuzingizni darhol taniydi.',
+      refusedReply: 'Direktor Mercer sukut saqlab bo‘sh doskaga o‘giriladi.',
+      topics: {
+        personal: {
+          question: 'Nega 1994-yil ko‘chish hujjatida onamning qizlik familiyasi — Mercerni ishlatgansiz?',
+          reply: '"Chunki agar 21-guruh Vance nomi bilan qolganida, bu bino sizning eshigingizni chaqirishdan hech qachon to‘xtamasdi."',
+          evidenceTitle: 'Mercer e’tirofi: Danielni familiya ortiga yashirgan',
+          evidenceDetail: 'Mercer Alderbrook tortish kuchini uzish uchun Danielni Mercer nomi bilan qayta ro‘yxatga olganini tushuntiradi.',
+        },
+        lesson: {
+          question: 'Bugun kechasi meni qaytarish uchun #94-21 Halcyon nizomini siz tasdiqlaganmisiz?',
+          reply: '"Faqat muhrlangan ehtiyot chorasi sifatida — agar qulf buzilsa, kimdir Zaldagi Asosiy Jurnalni yoqib yuborishi kerak bo‘ladi."',
+          evidenceTitle: 'Mercer guvohligi: Halcyon nizomi buzib ochilgan',
+          evidenceDetail: 'Mercer #94-21 nizomi Danielni 4-qanotga qaytarish uchun qurol qilinganini ochib beradi.',
+        },
+        peers: {
+          question: 'Bu sinfdagi qaysi qiyofa Alderbrookdan tashqariga chiqishi kerak?',
+          reply: '"Radiator chandig‘i hali ham kimda borligini tekshiring — va oxirgi qo‘ng‘iroqdan oldin 21-parta ortidagi nusxani ajrating."',
+          evidenceTitle: 'Mercer ko‘rsatmasi: 21-parta qiyofadoshini ajrating',
+          evidenceDetail: 'Direktor Mercer Danielni 21-parta qiyofadoshini fosh etib karantinga olishga undaydi.',
+        },
+      },
+    },
   },
   dslrEvidence: {
     oliverTitle: 'DSLR buzilishi: Oliver ortidagi ikkinchi soya',
@@ -802,6 +1316,12 @@ export const INVESTIGATION_UZ: InvestigationLocale = {
     samTitle: 'DSLR buzilishi: Samuel Ortiz ortidagi ikkilangan soya',
     samDetail:
       'Kadrda 205-sinf 2-partasidagi Samuel Ortiz ortida turgan oqish baland soya muhrlangan.',
+    brennanTitle: 'DSLR buzilishi: Doktor Brennan ortidagi yuzsiz qiyofa',
+    brennanDetail:
+      'Kadrda O‘qituvchilar jurnali yonida doktor Victor Brennan ortiga egilgan uzun jaketli soya ko‘rindi.',
+    danielDoubleTitle: 'DSLR buzilishi: 21-parta ustidagi bo‘sh aks',
+    danielDoubleDetail:
+      'Kadrda 21-partadagi bola soya tashlamay o‘tirgan holda, uning ortida sizning teskari qiyofangiz tik turgani ko‘rindi.',
     genericTitle: (name) => `DSLR kadri: ${name}`,
     genericDetail: (name) => `${name}ning suratida ortiqcha soya buzilishi ko‘rinmadi.`,
   },
@@ -824,6 +1344,22 @@ export const INVESTIGATION_UZ: InvestigationLocale = {
       'ZIDDIYAT (Samuel Ortiz): Claire va Sam daftari har xil sanalarda so‘zma-so‘z takrorlangan yodlama nutqni fosh qiladi.',
     hale_coverup_vs_records:
       'ZIDDIYAT (Martin Hale): Janob Hale 1994-yil oktabr ko‘chish xabari va DSLR suratiga qaramay Samning qo‘sh faylini himoya qilmoqda.',
+    brennan_continuity_denial:
+      'ZIDDIYAT (Dr. Victor Brennan): Brennan Uzviylik loyihasini rad etmoqda — bu uning o‘z FAC-301-01 nizomi va CONT-IMG-94 suratiga zid.',
+    brennan_boiler_badge:
+      'ZIDDIYAT (Dr. Victor Brennan): Brennan 00:40 da uyda bo‘lganini aytdi, biroq Keller jurnali uni qorong‘i xonani ochganida qayd etgan.',
+    brennan_handwriting_flip:
+      'ZIDDIYAT (Dr. Victor Brennan): Grant va Wade Brennan 1994-yilda chapaqay bo‘lganini tasdiqlaydi — stoldagi shaxs esa o‘ng qo‘lda yozyapti.',
+    daniel_1994_prearrival:
+      'ZIDDIYAT (21-guruh · Daniel): CONT-IMG-94 surati Danielni 1994-yil noyabrda Alderbrookda ko‘rsatib, Grant guvohligini tasdiqlaydi.',
+    daniel_doppelganger_scar:
+      'ZIDDIYAT (Daniel Vance · 21-parta): 21-parta egasi bilak chandig‘ini rad etmoqda — bu hamshira Elena Rossning 12-noyabr chap bilak varaqasiga zid.',
+    daniel_seat21_double:
+      'ZIDDIYAT (Daniel Vance · 21-parta): 21-parta 1988-yildan beri bor degan da’vo Arthurning 20 partali xaritasi va DSLR qo‘sh soyasiga zid.',
+    daniel_halcyon_lure:
+      'ZIDDIYAT (21-guruh · Halcyon): HLC-94-21 nizomi bugungi tungi topshiriq Danielni Alderbrookka qaytarish uchun uyushtirilganini isbotlaydi.',
+    daniel_blackout_memory:
+      'ZIDDIYAT (Daniel Vance · 21-parta): Clara guvohligi va 21-partaning o‘ng qo‘l daftari hujjatlardan yasalgan chandiqsiz nusxani fosh qiladi.',
   },
   alteredWitness: {
     title: (name) => `O‘zgargan ko‘rsatma: ${name} qaydni tahrirladi`,
@@ -839,5 +1375,40 @@ export const INVESTIGATION_UZ: InvestigationLocale = {
       'Kuzatuv qaydi: Siz asosan yuzma-yuz so‘roqqa tayandingiz. O‘quvchilarga taqlid qilayotgan kuch endi sizning ohangingizni mashq qilmoqda.',
     rewrite_notebook:
       'Kuzatuv qaydi: Siz avval o‘quvchilar husnixatini tekshirdingiz. Ertaga daftar hoshiyalari siz o‘qimasdan oldin o‘zini-o‘zi qayta yozadi.',
+  },
+  masterRegisterP5: {
+    actDestroy: 'Asosiy Jurnalni yo‘q qilish (21-qatorni o‘chirish)',
+    actRestoreReady: 'Yo‘qolgan 1994 shaxslarini tiklash (Uzviylik ochiq)',
+    actRestoreLocked: 'Yo‘qolgan shaxslarni tiklash (Uzviylik siri va kam yo‘qotish kerak)',
+    actComplete: '21-qatorni to‘ldirish ("Borman")',
+  },
+  campaignEndings: {
+    DEPARTURE: {
+      title: 'JO‘NAB KETISH',
+      subtitle: 'A YAKUN (3 TADAN) · QOCHISH',
+      epilogue:
+        'Yo‘qlama zali shiftidan gips to‘kilayotganida 21-qatorni muqovadan yirtib olib, yomg‘irga otilasiz. Bir necha soatdan so‘ng kvartirangizdagi ho‘l paltongiz ostidagi stolda sizga tanish bo‘lmagan yangi davomat varag‘i paydo bo‘ladi — 21-ustun siyoh kutmoqda.',
+      cleanNote: 'Tirik qolgan guvohlar shift qulashidan oldin qutulib qoldi — biroq bo‘sh ustun sizning dastxatingizni eslab qolgan.',
+      scarredNote: 'Qulagan qanot ortida bo‘sh partalar qolib ketdi; ularning o‘chirilgan ismlari uyingizdagi varaq chetida miltillaydi.',
+      badgeLine: 'ISH JILDI YOPILDI (?) · ALDERBROOK BUZISH JURNALI #1994-21',
+    },
+    REPLACEMENT: {
+      title: 'ALMASHINUV',
+      subtitle: 'B YAKUN (3 TADAN) · QABUL QILINDI',
+      epilogue:
+        '21-qatorga BOR deb belgi qo‘yasiz. O‘rinbosar minbar yoniga bo‘rini qo‘yib g‘oyib bo‘ladi — paltosi bo‘sh qoladi. Chiroqlar bir maromda yonadi. O‘ttizta parta sokin qiyofalar bilan to‘ladi — faqat orqa qatordagi bitta bo‘sh parta ertangi navbatchini kutadi.',
+      cleanNote: 'Guruh yangi qo‘ng‘iroq ostida butun turibdi — sizning guvohnomangiz esa minbar qulfini tovushsiz ochadi.',
+      scarredNote: 'Oldingi guvohlar jim qilingani uchun nega yangi o‘qituvchi doskadan hech qachon o‘girilmasligini hech kim so‘ramaydi.',
+      badgeLine: 'ALDERBROOK 14-MAKTAB · XODIM: D. VANCE-MERCER — NAVBATCHI O‘RINBOSAR',
+    },
+    CONTINUITY: {
+      title: 'UZVIYLIK',
+      subtitle: 'C YAKUN (3 TADAN) · HALQA QAYTA OCHILDI',
+      epilogue:
+        'Soxta Halcyon kodi ustidan yo‘qolgan 1994-yilgi barcha ismlarni tiklash binoning soatini to‘xtatadi. Oshxona oynasiga yana mayin yomg‘ir uriladi — Halstead’dan kechki SMS hali kelmagan, kurtkangiz cho‘ntagida esa barcha qatorlari to‘liq yopilgan 1994-yil 14-noyabr jurnali turibdi.',
+      cleanNote: 'Topilgan ziddiyatlar va asralgan guvohlar 21-partada soya qoldirmay Uzviylik halqasini uzdi.',
+      scarredNote: 'Halqa oqshomga qaytdi, biroq choy dog‘i tushgan hoshiyada siz adashib ayblagan guvoh ismi hanuz titraydi.',
+      badgeLine: 'UZVIYLIK ARXIVI #94-21 · TIKLANDI — GURUH HISOBI TO‘LIQ',
+    },
   },
 };

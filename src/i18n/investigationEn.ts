@@ -57,6 +57,10 @@ export interface InvestigationLocale {
     readonly debriefAdvanceBtn: (nextPeriod: number) => string;
     readonly debriefAccuracyCorrectP2: string;
     readonly debriefAccuracyWrongP2: string;
+    readonly debriefAccuracyCorrectP3: string;
+    readonly debriefAccuracyWrongP3: string;
+    readonly debriefAccuracyCorrectP4: string;
+    readonly debriefAccuracyWrongP4: string;
     readonly caseboardTitleForPeriod: (period: number) => string;
     readonly archiveTamperedTag: string;
     readonly unauthorizedPhotoCaption: string;
@@ -73,10 +77,14 @@ export interface InvestigationLocale {
     readonly caseStrengthCompelling: string;
     readonly consequenceHeader: string;
     readonly consequenceContained: string;
+    readonly consequenceContainedForPeriod: (period: number) => string;
     readonly consequenceAlienated: (names: string) => string;
     readonly consequenceWitnessAltered: (name: string) => string;
     readonly consequenceUncontained: string;
     readonly profilerHeader: string;
+    readonly campaignStatPeriods: string;
+    readonly campaignStatDeductions: string;
+    readonly campaignStatEvidence: string;
   };
   readonly toasts: {
     readonly evidenceLogged: (title: string) => string;
@@ -92,6 +100,15 @@ export interface InvestigationLocale {
     readonly consequenceWitnessShift: (name: string) => string;
     readonly period2Start: string;
     readonly quarantineCorrectP2: (name: string) => string;
+    readonly period3Start: string;
+    readonly quarantineCorrectP3: (name: string) => string;
+    readonly danielPhotoReveal: string;
+    readonly period4Start: string;
+    readonly quarantineCorrectP4: (name: string) => string;
+    readonly danielMemoryReveal: string;
+    readonly period5Start: string;
+    readonly period5FullHunt: string;
+    readonly period5ContinuityRestored: string;
   };
   readonly archiveRecords: Readonly<
     Record<
@@ -157,6 +174,10 @@ export interface InvestigationLocale {
     readonly oliverDetail: string;
     readonly samTitle: string;
     readonly samDetail: string;
+    readonly brennanTitle: string;
+    readonly brennanDetail: string;
+    readonly danielDoubleTitle: string;
+    readonly danielDoubleDetail: string;
     readonly genericTitle: (name: string) => string;
     readonly genericDetail: (name: string) => string;
   };
@@ -167,6 +188,25 @@ export interface InvestigationLocale {
   };
   readonly profilerObservations: Readonly<
     Record<'corrupt_dslr' | 'tamper_archive' | 'impersonate_witness' | 'rewrite_notebook', string>
+  >;
+  readonly masterRegisterP5: {
+    readonly actDestroy: string;
+    readonly actRestoreReady: string;
+    readonly actRestoreLocked: string;
+    readonly actComplete: string;
+  };
+  readonly campaignEndings: Readonly<
+    Record<
+      'DEPARTURE' | 'REPLACEMENT' | 'CONTINUITY',
+      {
+        readonly title: string;
+        readonly subtitle: string;
+        readonly epilogue: string;
+        readonly cleanNote: string;
+        readonly scarredNote: string;
+        readonly badgeLine: string;
+      }
+    >
   >;
 }
 
@@ -224,19 +264,45 @@ export const INVESTIGATION_EN: InvestigationLocale = {
     debriefReplayBtn: 'Replay Period 1',
     debriefExploreBtn: 'Continue School Shift',
     debriefTitleForPeriod: (period) =>
-      period === 2
-        ? 'PERIOD 2 COMPLETE — NOBODY REMEMBERS'
-        : 'PERIOD 1 COMPLETE — SOMETHING IS WRONG',
+      period === 5
+        ? 'PERIOD 5 COMPLETE — THE LAST ATTENDANCE'
+        : period === 4
+          ? 'PERIOD 4 COMPLETE — THE SCHOOL REMEMBERS'
+          : period === 3
+            ? 'PERIOD 3 COMPLETE — THE CONTINUITY PROJECT'
+            : period === 2
+              ? 'PERIOD 2 COMPLETE — NOBODY REMEMBERS'
+              : 'PERIOD 1 COMPLETE — SOMETHING IS WRONG',
     debriefAdvanceBtn: (nextPeriod) =>
-      `Advance to Period ${nextPeriod}: Nobody Remembers`,
+      nextPeriod === 5
+        ? 'PROCEED TO PERIOD 5 — THE LAST ATTENDANCE'
+        : nextPeriod === 4
+          ? 'PROCEED TO PERIOD 4 — THE SCHOOL REMEMBERS'
+          : nextPeriod === 3
+            ? 'Advance to Period 3: The Continuity Project'
+            : `Advance to Period ${nextPeriod}: Nobody Remembers`,
     debriefAccuracyCorrectP2:
       'VERDICT CONFIRMED: Room 205 Seat 2 held the duplicated anomaly across both rosters.',
     debriefAccuracyWrongP2:
       'VERDICT COMPROMISED: You isolated an enrolled witness while Samuel Ortiz walked out smiling.',
+    debriefAccuracyCorrectP3:
+      'VERDICT CONFIRMED: Dr. Victor Brennan was operating as an active staff replacement inside the Continuity archive.',
+    debriefAccuracyWrongP3:
+      'VERDICT COMPROMISED: You quarantined loyal Alderbrook staff while Dr. Brennan locked the 1994 darkroom.',
+    debriefAccuracyCorrectP4:
+      'VERDICT CONFIRMED: Seat 21 held the Substitute’s unfinished copy of Daniel Vance.',
+    debriefAccuracyWrongP4:
+      'VERDICT COMPROMISED: You sacrificed a surviving 1994 classmate while your double claimed Seat 21.',
     caseboardTitleForPeriod: (period) =>
-      period === 2
-        ? 'HALCYON CASEBOARD — PERIOD 2 (ROOMS 205 & 206)'
-        : 'HALCYON CASEBOARD — PERIOD 1 (ROOM 204)',
+      period === 5
+        ? 'CASEBOARD — PERIOD 5 (THE ATTENDANCE HALL)'
+        : period === 4
+          ? 'CASEBOARD — PERIOD 4 (UNNUMBERED WING)'
+          : period === 3
+            ? 'HALCYON CASEBOARD — PERIOD 3 (FACULTY OFFICE & ARCHIVE)'
+            : period === 2
+              ? 'HALCYON CASEBOARD — PERIOD 2 (ROOMS 205 & 206)'
+              : 'HALCYON CASEBOARD — PERIOD 1 (ROOM 204)',
     archiveTamperedTag: '[RECORD ALTERED?]',
     unauthorizedPhotoCaption: 'Unauthorized Frame — Timestamp 1994-11-14 (You never pressed the shutter)',
     confirmedDeductionsHeader: 'CONFIRMED DEDUCTIONS',
@@ -253,12 +319,25 @@ export const INVESTIGATION_EN: InvestigationLocale = {
     consequenceHeader: 'CONSEQUENCE FALLOUT',
     consequenceContained:
       'Seat 1 went cold and silent. Survivors relax slightly—yet nobody can recall why Oliver’s desk still holds a warm pencil.',
+    consequenceContainedForPeriod: (period) =>
+      period === 5
+        ? 'The final bell stilled inside the Attendance Hall. Twenty-one desks stand in silence beneath the chalk ceiling.'
+        : period === 4
+          ? 'The 21st desk collapsed into gray chalk ash. Your wrist scar throbs—the hallway now opens toward the final Attendance Hall.'
+          : period === 3
+            ? 'The Faculty desk fell silent behind the breaker box. On its blotter, Daniel’s 1994 intake photograph lies paper-clipped atop tonight’s staff list.'
+            : period === 2
+              ? 'Room 205 Seat 2 emptied into dust. Both attendance rosters snapped back to nineteen names—minus the boy who never returned from October.'
+              : 'Seat 1 went cold and silent. Survivors relax slightly—yet nobody can recall why Oliver’s desk still holds a warm pencil.',
     consequenceAlienated: (names) => `Witnesses Refusing Cooperation: ${names}.`,
     consequenceWitnessAltered: (name) =>
       `${name} quietly altered their earlier statement in the log after the wrong removal.`,
     consequenceUncontained:
       'Uncontained Mimicry: An unseen presence slipped across the roster during the panic.',
     profilerHeader: 'HALCYON / BEHAVIORAL OBSERVATION',
+    campaignStatPeriods: 'Periods Contained',
+    campaignStatDeductions: 'Confirmed Deductions',
+    campaignStatEvidence: 'Total Evidence',
   },
   toasts: {
     evidenceLogged: (title) => `Logged to Caseboard: ${title}`,
@@ -282,6 +361,24 @@ export const INVESTIGATION_EN: InvestigationLocale = {
       'PERIOD 2: NOBODY REMEMBERS — Inspect Classrooms 205 & 206 for duplicated records and conflicting alibis.',
     quarantineCorrectP2: (name) =>
       `${name} dissolved into static behind the chalk rail. Mr. Hale whispers: "Wait… Ortiz transferred out in October…"`,
+    period3Start:
+      'PERIOD 3: THE CONTINUITY PROJECT — Enter the Faculty Office to examine Continuity dossiers and restricted 1994 photographs.',
+    quarantineCorrectP3: (name) =>
+      `${name} stepped backward into the darkroom haze. Eleanor Grant whispers: "Wait… the faculty aren’t exempt either…"`,
+    danielPhotoReveal:
+      'REVELATION: The 1994 courtyard contact sheet shows YOUR face—captured inside Alderbrook years before Halcyon assigned you.',
+    period4Start:
+      'PERIOD 4: THE SCHOOL REMEMBERS — An unnumbered Wing-4 homeroom has opened around a 21st desk bearing your own surname.',
+    quarantineCorrectP4: (name) =>
+      `${name} dissolved across Seat 21 like overexposed film. Clara whispers: "Don’t answer when the final bell calls Mercer…"`,
+    danielMemoryReveal:
+      'MEMORY BREACH: Halcyon Charter #94-21 confirms you were never hired—the contract was forged to return Cohort #21 to Alderbrook.',
+    period5Start:
+      'PERIOD 5: THE LAST ATTENDANCE — Lockdown engaged. Resolve the original 1994 Master Register inside the Attendance Hall.',
+    period5FullHunt:
+      'FULL LOCKDOWN — The Master Register tears beneath your pen! The Substitute is hunting the Hall—reach the North-East Exit!',
+    period5ContinuityRestored:
+      'IDENTITY RESTORED — All twenty-one names freeze across 1994 ink. Step toward the North-East Exit Door.',
   },
   archiveRecords: {
     stu_204_oliver: {
@@ -479,6 +576,151 @@ export const INVESTIGATION_EN: InvestigationLocale = {
       evidenceTitle: 'Archive AB-206-03: Devon Brooks Dossier',
       evidenceDetail: 'Left-handed student in Room 206; collects dated 1994 bulletins.',
     },
+    tch_301_brennan: {
+      code: 'FAC-301-01',
+      name: 'Dr. Victor Brennan',
+      homeroom: 'Faculty — Continuity Program Chair',
+      status: 'PROJECT DIRECTOR · ACTIVE',
+      familyNote: 'District liaison attached to Halcyon Pre-Demolition Survey.',
+      historyNote: 'Signed initial Continuity Project charter in Sept 1994; documented left-handed on original badge.',
+      attendanceNote: 'Logged nightly midnight access to Faculty Boiler & Restricted Darkroom.',
+      handednessNote: 'Recorded Dominant Hand: LEFT-HANDED (Orig. 1994 Card)',
+      evidenceTitle: 'Archive FAC-301-01: Dr. Victor Brennan',
+      evidenceDetail: 'Continuity Project director; originally left-handed per 1994 faculty badge.',
+    },
+    photo_1994_daniel: {
+      code: 'CONT-IMG-94',
+      name: '1994 Courtyard Contact Sheet #11',
+      homeroom: 'RESTRICTED DARKROOM · NOV 12, 1994',
+      status: 'PRE-ARRIVAL ANOMALY · UNINDEXED',
+      familyNote: 'Photographer stamped on verso: Brennan, V. / Alderbrook Annex.',
+      historyNote: 'Archival negative developed Nov 12, 1994—two days before the school officially closed.',
+      attendanceNote: 'SUBJECT IN FRAME: Daniel Mercer (carrying an identical 35mm inspection camera beside Seat 21 checklist).',
+      handednessNote: 'STAMP: DO NOT RE-EXPOSE · COHORT #21 CANDIDATE',
+      evidenceTitle: 'Restricted Photo CONT-IMG-94: Daniel in 1994',
+      evidenceDetail:
+        'A 1994 contact sheet developed two days before closure shows Daniel Mercer standing beside Dr. Brennan’s ledger.',
+    },
+    stf_301_grant: {
+      code: 'FAC-301-02',
+      name: 'Eleanor Grant',
+      homeroom: 'Faculty — Archive Registrar',
+      status: 'TENURED CLERK · ACTIVE',
+      familyNote: 'Sister: Margaret Grant.',
+      historyNote: 'Cataloged every 1994 intake portrait before records were sealed.',
+      attendanceNote: 'Worked late shift; noticed missing negative sleeves this week.',
+      handednessNote: 'Recorded Dominant Hand: RIGHT-HANDED',
+      evidenceTitle: 'Archive FAC-301-02: Eleanor Grant',
+      evidenceDetail: 'Verified archive registrar; maintained locked negative drawers since 1994.',
+    },
+    stf_301_keller: {
+      code: 'FAC-301-03',
+      name: 'Raymond Keller',
+      homeroom: 'Faculty — Maintenance & Custodian',
+      status: 'FACILITY STAFF · ACTIVE',
+      familyNote: 'Son: Thomas Keller.',
+      historyNote: 'Keeps mechanical logbooks of boiler tunnel badge swipes.',
+      attendanceNote: 'Logged midnight darkroom key access requiring District Security Card #301.',
+      handednessNote: 'Recorded Dominant Hand: RIGHT-HANDED',
+      evidenceTitle: 'Archive FAC-301-03: Raymond Keller',
+      evidenceDetail: 'Night custodian with physical logbooks tracking who unlocks the darkroom.',
+    },
+    stf_301_wade: {
+      code: 'FAC-301-04',
+      name: 'Miriam Wade',
+      homeroom: 'Faculty — School Nurse & Records',
+      status: 'MEDICAL STAFF · ACTIVE',
+      familyNote: 'Emergency contact: Alderbrook Clinic.',
+      historyNote: 'Recorded handedness and memory-baseline interviews for Continuity participants.',
+      attendanceNote: 'Present throughout Nov 13–14, 1994.',
+      handednessNote: 'Recorded Dominant Hand: LEFT-HANDED',
+      evidenceTitle: 'Archive FAC-301-04: Miriam Wade',
+      evidenceDetail: 'School nurse who kept baseline handedness & clinical observation charts.',
+    },
+    stf_301_cross: {
+      code: 'FAC-301-05',
+      name: 'Julian Cross',
+      homeroom: 'Faculty — Halcyon Junior Analyst',
+      status: 'TEMP LIAISON · PROBATION',
+      familyNote: 'Assigned by Halcyon Regional Desk.',
+      historyNote: 'Authorized Dr. Brennan’s request to summon one final heritage surveyor at night.',
+      attendanceNote: 'Arrived with pre-typed intake order naming Daniel Mercer.',
+      handednessNote: 'Recorded Dominant Hand: RIGHT-HANDED',
+      evidenceTitle: 'Archive FAC-301-05: Julian Cross',
+      evidenceDetail: 'Halcyon analyst who countersigned Daniel Mercer’s evening demolition dispatch.',
+    },
+    dop_401_daniel: {
+      code: 'MEM-401-21',
+      name: 'Daniel Vance (Seat 21)',
+      homeroom: 'Wing-4 — Unnumbered Seat 21',
+      status: 'PROVISIONAL RECONSTRUCTION · PENDING ROLL CALL',
+      familyNote: 'Sister listed as Clara Vance; left-hand radiator scar recorded in 1994 triage.',
+      historyNote: 'Desk appeared in aisle #21 tonight writing with a stiff right hand.',
+      attendanceNote: 'Present at Seat 21 while external demolition records list Daniel Mercer en route.',
+      handednessNote: 'Original Intake Hand: LEFT-HANDED (Current Subject: RIGHT-HANDED)',
+      evidenceTitle: 'Archive MEM-401-21: Seat 21 Reconstruction',
+      evidenceDetail: 'Cohort #21 ledger shows an incomplete copy of Daniel Vance occupying Seat 21.',
+    },
+    halcyon_contract_daniel: {
+      code: 'HLC-94-21',
+      name: 'Halcyon Summons Charter #21',
+      homeroom: 'Wing-4 — Clearance Cipher Dispatch',
+      status: 'CLASSIFIED DISPATCH · COUNTERSIGNED 1994',
+      familyNote: 'Ward transfer authorization signed jointly by Halcyon Desk and Jonah Mercer.',
+      historyNote: 'Contract drafted with blank date field so Daniel could be summoned on any anniversary evening.',
+      attendanceNote: 'Clause 4: "Return Subject #21 alone after dusk to complete the twenty-first roll entry."',
+      handednessNote: 'Authentication Cipher: COHORT-21-LEFT',
+      evidenceTitle: 'Charter HLC-94-21: Halcyon Was Built to Return Daniel',
+      evidenceDetail: 'Sealed charter proves Halcyon’s night photography job was staged to lure Cohort #21 back.',
+    },
+    mem_401_clara: {
+      code: 'MEM-401-02',
+      name: 'Clara Vance',
+      homeroom: 'Wing-4 — Row 2',
+      status: 'COHORT #2 · 1994 EVACUEE',
+      familyNote: 'Brother: Daniel Vance (lost contact during November 14 stair crush).',
+      historyNote: 'Kept a polaroid of Daniel’s left-wrist boiler scar tucked inside her geometry binder.',
+      attendanceNote: 'Present during tonight’s temporal reconstruction inside Wing-4.',
+      handednessNote: 'Recorded Dominant Hand: RIGHT-HANDED',
+      evidenceTitle: 'Archive MEM-401-02: Clara Vance',
+      evidenceDetail: 'Clara remembers Daniel escaping out the service stair before the blackout.',
+    },
+    mem_401_arthur: {
+      code: 'MEM-401-03',
+      name: 'Arthur Pendelton',
+      homeroom: 'Wing-4 — Row 1',
+      status: 'COHORT #3 · CLASS MONITOR',
+      familyNote: 'Father: Thomas Pendelton.',
+      historyNote: 'Sat beside Seat 21 throughout autumn 1994; documented every desk relocation.',
+      attendanceNote: 'Refused to sign the revised 21-desk chart in November 1994.',
+      handednessNote: 'Recorded Dominant Hand: RIGHT-HANDED',
+      evidenceTitle: 'Archive MEM-401-03: Arthur Pendelton',
+      evidenceDetail: 'Class monitor whose seating maps track the twenty-first desk appearing overnight.',
+    },
+    mem_401_elena: {
+      code: 'MEM-401-04',
+      name: 'Nurse Elena Ross',
+      homeroom: 'Wing-4 — Triage Observer',
+      status: '1994 INFIRMARY WITNESS',
+      familyNote: 'Sister: Nurse Miriam Wade.',
+      historyNote: 'Stitched Daniel Vance’s left wrist burn on Nov 12, 1994 and archived the dressing.',
+      attendanceNote: 'Treated evacuees before Wing-4 vanished from architectural blueprints.',
+      handednessNote: 'Recorded Dominant Hand: LEFT-HANDED',
+      evidenceTitle: 'Archive MEM-401-04: Nurse Elena Ross',
+      evidenceDetail: 'Infirmary nurse who treated Daniel’s left-hand boiler scar days before the shutdown.',
+    },
+    tch_401_mercer: {
+      code: 'MEM-401-01',
+      name: 'Principal Jonah Mercer',
+      homeroom: 'Wing-4 — Chalkboard Podium',
+      status: 'PROVISIONAL CUSTODIAN · 1994',
+      familyNote: 'Signed guardianship custody papers for displaced Ward #21 pupil Daniel.',
+      historyNote: 'Co-signed Halcyon Charter #94-21 on condition that Daniel’s name be scrubbed from public ledgers.',
+      attendanceNote: 'Guards the Chalkboard register whenever Wing-4 reconstructs November 14.',
+      handednessNote: 'Recorded Dominant Hand: RIGHT-HANDED',
+      evidenceTitle: 'Archive MEM-401-01: Principal Jonah Mercer',
+      evidenceDetail: 'Principal Mercer concealed Cohort #21 records to protect Daniel after 1994.',
+    },
   },
   notebooks: {
     stu_204_oliver: {
@@ -592,6 +834,78 @@ export const INVESTIGATION_EN: InvestigationLocale = {
       evidenceTitle: 'Devon’s Pasted Oct 1994 Transfer Notice',
       evidenceDetail:
         'Newspaper clipping proves Samuel Ortiz vanished from Room 206 in October 1994.',
+    },
+    stf_301_grant: {
+      header: 'Registrar Binder — Eleanor Grant (Faculty)',
+      writtenDate: 'Binder Stamp: November 14, 1994',
+      handObservation: 'Pen Angle: Crisp right-handed archival index script.',
+      excerpt:
+        'Filing ledger: "Dr. Brennan signed original Continuity consent forms left-handed until Nov 11. Today’s transfer memo bears a stiff right-handed signature."',
+      evidenceTitle: 'Grant Binder: Brennan’s Left-Handed Originals',
+      evidenceDetail: 'Eleanor Grant’s ledger proves Dr. Brennan always signed left-handed before Nov 12.',
+    },
+    stf_301_keller: {
+      header: 'Boiler & Darkroom Log — Raymond Keller (Faculty)',
+      writtenDate: 'Log Sheet: NOVEMBER 13–14, 1994',
+      handObservation: 'Pen Angle: Heavy right-handed mechanic pencil.',
+      excerpt:
+        '"00:40 — Dr. Brennan keyed into sub-basement darkroom wearing unnumbered brass badge. Left wet chalk prints back to Faculty Desk."',
+      evidenceTitle: 'Keller Log: Brennan Darkroom Entry',
+      evidenceDetail: 'Custodian log catches Dr. Brennan unlocking the darkroom after midnight.',
+    },
+    stf_301_wade: {
+      header: 'Continuity Medical Chart — Miriam Wade (Faculty)',
+      writtenDate: 'Clinical Note: NOV 14, 1994',
+      handObservation: 'Pen Angle: Neat left-handed clinical print.',
+      excerpt:
+        '"Subject observation: Whoever occupies Dr. Brennan’s coat now writes right-handed, repeats protocol sentences verbatim, and casts an elongated film shadow."',
+      evidenceTitle: 'Wade Chart: Staff Replacement Warning',
+      evidenceDetail: 'Nurse Wade warns Dr. Brennan switched dominant hands and repeats scripted phrases.',
+    },
+    stf_301_cross: {
+      header: 'Halcyon Intake Memo — Julian Cross (Faculty)',
+      writtenDate: 'Telex Stamp: 21:14 · TONIGHT',
+      handObservation: 'Pen Angle: Stiff right-handed corporate shorthand.',
+      excerpt:
+        'Copy of Martin Halstead’s dispatch: "Do not brief Mercer on Cohort #21. Ensure he reaches the Faculty terminal alone."',
+      evidenceTitle: 'Cross Memo: Deliberate Summons Order',
+      evidenceDetail: 'Intake memo shows Halcyon intentionally lured Daniel back into Alderbrook.',
+    },
+    dop_401_daniel: {
+      header: 'Notebook — Daniel Vance (Unnumbered Seat 21)',
+      writtenDate: 'Header Date: NOVEMBER 14, 1994 / TONIGHT',
+      handObservation: 'Pen Angle: Rigid RIGHT-HANDED vertical strokes with unmarked left wrist.',
+      excerpt:
+        'Line after line in stiff ink: "Wait by the courtyard stairs until roll is finished. My scar never happened."',
+      evidenceTitle: 'Seat 21 Notebook: Unscarred Right-Handed Double',
+      evidenceDetail: 'Seat 21’s occupant writes right-handed and erases Daniel’s 1994 left-wrist scar.',
+    },
+    mem_401_clara: {
+      header: 'Notebook — Clara Vance (Wing-4)',
+      writtenDate: 'Margin Date: NOVEMBER 14, 1994',
+      handObservation: 'Pen Angle: Rapid right-handed cursive.',
+      excerpt:
+        '"Daniel wore a brass radiator key on his belt and pulled me out the fire exit at 16:42. That boy in Seat 21 doesn’t know our kitchen song."',
+      evidenceTitle: 'Clara Margin Note: Fire Exit Memory',
+      evidenceDetail: 'Clara remembers Daniel leading her out the fire exit on Nov 14, 1994.',
+    },
+    mem_401_arthur: {
+      header: 'Monitor Chart — Arthur Pendelton (Wing-4)',
+      writtenDate: 'Log Date: NOVEMBER 14, 1994',
+      handObservation: 'Pen Angle: Draftsman right-handed block print.',
+      excerpt:
+        '"There were only 20 bolted desks at 15:00. At 16:15 Seat 21 slid into the aisle by itself—already bearing Daniel Vance’s carved initials."',
+      evidenceTitle: 'Arthur Map: Impossible 21st Desk Placement',
+      evidenceDetail: 'Arthur’s seating chart proves Seat 21 manifested artificially with carved initials.',
+    },
+    mem_401_elena: {
+      header: 'Triage Card — Nurse Elena Ross (Wing-4)',
+      writtenDate: 'Clinical Entry: NOVEMBER 12, 1994',
+      handObservation: 'Pen Angle: Crisp left-handed medical hand.',
+      excerpt:
+        '"Patient Daniel Vance — 1.8 cm crescent steam burn on dorsal LEFT wrist, favors left hand for penmanship."',
+      evidenceTitle: 'Triage Card: Verified Left-Wrist Burn & Left Hand',
+      evidenceDetail: '1994 triage chart proves authentic Daniel is left-handed with a left-wrist burn.',
     },
   },
   interrogations: {
@@ -959,6 +1273,246 @@ export const INVESTIGATION_EN: InvestigationLocale = {
         },
       },
     },
+    tch_301_brennan: {
+      intro: 'Dr. Brennan stands overly erect behind the ledger, neither blinking nor breathing fog.',
+      refusedReply: 'Dr. Brennan folds both rigid hands across his chest in total stillness.',
+      topics: {
+        personal: {
+          question: 'What was the real purpose of the 1994 Continuity Project, Dr. Brennan?',
+          reply: '"There was no Continuity Project at Alderbrook. You are only photographing municipal cinderblock for Halcyon before dawn."',
+          evidenceTitle: 'Brennan Claim: Denies Continuity Project',
+          evidenceDetail: 'Dr. Brennan flatly denies any Continuity Project existed, contradicting sealed files.',
+        },
+        lesson: {
+          question: 'Where were you at 00:40 last night when the basement alarm tripped?',
+          reply: '"Locked inside my residence off-campus. Nobody holds a sub-basement darkroom key after 1994."',
+          evidenceTitle: 'Brennan Alibi: Denies Darkroom Key',
+          evidenceDetail: 'Brennan insists nobody has accessed the darkroom and he was off-campus at 00:40.',
+        },
+        peers: {
+          question: 'How long have Eleanor Grant and Nurse Wade worked under you?',
+          reply: '"Long enough to confuse old filing stamps. Every replacement claim belongs on tonight’s demolition scrapheap."',
+          evidenceTitle: 'Brennan Remark: Dismisses Staff Logs',
+          evidenceDetail: 'Dr. Brennan dismisses his own staff’s archival notes as confused clutter.',
+        },
+      },
+    },
+    stf_301_grant: {
+      intro: 'Eleanor Grant clutches a manila envelope of scratched glass negatives.',
+      refusedReply: 'Eleanor slides the negative sleeve out of reach.',
+      topics: {
+        personal: {
+          question: 'Why does restricted negative CONT-IMG-94 show my face in 1994?',
+          reply: '"Because you were Cohort #21 before someone sealed the drawer and erased your guardian line… We thought you’d never come back."',
+          evidenceTitle: 'Grant Testimony: Confirms 1994 Daniel Photo',
+          evidenceDetail: 'Eleanor Grant confirms Daniel was photographed inside Alderbrook as Cohort #21 in 1994.',
+        },
+        lesson: {
+          question: 'When did Archive tampering begin in this room?',
+          reply: '"Right after November 12, 1994. Digital timestamps kept rolling forward even after the breaker box tripped."',
+          evidenceTitle: 'Grant Testimony: Timestamps Rolled Since 1994',
+          evidenceDetail: 'Grant states the archive records began rewriting themselves after Nov 12, 1994.',
+        },
+        peers: {
+          question: 'Did Dr. Brennan sign this morning’s faculty roll himself?',
+          reply: '"Watch which hand holds his fountain pen—and check my binder if you doubt what I saw."',
+          evidenceTitle: 'Grant Clue: Watch Brennan’s Writing Hand',
+          evidenceDetail: 'Eleanor urges checking Dr. Brennan’s signature hand against 1994 originals.',
+        },
+      },
+    },
+    stf_301_keller: {
+      intro: 'Raymond Keller wipes chalk dust off a rusted brass ring of boiler keys.',
+      refusedReply: 'Raymond shakes his head and turns back to the radiator pipes.',
+      topics: {
+        personal: {
+          question: 'Do you recognize any names missing from the 1994 demolition manifest?',
+          reply: '"More than twenty. Every time a student or teacher stopped leaving at dusk, administration simply typed a newer date on top."',
+          evidenceTitle: 'Keller Testimony: Missing Staff Overwritten',
+          evidenceDetail: 'Custodian confirms missing occupants were masked under rewritten dates.',
+        },
+        lesson: {
+          question: 'Why does the breaker panel behind you use homeroom numbers 204-205-206?',
+          reply: '"Because the North Wing locks itself whenever all three rooms fall out of attendance order."',
+          evidenceTitle: 'Keller Clue: Breaker Ties Wings Together',
+          evidenceDetail: 'Keller notes the breaker links Rooms 204, 205, and 206 directly to the North Wing.',
+        },
+        peers: {
+          question: 'Who entered the darkroom at 00:40 last night?',
+          reply: '"Dr. Brennan himself—wearing an unnumbered brass pass and dragging wet chalk straight back up to his desk."',
+          evidenceTitle: 'Keller Testimony: Saw Brennan Enter Darkroom',
+          evidenceDetail: 'Custodian directly saw Dr. Brennan unlock the sub-basement darkroom at 00:40.',
+        },
+      },
+    },
+    stf_301_wade: {
+      intro: 'Nurse Wade clicks a brass penlight nervously while keeping her eyes off Dr. Brennan.',
+      refusedReply: 'Nurse Wade closes her medical folder quietly.',
+      topics: {
+        personal: {
+          question: 'What were the medical baselines you ran for Continuity?',
+          reply: '"Handedness, pupil latency, and emotional recall. When someone comes back wrong, reflexes lag by a beat and hands flip."',
+          evidenceTitle: 'Wade Note: Reflex & Handedness Tells',
+          evidenceDetail: 'Medical charts use handedness flips and delayed blinks to flag replacements.',
+        },
+        lesson: {
+          question: 'Why is the faculty infirmary sealed next door?',
+          reply: '"Too many students remembered November 14 from two contradictory decades at once."',
+          evidenceTitle: 'Wade Remark: Decades Overlapping',
+          evidenceDetail: 'Subjects began conflating contradictory memories across decades.',
+        },
+        peers: {
+          question: 'Is Dr. Brennan still the man hired in 1992?',
+          reply: '"No. Brennan was strictly left-handed—this one writes right-handed, speaks in rehearsed loops, and stands slightly too tall."',
+          evidenceTitle: 'Wade Testimony: Brennan Was Replaced',
+          evidenceDetail: 'Nurse Wade confirms the current Dr. Brennan exhibits full mimic handedness & height tells.',
+        },
+      },
+    },
+    stf_301_cross: {
+      intro: 'Julian Cross adjusts his Halcyon lanyard, looking oddly relieved you made it here.',
+      refusedReply: 'Julian pulls his lanyard inside his collar and refuses to answer.',
+      topics: {
+        personal: {
+          question: 'Why did Halcyon send ME on an overnight photo job to a closed 1994 school?',
+          reply: '"Because no other photographer’s name opens the Archive lock cleanly. Your clearance code existed here before Halcyon was incorporated."',
+          evidenceTitle: 'Cross Admission: Daniel Was Pre-Registered',
+          evidenceDetail: 'Cross reveals Halcyon chose Daniel because Alderbrook already recognized his name.',
+        },
+        lesson: {
+          question: 'Does Martin Halstead actually work out of regional dispatch?',
+          reply: '"Look at the timestamps on your SMS tonight—no tower within thirty miles routed that message."',
+          evidenceTitle: 'Cross Clue: Fake SMS Routing',
+          evidenceDetail: 'Halstead’s SMS never passed through any real cellular tower.',
+        },
+        peers: {
+          question: 'Why do you keep defending Dr. Brennan’s signature?',
+          reply: '"Because if he isn’t the director, then the man who signed my work order tonight has been dead since November 1994."',
+          evidenceTitle: 'Cross Fear: Brennan Signed Work Order',
+          evidenceDetail: 'Cross dreads admitting Brennan is a mimic because Brennan signed his dispatch.',
+        },
+      },
+    },
+    dop_401_daniel: {
+      intro: 'He mirrors your posture half a beat late, staring straight at your camera strap.',
+      refusedReply: 'He taps twenty-one steady beats against his desk lid without looking away.',
+      topics: {
+        personal: {
+          question: 'Show me your left wrist—where did the 1994 radiator scar come from?',
+          reply: '"There isn’t any scar. I’ve always had clean hands and I’ve always written neatly with my right."',
+          evidenceTitle: 'Seat 21 Denial: Claims Unscarred Right Hand',
+          evidenceDetail: 'Seat 21 Daniel denies the documented 1994 wrist scar and claims to be right-handed.',
+        },
+        lesson: {
+          question: 'How long has Seat 21 stood in the front-left aisle?',
+          reply: '"Twenty-one desks, every term since 1988. You simply forgot where your chair belonged."',
+          evidenceTitle: 'Seat 21 Claim: Insists 21 Desks Always Existed',
+          evidenceDetail: 'Double insists 21 desks always filled the room.',
+        },
+        peers: {
+          question: 'What did Clara say right before the stairwell lights failed in 1994?',
+          reply: '"Wait until roll call finishes before going home."',
+          evidenceTitle: 'Seat 21 Reply: Recites Scripted Attendance Rule',
+          evidenceDetail: 'Double replaces Clara’s real memory with scripted attendance doctrine.',
+        },
+      },
+    },
+    mem_401_clara: {
+      intro: 'Clara glances nervously between you and Seat 21, hugging a damp binder against her ribs.',
+      refusedReply: 'Clara turns toward the rain-streaked glass and will not speak again.',
+      topics: {
+        personal: {
+          question: 'Why does the Seat 21 boy know your surname?',
+          reply: '"He only knows names stamped on paper. You pulled me into the snow in November ’94 and dropped your house key in the grate."',
+          evidenceTitle: 'Clara Account: Real November 1994 Escape',
+          evidenceDetail: 'Clara recounts escaping into the snow with the real Daniel in November 1994.',
+        },
+        lesson: {
+          question: 'Does Principal Mercer know how Halcyon brought you back here?',
+          reply: '"He signed the blackout waiver so they wouldn’t arrest you for surviving—never imagining Halcyon would mail your own summons tonight."',
+          evidenceTitle: 'Clara Clue: Mercer Signed Blackout Waiver',
+          evidenceDetail: 'Clara confirms Mercer concealed Daniel’s identity in 1994 to keep him safe.',
+        },
+        peers: {
+          question: 'Look at Seat 21’s notebook—is that Daniel’s writing?',
+          reply: '"Never. My brother couldn’t hold a pen straight with his right hand after breaking his collarbone, and Seat 21 didn’t exist before blackout."',
+          evidenceTitle: 'Clara Testimony: Seat 21 Handwriting Is Fake',
+          evidenceDetail: 'Clara confirms Seat 21’s right-handed notebook contradicts Daniel’s real memory.',
+        },
+      },
+    },
+    mem_401_arthur: {
+      intro: 'Arthur measures the gap between desks with a brass ruler, muttering row numbers.',
+      refusedReply: 'Arthur snaps his ruler shut and stares at the floorboards.',
+      topics: {
+        personal: {
+          question: 'Did anyone inspect this unnumbered wing after the 1994 closure?',
+          reply: '"No demolition crew ever reached Wing-4 because it only exists while attendance is open."',
+          evidenceTitle: 'Arthur Note: Wing-4 Manifests Only During Roll',
+          evidenceDetail: 'Wing-4 reconstructs itself from preserved classroom seating memories.',
+        },
+        lesson: {
+          question: 'Why is this desk numbered twenty-one when twenty names are enrolled?',
+          reply: '"Because one seat always holds the space the Substitute needs an authentic witness to fill."',
+          evidenceTitle: 'Arthur Insight: The 21st Seat Purpose',
+          evidenceDetail: 'Seat 21 exists solely to anchor an authentic student inside the loop.',
+        },
+        peers: {
+          question: 'Did twenty-one desks sit in here yesterday afternoon?',
+          reply: '"Twenty bolted oak desks—I counted them twice before bell! That twenty-first desk wasn’t bolted; it grew right out of the floorboards during fifth period."',
+          evidenceTitle: 'Arthur Testimony: Seat 21 Appeared Mid-Period',
+          evidenceDetail: 'Arthur proves Seat 21’s occupant lied about 21 desks existing since 1988.',
+        },
+      },
+    },
+    mem_401_elena: {
+      intro: 'Nurse Elena Ross compares two faded triage wristbands under the fluorescent hum.',
+      refusedReply: 'Elena tucks both wristbands into her apron pocket.',
+      topics: {
+        personal: {
+          question: 'What did you treat inside Wing-4 before the alarm sounded?',
+          reply: '"Shock, hypothermia, and memory blackouts after the PA system rang four minutes early."',
+          evidenceTitle: 'Elena Note: Blackout Memory Suppression',
+          evidenceDetail: 'Nurse Ross treated Daniel’s blackout trauma before his 1994 memory was suppressed.',
+        },
+        lesson: {
+          question: 'How can the Substitute assemble an entire person from old files?',
+          reply: '"From margins, photos, and witnesses—yet every copy misses what wasn’t written in ink."',
+          evidenceTitle: 'Elena Warning: Copies Miss Unwritten Flesh',
+          evidenceDetail: 'Reconstructed doubles miss physical scars omitted from administrative summaries.',
+        },
+        peers: {
+          question: 'Check the boy in Seat 21 against your Nov 12 infirmary file.',
+          reply: '"No crescent burn on the left wrist, zero tremor, wrong dominant hand—whoever sits in Seat 21 was assembled from typed forms, not tissue."',
+          evidenceTitle: 'Elena Testimony: Seat 21 Fails Triage Check',
+          evidenceDetail: 'Nurse Ross confirms Seat 21 lacks Daniel’s stitched Nov 12 left-wrist burn.',
+        },
+      },
+    },
+    tch_401_mercer: {
+      intro: 'Principal Jonah Mercer freezes beside the chalkboard, recognizing your face instantly.',
+      refusedReply: 'Principal Mercer turns back toward the blank chalkboard in silence.',
+      topics: {
+        personal: {
+          question: 'Why did you use my mother’s maiden name—Mercer—when filing the 1994 transfer?',
+          reply: '"Because if Cohort #21 stayed listed as Vance, the building would never stop calling your doorstep."',
+          evidenceTitle: 'Mercer Admission: Hid Daniel Under Surname',
+          evidenceDetail: 'Mercer explains Daniel was refiled as Daniel Mercer to break Alderbrook’s pull.',
+        },
+        lesson: {
+          question: 'Did you authorize Halcyon Charter #94-21 to bring me back tonight?',
+          reply: '"Only as a sealed safeguard—if the lock was broken, someone would have to burn the Master Register in the Hall itself."',
+          evidenceTitle: 'Mercer Testimony: Halcyon Charter Was Broken Open',
+          evidenceDetail: 'Mercer reveals Charter #94-21 was weaponized to lure Daniel back into Wing-4.',
+        },
+        peers: {
+          question: 'Which figure in this classroom belongs outside Alderbrook?',
+          reply: '"Check who still carries the radiator scar—and isolate the copy sitting behind Desk 21 before the final bell."',
+          evidenceTitle: 'Mercer Guidance: Isolate Seat 21 Double',
+          evidenceDetail: 'Principal Mercer urges Daniel to expose and quarantine Seat 21’s doppelgänger.',
+        },
+      },
+    },
   },
   dslrEvidence: {
     oliverTitle: 'DSLR Distortion: Second Silhouette Behind Oliver',
@@ -967,6 +1521,12 @@ export const INVESTIGATION_EN: InvestigationLocale = {
     samTitle: 'DSLR Distortion: Double Exposure Behind Samuel Ortiz',
     samDetail:
       'Camera frame captured a pale double-exposed silhouette towering directly behind Seat 2 in Classroom 205.',
+    brennanTitle: 'DSLR Distortion: Faceless Double Behind Dr. Brennan',
+    brennanDetail:
+      'Camera frame exposed a towering cardigan-clad silhouette leaning behind Dr. Victor Brennan by the Faculty ledger.',
+    danielDoubleTitle: 'DSLR Distortion: Hollow Reflection Over Seat 21',
+    danielDoubleDetail:
+      'Viewfinder captured your own inverted outline standing directly behind the Seat 21 boy while his reflection cast no shadow.',
     genericTitle: (name) => `DSLR Frame: ${name}`,
     genericDetail: (name) => `Photographic frame of ${name} shows no extra silhouette distortion.`,
   },
@@ -989,6 +1549,22 @@ export const INVESTIGATION_EN: InvestigationLocale = {
       'CONTRADICTION (Samuel Ortiz): Claire and Samuel’s notebook expose word-for-word identical scripted dialogue across incompatible dates.',
     hale_coverup_vs_records:
       'CONTRADICTION (Martin Hale): Mr. Hale aggressively defended Samuel’s double file against verified Oct 1994 transfer records and DSLR evidence.',
+    brennan_continuity_denial:
+      'CONTRADICTION (Dr. Victor Brennan): Brennan denies any Continuity Project existed, clashing directly with his own FAC-301-01 charter and CONT-IMG-94.',
+    brennan_boiler_badge:
+      'CONTRADICTION (Dr. Victor Brennan): Brennan claims he was off-campus at 00:40, yet Keller’s log and testimony caught him unlocking the darkroom.',
+    brennan_handwriting_flip:
+      'CONTRADICTION (Dr. Victor Brennan): Grant & Wade confirm Brennan was left-handed in 1994, whereas the figure at his desk now writes right-handed.',
+    daniel_1994_prearrival:
+      'CONTRADICTION (Cohort #21 · Daniel): Contact sheet CONT-IMG-94 captures Daniel at Alderbrook in Nov 1994, confirming Eleanor Grant & sealed records.',
+    daniel_doppelganger_scar:
+      'CONTRADICTION (Daniel Vance · Seat 21): The Seat 21 occupant denies any wrist scar, contradicting Nurse Elena Ross’s Nov 12 left-wrist triage record.',
+    daniel_seat21_double:
+      'CONTRADICTION (Daniel Vance · Seat 21): Seat 21 claims 21 desks stood since 1988, clashing with Arthur’s 20-desk map and DSLR double-shadow.',
+    daniel_halcyon_lure:
+      'CONTRADICTION (Cohort #21 · Halcyon): Charter HLC-94-21 proves tonight’s photography assignment was staged to return Cohort #21 into Alderbrook.',
+    daniel_blackout_memory:
+      'CONTRADICTION (Daniel Vance · Seat 21): Clara’s testimony and Seat 21’s right-handed notebook expose an unscarred reconstruction fabricated from files.',
   },
   alteredWitness: {
     title: (name) => `Altered Testimony: ${name} Revised Record`,
@@ -1004,5 +1580,40 @@ export const INVESTIGATION_EN: InvestigationLocale = {
       'Observation Note: You relied chiefly on face-to-face questioning. Whatever mimics the students has been practicing your cadence.',
     rewrite_notebook:
       'Observation Note: You scrutinized student handwriting first. Tomorrow’s desks will rewrite their own margins before you read them.',
+  },
+  masterRegisterP5: {
+    actDestroy: 'Destroy Original Register (Strike Out Line 21)',
+    actRestoreReady: 'Restore Missing 1994 Identities (Continuity Unlocked)',
+    actRestoreLocked: 'Restore Missing Identities (Need Continuity Understanding & Minimal Casualties)',
+    actComplete: 'Complete Line 21 ("Present")',
+  },
+  campaignEndings: {
+    DEPARTURE: {
+      title: 'THE DEPARTURE',
+      subtitle: 'ENDING A OF 3 · ESCAPE',
+      epilogue:
+        'You tear Line 21 out of the binding as plaster rains from the Attendance Hall ceiling and sprint through the fire bar into the storm. Hours later in your apartment, your wet coat drips onto the entryway table—where a crisp blank attendance sheet now sits beside your apartment keys, with Column 21 waiting for ink.',
+      cleanNote: 'Every surviving witness escaped before the ceiling fell—yet the empty column remembers your handwriting.',
+      scarredNote: 'Vacant desks remained behind the collapsed Wing; their erased names drift across the margins of the page at home.',
+      badgeLine: 'CASE FILE CLOSED (?) · ALDERBROOK DEMOLITION LOG #1994-21',
+    },
+    REPLACEMENT: {
+      title: 'THE REPLACEMENT',
+      subtitle: 'ENDING B OF 3 · ASSIMILATED',
+      epilogue:
+        'You mark Line 21 PRESENT. The Substitute sets down its chalk beside the dais and exhales into nothing, leaving the coat empty behind the podium. The fluorescent tubes steady. Thirty desks fill quietly with straight-backed figures—all except one empty desk in the back row waiting for tomorrow’s contractor.',
+      cleanNote: 'The cohort stands intact under a new bell—and your badge fits the podium lock without a sound.',
+      scarredNote: 'With prior witnesses silenced, nobody questions why the new substitute never turns around from the board.',
+      badgeLine: 'ALDERBROOK NO. 14 · STAFF ID: D. VANCE-MERCER — SUBSTITUTE ON DUTY',
+    },
+    CONTINUITY: {
+      title: 'THE CONTINUITY',
+      subtitle: 'ENDING C OF 3 · CYCLE RESET',
+      epilogue:
+        'Recording every missing 1994 cohort name over the forged Halcyon cipher halts the building’s clockwork. Rain taps gently against your kitchen window once more—the evening SMS from Halstead has not arrived yet, and inside your jacket pocket rests the closed November 14, 1994 attendance register, every line accounted for.',
+      cleanNote: 'Your deduced links and spared witnesses broke the Continuity feedback loop without leaving a ghost in Seat 21.',
+      scarredNote: 'The loop reset to twilight, though one coffee-stained margin still trembles with a witness you misjudged.',
+      badgeLine: 'CONTINUITY ARCHIVE #94-21 · RESTORED — COHORT RECONCILED',
+    },
   },
 };

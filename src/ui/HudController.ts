@@ -219,6 +219,8 @@ export class HudController {
           Boolean(payload.alteredMasterRegister),
           (act) => callbacks.onMasterRegisterAction?.(act),
           callbacks.onCloseModal,
+          Boolean(payload.canRestoreContinuity),
+          Boolean(payload.isPeriod5Campaign),
         );
       } else {
         this.renderRegisterModal(
@@ -238,12 +240,28 @@ export class HudController {
       );
     });
 
-    bus.on('ending:triggered', ({ title, subtitle, epilogue, badgeLine, stats }) => {
+    bus.on('ending:triggered', ({ title, subtitle, epilogue, badgeLine, stats, campaignStats }) => {
       const t = this.i18n.t();
       this.clearNarration();
       this.modalOverlay.classList.add('hidden');
       this.pauseOverlay.classList.add('hidden');
       this.settingsOverlay.classList.add('hidden');
+      const statsHtml = campaignStats
+        ? `
+          <p class="tla-end-note">${this.esc(campaignStats.variantNote)}</p>
+          <div class="tla-end-stats">
+            <span>${this.esc(t.investigation.labels.campaignStatPeriods)}: <b>${campaignStats.correctPeriods}/${campaignStats.totalPeriods}</b></span>
+            <span>${this.esc(t.investigation.labels.campaignStatDeductions)}: <b>${campaignStats.linkedDeductions}</b></span>
+            <span>${this.esc(t.investigation.labels.campaignStatEvidence)}: <b>${campaignStats.evidenceCount}</b></span>
+          </div>
+        `
+        : `
+          <div class="tla-end-stats">
+            <span>${this.esc(t.endings.statClues)}: <b>${stats.clues}/4</b></span>
+            <span>${this.esc(t.endings.statDepth)}: <b>${stats.loopDepth}</b></span>
+            <span>${this.esc(t.endings.statRollCall)}: <b>${this.esc(stats.answeredRollCall ? t.endings.answered : t.endings.silent)}</b></span>
+          </div>
+        `;
       this.endScreen.innerHTML = `
         <div class="tla-end-inner">
           <div class="tla-end-sub">${this.esc(subtitle)}</div>
@@ -251,11 +269,7 @@ export class HudController {
           <div class="tla-rule-center"></div>
           <p class="tla-end-epilogue">${this.esc(epilogue)}</p>
           <div class="tla-end-badge">${this.esc(badgeLine)}</div>
-          <div class="tla-end-stats">
-            <span>${this.esc(t.endings.statClues)}: <b>${stats.clues}/4</b></span>
-            <span>${this.esc(t.endings.statDepth)}: <b>${stats.loopDepth}</b></span>
-            <span>${this.esc(t.endings.statRollCall)}: <b>${this.esc(stats.answeredRollCall ? t.endings.answered : t.endings.silent)}</b></span>
-          </div>
+          ${statsHtml}
           <button id="tla-restart-btn" class="tla-horror-btn tla-horror-btn-primary">${this.esc(t.endings.restartBtn)}</button>
         </div>
       `;
@@ -759,9 +773,24 @@ export class HudController {
     alteredMasterRegister: boolean,
     onAction: (action: 'cross_out' | 'sign_dismissed' | 'mark_present') => void,
     onClose: () => void,
+    canRestoreContinuity = false,
+    isPeriod5Campaign = false,
   ): void {
     const t = this.i18n.t();
-    const canSignDismissed = hiddenCluesCount >= 4;
+    const canSignDismissed = canRestoreContinuity || hiddenCluesCount >= 4;
+    const crossOutLabel = isPeriod5Campaign
+      ? t.investigation.masterRegisterP5.actDestroy
+      : t.register.actCrossOut;
+    const restoreLabel = isPeriod5Campaign
+      ? canSignDismissed
+        ? t.investigation.masterRegisterP5.actRestoreReady
+        : t.investigation.masterRegisterP5.actRestoreLocked
+      : canSignDismissed
+        ? t.register.actSignDismissedReady
+        : t.register.actSignDismissedLocked(hiddenCluesCount);
+    const completeLabel = isPeriod5Campaign
+      ? t.investigation.masterRegisterP5.actComplete
+      : t.register.actMarkPresent;
     this.modalOverlay.innerHTML = `
       <div class="tla-ledger">
         <div class="tla-ledger-hdr">${this.esc(t.register.headerMaster)}</div>
@@ -778,11 +807,11 @@ export class HudController {
           }
         </div>
         <div class="tla-ledger-actions">
-          <button class="tla-act-btn" data-act="cross_out">${this.esc(t.register.actCrossOut)}</button>
+          <button class="tla-act-btn" data-act="cross_out">${this.esc(crossOutLabel)}</button>
           <button class="tla-act-btn tla-act-secret" data-act="sign_dismissed" ${canSignDismissed ? '' : 'disabled'}>
-            ${this.esc(canSignDismissed ? t.register.actSignDismissedReady : t.register.actSignDismissedLocked(hiddenCluesCount))}
+            ${this.esc(restoreLabel)}
           </button>
-          <button class="tla-act-btn tla-act-trap" data-act="mark_present">${this.esc(t.register.actMarkPresent)}</button>
+          <button class="tla-act-btn tla-act-trap" data-act="mark_present">${this.esc(completeLabel)}</button>
         </div>
         <button class="tla-horror-btn tla-close-btn">${this.esc(t.register.closeBtn)}</button>
       </div>

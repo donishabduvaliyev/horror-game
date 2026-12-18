@@ -31,6 +31,8 @@ export type GameEventMap = {
     hiddenCluesCount?: number;
     crossedOutName?: boolean;
     alteredMasterRegister?: boolean;
+    canRestoreContinuity?: boolean;
+    isPeriod5Campaign?: boolean;
   };
   'breaker:open': { solved: boolean };
   'ending:triggered': {
@@ -43,6 +45,13 @@ export type GameEventMap = {
       clues: number;
       loopDepth: number;
       answeredRollCall: boolean;
+    };
+    campaignStats?: {
+      correctPeriods: number;
+      totalPeriods: number;
+      linkedDeductions: number;
+      evidenceCount: number;
+      variantNote: string;
     };
   };
   'pa:announcement': { text: string };

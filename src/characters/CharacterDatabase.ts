@@ -330,12 +330,232 @@ export const PERIOD_2_CHARACTERS: readonly CharacterProfile[] = [
   },
 ];
 
+export const PERIOD_3_CHARACTERS: readonly CharacterProfile[] = [
+  {
+    id: 'tch_301_brennan',
+    code: 'FAC-301-01',
+    name: 'Dr. Victor Brennan',
+    role: 'teacher',
+    gender: 'male',
+    period: 3,
+    homeroom: 'Faculty',
+    seatIndex: 0,
+    trueHandedness: 'left',
+    liveWritingHand: 'right',
+    isMimic: true,
+    closeFriendIds: ['stf_301_cross'],
+    faceTextureKey: 'vance',
+    visual: {
+      blazerColor: 0x262930,
+      hairColor: 0x4b4c50,
+      skinColor: 0xc2ab9a,
+      trousersColor: 0x1e2024,
+    },
+  },
+  {
+    id: 'stf_301_grant',
+    code: 'FAC-301-02',
+    name: 'Eleanor Grant',
+    role: 'student',
+    gender: 'female',
+    period: 3,
+    homeroom: 'Faculty',
+    seatIndex: 1,
+    trueHandedness: 'right',
+    liveWritingHand: 'right',
+    isMimic: false,
+    closeFriendIds: ['stf_301_keller'],
+    faceTextureKey: 'evelyn',
+    visual: {
+      blazerColor: 0x322b33,
+      hairColor: 0x261d19,
+      skinColor: 0xd0b39f,
+      trousersColor: 0x212126,
+    },
+  },
+  {
+    id: 'stf_301_keller',
+    code: 'FAC-301-03',
+    name: 'Raymond Keller',
+    role: 'student',
+    gender: 'male',
+    period: 3,
+    homeroom: 'Faculty',
+    seatIndex: 2,
+    trueHandedness: 'right',
+    liveWritingHand: 'right',
+    isMimic: false,
+    closeFriendIds: ['stf_301_grant', 'stf_301_wade'],
+    faceTextureKey: 'caleb',
+    visual: {
+      blazerColor: 0x2b312d,
+      hairColor: 0x3b2c20,
+      skinColor: 0xbe9a84,
+      trousersColor: 0x202322,
+    },
+  },
+  {
+    id: 'stf_301_wade',
+    code: 'FAC-301-04',
+    name: 'Miriam Wade',
+    role: 'student',
+    gender: 'female',
+    period: 3,
+    homeroom: 'Faculty',
+    seatIndex: 3,
+    trueHandedness: 'left',
+    liveWritingHand: 'left',
+    isMimic: false,
+    closeFriendIds: ['stf_301_keller'],
+    faceTextureKey: 'maya',
+    visual: {
+      blazerColor: 0x2c3038,
+      hairColor: 0x1e1815,
+      skinColor: 0xd4bba7,
+      trousersColor: 0x1f2228,
+    },
+  },
+  {
+    id: 'stf_301_cross',
+    code: 'FAC-301-05',
+    name: 'Julian Cross',
+    role: 'student',
+    gender: 'male',
+    period: 3,
+    homeroom: 'Faculty',
+    seatIndex: 4,
+    trueHandedness: 'right',
+    liveWritingHand: 'right',
+    isMimic: false,
+    closeFriendIds: ['tch_301_brennan'],
+    faceTextureKey: 'thomas',
+    visual: {
+      blazerColor: 0x352c28,
+      hairColor: 0x362a22,
+      skinColor: 0xc9a993,
+      trousersColor: 0x222020,
+    },
+  },
+];
+
+export const PERIOD_4_CHARACTERS: readonly CharacterProfile[] = [
+  {
+    id: 'dop_401_daniel',
+    code: 'MEM-401-21',
+    name: 'Daniel Vance (Seat 21)',
+    role: 'student',
+    gender: 'male',
+    period: 4,
+    homeroom: 'Wing-4',
+    seatIndex: 0,
+    trueHandedness: 'left',
+    liveWritingHand: 'right',
+    isMimic: true,
+    closeFriendIds: ['mem_401_clara'],
+    faceTextureKey: 'oliver',
+    visual: {
+      blazerColor: 0x202733,
+      hairColor: 0x221d1a,
+      skinColor: 0xc8a791,
+      trousersColor: 0x181a1f,
+    },
+  },
+  {
+    id: 'mem_401_clara',
+    code: 'MEM-401-02',
+    name: 'Clara Vance',
+    role: 'student',
+    gender: 'female',
+    period: 4,
+    homeroom: 'Wing-4',
+    seatIndex: 1,
+    trueHandedness: 'right',
+    liveWritingHand: 'right',
+    isMimic: false,
+    closeFriendIds: ['dop_401_daniel', 'mem_401_arthur'],
+    faceTextureKey: 'hannah',
+    visual: {
+      blazerColor: 0x28303d,
+      hairColor: 0x452c22,
+      skinColor: 0xd0b09a,
+      trousersColor: 0x1e2027,
+    },
+  },
+  {
+    id: 'mem_401_arthur',
+    code: 'MEM-401-03',
+    name: 'Arthur Pendelton',
+    role: 'student',
+    gender: 'male',
+    period: 4,
+    homeroom: 'Wing-4',
+    seatIndex: 2,
+    trueHandedness: 'right',
+    liveWritingHand: 'right',
+    isMimic: false,
+    closeFriendIds: ['mem_401_clara'],
+    faceTextureKey: 'thomas',
+    visual: {
+      blazerColor: 0x2c3430,
+      hairColor: 0x3b3127,
+      skinColor: 0xc5a38d,
+      trousersColor: 0x1d1f1e,
+    },
+  },
+  {
+    id: 'mem_401_elena',
+    code: 'MEM-401-04',
+    name: 'Nurse Elena Ross',
+    role: 'student',
+    gender: 'female',
+    period: 4,
+    homeroom: 'Wing-4',
+    seatIndex: 3,
+    trueHandedness: 'left',
+    liveWritingHand: 'left',
+    isMimic: false,
+    closeFriendIds: ['tch_401_mercer'],
+    faceTextureKey: 'evelyn',
+    visual: {
+      blazerColor: 0x3a3f42,
+      hairColor: 0x302624,
+      skinColor: 0xcca892,
+      trousersColor: 0x202225,
+    },
+  },
+  {
+    id: 'tch_401_mercer',
+    code: 'MEM-401-01',
+    name: 'Principal Jonah Mercer',
+    role: 'teacher',
+    gender: 'male',
+    period: 4,
+    homeroom: 'Wing-4',
+    seatIndex: -1,
+    trueHandedness: 'right',
+    liveWritingHand: 'right',
+    isMimic: false,
+    closeFriendIds: ['mem_401_elena'],
+    faceTextureKey: 'vance',
+    visual: {
+      blazerColor: 0x2d2825,
+      hairColor: 0x4c4743,
+      skinColor: 0xc29e88,
+      trousersColor: 0x191817,
+    },
+  },
+];
+
 export const ALL_CHARACTERS: readonly CharacterProfile[] = [
   ...PERIOD_1_CHARACTERS,
   ...PERIOD_2_CHARACTERS,
+  ...PERIOD_3_CHARACTERS,
+  ...PERIOD_4_CHARACTERS,
 ];
 
 export function getCharactersForPeriod(period: number): readonly CharacterProfile[] {
+  if (period === 4) return PERIOD_4_CHARACTERS;
+  if (period === 3) return PERIOD_3_CHARACTERS;
   if (period === 2) return PERIOD_2_CHARACTERS;
   return PERIOD_1_CHARACTERS;
 }
@@ -345,6 +565,38 @@ export function getCharacterProfile(id: string): CharacterProfile | undefined {
 }
 
 export function getArchiveEntryOrder(period = 1): readonly string[] {
+  if (period === 5) {
+    return [
+      'emp_1994_daniel',
+      'halcyon_contract_daniel',
+      'photo_1994_daniel',
+      'dop_401_daniel',
+      'tch_301_brennan',
+    ];
+  }
+  if (period === 4) {
+    return [
+      'dop_401_daniel',
+      'halcyon_contract_daniel',
+      'mem_401_clara',
+      'mem_401_arthur',
+      'mem_401_elena',
+      'tch_401_mercer',
+      'photo_1994_daniel',
+      'emp_1994_daniel',
+    ];
+  }
+  if (period === 3) {
+    return [
+      'tch_301_brennan',
+      'photo_1994_daniel',
+      'stf_301_grant',
+      'stf_301_keller',
+      'stf_301_wade',
+      'stf_301_cross',
+      'emp_1994_daniel',
+    ];
+  }
   if (period === 2) {
     return [
       'stu_205_nora',

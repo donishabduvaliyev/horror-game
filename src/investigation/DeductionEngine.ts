@@ -89,6 +89,54 @@ const LINK_RULES: readonly SymmetricContradictionRule[] = [
     sideA: ['talk_tch_205_hale_peers'],
     sideB: ['archive_dup_206_sam', 'nb_stu_206_devon', 'dslr_stu_205_sam'],
   },
+  {
+    id: 'brennan_continuity_denial',
+    subjectId: 'tch_301_brennan',
+    sideA: ['talk_tch_301_brennan_lesson'],
+    sideB: ['archive_tch_301_brennan', 'nb_stf_301_wade'],
+  },
+  {
+    id: 'brennan_boiler_badge',
+    subjectId: 'tch_301_brennan',
+    sideA: ['talk_tch_301_brennan_personal', 'talk_stf_301_cross_peers'],
+    sideB: ['nb_stf_301_keller', 'dslr_tch_301_brennan'],
+  },
+  {
+    id: 'brennan_handwriting_flip',
+    subjectId: 'tch_301_brennan',
+    sideA: ['talk_stf_301_wade_peers'],
+    sideB: ['nb_stf_301_wade', 'archive_tch_301_brennan'],
+  },
+  {
+    id: 'daniel_1994_prearrival',
+    subjectId: 'emp_1994_daniel',
+    sideA: ['archive_photo_1994_daniel'],
+    sideB: ['archive_emp_1994_daniel', 'talk_stf_301_keller_peers'],
+  },
+  {
+    id: 'daniel_doppelganger_scar',
+    subjectId: 'dop_401_daniel',
+    sideA: ['talk_dop_401_daniel_personal'],
+    sideB: ['nb_mem_401_elena', 'talk_mem_401_elena_peers'],
+  },
+  {
+    id: 'daniel_seat21_double',
+    subjectId: 'dop_401_daniel',
+    sideA: ['talk_dop_401_daniel_lesson', 'dslr_dop_401_daniel'],
+    sideB: ['nb_mem_401_arthur', 'talk_mem_401_arthur_peers'],
+  },
+  {
+    id: 'daniel_halcyon_lure',
+    subjectId: 'emp_1994_daniel',
+    sideA: ['archive_halcyon_contract_daniel'],
+    sideB: ['archive_emp_1994_daniel', 'talk_tch_401_mercer_lesson'],
+  },
+  {
+    id: 'daniel_blackout_memory',
+    subjectId: 'dop_401_daniel',
+    sideA: ['talk_mem_401_clara_peers'],
+    sideB: ['nb_dop_401_daniel', 'archive_dop_401_daniel'],
+  },
 ];
 
 function matchRule(idA: string, idB: string): SymmetricContradictionRule | null {

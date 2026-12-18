@@ -18,6 +18,7 @@ import { QuarantineSystem } from '../infection/QuarantineSystem.ts';
 import { DeductionEngine, type LinkEvaluationResult } from '../investigation/DeductionEngine.ts';
 import { EvidenceManager } from '../investigation/EvidenceManager.ts';
 import { CampaignDirector } from '../narrative/CampaignDirector.ts';
+import { EndingDirector } from '../narrative/EndingDirector.ts';
 import { SubstituteAI } from '../survival/SubstituteAI.ts';
 import { getTranslations } from '../i18n/I18nManager.ts';
 import type { Language } from '../i18n/types.ts';
@@ -471,6 +472,8 @@ export class HorrorDirector {
       hiddenCluesCount: ledger.hiddenCluesFound.length,
       crossedOutName: ledger.crossedOutName,
       alteredMasterRegister: ledger.alteredMasterRegister,
+      canRestoreContinuity: EndingDirector.canUnlockContinuity(next),
+      isPeriod5Campaign: next.investigation.period >= 5,
     });
     return next;
   }
@@ -481,6 +484,7 @@ export class HorrorDirector {
   ): { state: GameStateSnapshot; immediateEnding: boolean } {
     if (
       action === 'sign_dismissed' &&
+      !EndingDirector.canUnlockContinuity(this.state) &&
       this.state.ledger.hiddenCluesFound.length < 4 &&
       this.state.ledger.archivalDecadesRead.length < 4
     ) {
@@ -500,6 +504,41 @@ export class HorrorDirector {
   }
 
   triggerEnding(now = Date.now()): { endingId: EndingId; state: GameStateSnapshot } {
+    const t = getTranslations(this.getLanguage());
+
+    if (this.state.investigation.period >= 5) {
+      const evalRes = EndingDirector.evaluateCampaignEnding(this.state);
+      const next: GameStateSnapshot = {
+        ...this.state,
+        beat: 'CHAPTER_1_END',
+        tension: 100,
+        updatedAt: now,
+      };
+      this.setState(next);
+
+      const copy = t.investigation.campaignEndings[evalRes.endingId];
+      this.bus.emit('ending:triggered', {
+        endingId: evalRes.legacyEndingId,
+        title: copy.title,
+        subtitle: copy.subtitle,
+        epilogue: copy.epilogue,
+        badgeLine: copy.badgeLine,
+        stats: {
+          clues: this.state.ledger.hiddenCluesFound.length,
+          loopDepth: this.state.ledger.loopDepth,
+          answeredRollCall: this.state.ledger.paResponses.includes('answered'),
+        },
+        campaignStats: {
+          correctPeriods: evalRes.correctPeriods,
+          totalPeriods: Math.max(4, evalRes.totalPeriodsCompleted),
+          linkedDeductions: evalRes.totalLinkedDeductions,
+          evidenceCount: evalRes.totalEvidenceFound,
+          variantNote: evalRes.variant === 'scarred' ? copy.scarredNote : copy.cleanNote,
+        },
+      });
+      return { endingId: evalRes.legacyEndingId, state: next };
+    }
+
     const endingId = MemoryDirector.evaluateEnding(this.state.ledger);
     const next: GameStateSnapshot = {
       ...this.state,
@@ -509,7 +548,6 @@ export class HorrorDirector {
     };
     this.setState(next);
 
-    const t = getTranslations(this.getLanguage());
     const copy = t.endings[endingId];
     this.bus.emit('ending:triggered', {
       endingId,
@@ -831,15 +869,22 @@ export class HorrorDirector {
     const advancedInv = CampaignDirector.advanceToPeriod(this.state.investigation, nextPeriod);
     const next: GameStateSnapshot = {
       ...this.state,
-      layer: Math.max(this.state.layer, 2) as 1 | 2 | 3 | 4 | 5,
-      tension: 28,
+      layer: Math.max(
+        this.state.layer,
+        nextPeriod >= 5 ? 5 : nextPeriod >= 4 ? 4 : nextPeriod >= 3 ? 3 : 2,
+      ) as 1 | 2 | 3 | 4 | 5,
+      tension: nextPeriod >= 5 ? 78 : nextPeriod >= 4 ? 42 : nextPeriod >= 3 ? 34 : 28,
       investigation: advancedInv,
       updatedAt: now,
     };
     this.setState(next);
+    if (nextPeriod >= 3) {
+      this.primeImpersonator(now);
+      this.triggerAdaptiveTampering(now);
+    }
     const title = getTranslations(this.getLanguage()).investigation.labels.debriefTitleForPeriod(nextPeriod);
     this.bus.emit('period:advanced', { period: nextPeriod, title });
-    return next;
+    return this.state;
   }
 
   getCharacterDisplayName(npcId: string): string {

@@ -36,21 +36,21 @@ const PERIOD_METADATA: Readonly<Record<number, PeriodMetadata>> = {
     primaryRoom: 'faculty_office',
     investigationRooms: ['faculty_office'],
     escapeExitDoorIds: ['exit_faculty'],
-    hasPlayableContent: false,
+    hasPlayableContent: true,
   },
   4: {
     period: 4,
-    primaryRoom: 'infinite_corridor',
+    primaryRoom: 'infinite_classroom',
     investigationRooms: ['infinite_corridor', 'infinite_classroom'],
-    escapeExitDoorIds: ['inf_escape_hall'],
-    hasPlayableContent: false,
+    escapeExitDoorIds: ['inf_exit_classroom', 'inf_north_door', 'inf_escape_hall'],
+    hasPlayableContent: true,
   },
   5: {
     period: 5,
     primaryRoom: 'attendance_hall',
     investigationRooms: ['attendance_hall'],
     escapeExitDoorIds: ['hall_exit_door'],
-    hasPlayableContent: false,
+    hasPlayableContent: true,
   },
 };
 
@@ -61,7 +61,7 @@ export class CampaignDirector {
   }
 
   static canAdvanceToNextPeriod(inv: InvestigationState): boolean {
-    return inv.period === 1 && inv.periodPhase === 'escaped';
+    return inv.period >= 1 && inv.period <= 4 && inv.periodPhase === 'escaped';
   }
 
   static advanceToPeriod(
@@ -102,7 +102,11 @@ export class CampaignDirector {
         dialogueLog: [],
       };
 
-      const spillover = wrongPrevOutcome && targetPeriod === 2 && c.id === 'stu_205_nora';
+      const spillover =
+        wrongPrevOutcome &&
+        ((targetPeriod === 2 && c.id === 'stu_205_nora') ||
+          (targetPeriod === 3 && c.id === 'stf_301_cross') ||
+          (targetPeriod === 4 && c.id === 'mem_401_clara'));
       nextInfectionMap[c.id] = {
         npcId: c.id,
         identityStatus: c.isMimic ? 'mimic' : 'human',

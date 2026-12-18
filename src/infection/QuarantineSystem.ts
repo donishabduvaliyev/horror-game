@@ -113,7 +113,14 @@ export class QuarantineSystem {
     let spreadNewLevel = 0;
 
     if (outcome === 'wrong_innocent') {
-      const preferredTeacherId = state.period === 2 ? 'tch_205_hale' : 'tch_204_vance';
+      const preferredTeacherId =
+        state.period === 4
+          ? 'tch_401_mercer'
+          : state.period === 3
+            ? 'stf_301_cross'
+            : state.period === 2
+              ? 'tch_205_hale'
+              : 'tch_204_vance';
       const teacherState = nextState.npcStates[preferredTeacherId];
       if (
         targetNpcId !== preferredTeacherId &&

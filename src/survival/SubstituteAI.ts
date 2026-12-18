@@ -69,6 +69,27 @@ export const CLASSROOM_204_PATROL_WAYPOINTS: readonly Vec2XZ[] = [
   { x: 3.1, z: 2.2 },
 ];
 
+export const FACULTY_OFFICE_PATROL_WAYPOINTS: readonly Vec2XZ[] = [
+  { x: 2.2, z: 1.5 },
+  { x: -2.1, z: -2.2 },
+  { x: 2.1, z: -2.1 },
+  { x: -1.4, z: 1.3 },
+];
+
+export const INFINITE_CLASSROOM_PATROL_WAYPOINTS: readonly Vec2XZ[] = [
+  { x: -2.95, z: 3.65 },
+  { x: 2.72, z: 3.65 },
+  { x: 2.72, z: -3.35 },
+  { x: -1.85, z: -3.35 },
+];
+
+export const ATTENDANCE_HALL_PATROL_WAYPOINTS: readonly Vec2XZ[] = [
+  { x: -5.5, z: 6.5 },
+  { x: 5.5, z: 6.5 },
+  { x: 5.5, z: -5.5 },
+  { x: -5.5, z: -5.5 },
+];
+
 const ALL_IMPERSONATION_TELLS: readonly ImpersonationTellType[] = [
   'wrong_cadence',
   'repeated_earlier_line',

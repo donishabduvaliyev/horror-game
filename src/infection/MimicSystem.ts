@@ -43,6 +43,22 @@ export class MimicSystem {
         reactionDelaySec: 0.28,
       };
     }
+    if (npcId === 'tch_301_brennan') {
+      return {
+        npcId,
+        tells: ['flat_affect', 'verbatim_repeat', 'prolonged_stare', 'dslr_silhouette'],
+        stareChance: 0.8,
+        reactionDelaySec: 0.25,
+      };
+    }
+    if (npcId === 'dop_401_daniel') {
+      return {
+        npcId,
+        tells: ['handedness_flip', 'flat_affect', 'prolonged_stare', 'dslr_silhouette'],
+        stareChance: 0.85,
+        reactionDelaySec: 0.22,
+      };
+    }
 
     const rng = createRng(state.seed ^ hashStringToSeed(npcId));
     const pool = [...ALL_MIMIC_TELLS];

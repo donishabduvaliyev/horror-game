@@ -37,7 +37,13 @@ import { InfectionDirector } from './infection/InfectionDirector.ts';
 import { pickFarthestHuntCorner } from './investigation/EscapeHuntHelper.ts';
 import { CampaignDirector } from './narrative/CampaignDirector.ts';
 import { StealthSystem, type StealthPosture } from './survival/StealthSystem.ts';
-import { CLASSROOM_204_PATROL_WAYPOINTS, SubstituteAI } from './survival/SubstituteAI.ts';
+import {
+  ATTENDANCE_HALL_PATROL_WAYPOINTS,
+  CLASSROOM_204_PATROL_WAYPOINTS,
+  FACULTY_OFFICE_PATROL_WAYPOINTS,
+  INFINITE_CLASSROOM_PATROL_WAYPOINTS,
+  SubstituteAI,
+} from './survival/SubstituteAI.ts';
 
 async function bootstrap(): Promise<void> {
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -381,22 +387,36 @@ async function bootstrap(): Promise<void> {
       photoSystem.hydratePhotos([]);
       const baseState = createInitialGameState();
       const periodBase =
-        requestedPeriod === 2
+        requestedPeriod === 2 ||
+        requestedPeriod === 3 ||
+        requestedPeriod === 4 ||
+        requestedPeriod === 5
           ? {
               ...baseState,
               beat: 'CORRIDOR_SHIFTED' as const,
-              layer: 2 as const,
-              tension: 28,
+              layer: (requestedPeriod >= 5
+                ? 5
+                : requestedPeriod >= 4
+                  ? 4
+                  : requestedPeriod >= 3
+                    ? 3
+                    : 2) as 2 | 3 | 4 | 5,
+              tension:
+                requestedPeriod >= 5 ? 78 : requestedPeriod >= 4 ? 42 : requestedPeriod >= 3 ? 34 : 28,
               ledger: {
                 ...baseState.ledger,
                 pickedUpKeys: true,
                 pickedUpCamera: true,
               },
-              investigation: CampaignDirector.advanceToPeriod(baseState.investigation, 2),
+              investigation: CampaignDirector.advanceToPeriod(baseState.investigation, requestedPeriod),
             }
           : baseState;
       const bootState =
-        initialRoom !== 'apartment' && requestedPeriod !== 2
+        initialRoom !== 'apartment' &&
+        requestedPeriod !== 2 &&
+        requestedPeriod !== 3 &&
+        requestedPeriod !== 4 &&
+        requestedPeriod !== 5
           ? {
               ...periodBase,
               beat: 'ROOM_204_ENTERED' as const,
@@ -408,6 +428,9 @@ async function bootstrap(): Promise<void> {
             }
           : periodBase;
       horrorDirector.setState(bootState);
+      if (requestedPeriod >= 3) {
+        horrorDirector.primeImpersonator();
+      }
       audio.unlock();
       input.setFrozen(false);
       input.requestLock();
@@ -515,6 +538,10 @@ async function bootstrap(): Promise<void> {
       const res = horrorDirector.onMasterRegisterAction(action);
       saveStore.saveState(res.state);
       if (res.immediateEnding) {
+        escapeHuntState.active = false;
+        escapeHuntState.pendingResetAfterGrab = false;
+        substitute.setChaseKinematics(null);
+        substitute.setSighting(false);
         modalOpen = false;
         chapterEnded = true;
         input.setFrozen(true);
@@ -523,12 +550,42 @@ async function bootstrap(): Promise<void> {
       }
       const t = i18n.t();
       if (action === 'sign_dismissed') {
+        escapeHuntState.active = false;
+        escapeHuntState.pendingResetAfterGrab = false;
+        substitute.setChaseKinematics(null);
         substitute.setSighting(false);
         closeActiveModal();
-        hud.showToast(t.toasts.ledgerDismissed);
+        hud.showToast(
+          res.state.investigation.period >= 5
+            ? t.investigation.toasts.period5ContinuityRestored
+            : t.toasts.ledgerDismissed,
+        );
       } else if (action === 'cross_out') {
         closeActiveModal();
-        hud.showToast(t.toasts.line21StruckOut);
+        if (res.state.investigation.period >= 5) {
+          hud.showToast(t.investigation.toasts.period5FullHunt);
+          horrorDirector.startPeriodEscapeHunt();
+          const spawnCorner = pickFarthestHuntCorner(
+            player.position.x,
+            player.position.z,
+            'attendance_hall',
+          );
+          substituteAI.startHunt(
+            5,
+            activeRoom?.colliders ?? collision.getColliders(),
+            ATTENDANCE_HALL_PATROL_WAYPOINTS,
+            horrorDirector.getEscapeHuntSpeedMultiplier(),
+            Date.now(),
+          );
+          substitute.setSighting(true, spawnCorner, 0, 'stare');
+          substitute.faceToward(player.position.x, player.position.z);
+          escapeHuntState.active = true;
+          escapeHuntState.cooldownUntil =
+            performance.now() + substituteAI.getEncounterConfig().initialAlertDelayMs;
+          saveStore.saveState(horrorDirector.getState());
+        } else {
+          hud.showToast(t.toasts.line21StruckOut);
+        }
       }
     },
   });
@@ -546,8 +603,21 @@ async function bootstrap(): Promise<void> {
   function openArchive(): void {
     archivePanel.open(horrorDirector.getState().investigation, i18n.getLang(), {
       onQueryRecord: (recordId: string) => {
+        const prevCount = horrorDirector.getState().investigation.evidence.length;
         const next = horrorDirector.queryArchiveRecord(recordId);
         saveStore.saveState(next);
+        if (recordId === 'photo_1994_daniel' && next.investigation.evidence.length > prevCount) {
+          atmosphere.triggerShock(0.4);
+          bus.emit('hallucination:pulse', { intensity: 0.55, durationMs: 240, silent: false });
+          hud.showToast(i18n.t().investigation.toasts.danielPhotoReveal);
+        } else if (
+          recordId === 'halcyon_contract_daniel' &&
+          next.investigation.evidence.length > prevCount
+        ) {
+          atmosphere.triggerShock(0.48);
+          bus.emit('hallucination:pulse', { intensity: 0.65, durationMs: 260, silent: false });
+          hud.showToast(i18n.t().investigation.toasts.danielMemoryReveal);
+        }
         openArchive();
       },
       onClose: () => closeActiveModal(),
@@ -652,9 +722,13 @@ async function bootstrap(): Promise<void> {
           const tInv = i18n.t().investigation.toasts;
           const npcName = horrorDirector.getCharacterDisplayName(npcId);
           const correctToast =
-            res.state.investigation.period === 2
-              ? tInv.quarantineCorrectP2(npcName)
-              : tInv.quarantineCorrect(npcName);
+            res.state.investigation.period === 4
+              ? tInv.quarantineCorrectP4(npcName)
+              : res.state.investigation.period === 3
+                ? tInv.quarantineCorrectP3(npcName)
+                : res.state.investigation.period === 2
+                  ? tInv.quarantineCorrectP2(npcName)
+                  : tInv.quarantineCorrect(npcName);
           hud.showToast(
             res.outcome === 'correct_mimic'
               ? correctToast
@@ -673,11 +747,23 @@ async function bootstrap(): Promise<void> {
             for (const mimicId of InfectionDirector.getActiveMimicIds(cur.investigation)) {
               npcRoomController.hideNpc(mimicId);
             }
-            const spawnCorner = pickFarthestHuntCorner(player.position.x, player.position.z);
+            const spawnCorner = pickFarthestHuntCorner(
+              player.position.x,
+              player.position.z,
+              cur.currentRoom,
+            );
+            const patrolWaypoints =
+              cur.currentRoom === 'faculty_office'
+                ? FACULTY_OFFICE_PATROL_WAYPOINTS
+                : cur.currentRoom === 'infinite_classroom'
+                  ? INFINITE_CLASSROOM_PATROL_WAYPOINTS
+                  : cur.currentRoom === 'attendance_hall'
+                    ? ATTENDANCE_HALL_PATROL_WAYPOINTS
+                    : CLASSROOM_204_PATROL_WAYPOINTS;
             substituteAI.startHunt(
               cur.investigation.period,
               activeRoom?.colliders ?? collision.getColliders(),
-              CLASSROOM_204_PATROL_WAYPOINTS,
+              patrolWaypoints,
               horrorDirector.getEscapeHuntSpeedMultiplier(),
               Date.now(),
             );
@@ -932,6 +1018,10 @@ async function bootstrap(): Promise<void> {
     }
 
     if (focused.kind === 'seat') {
+      escapeHuntState.active = false;
+      escapeHuntState.pendingResetAfterGrab = false;
+      substitute.setChaseKinematics(null);
+      substitute.setSighting(false);
       closeViewfinder();
       chapterEnded = true;
       input.setFrozen(true);
@@ -944,10 +1034,7 @@ async function bootstrap(): Promise<void> {
     if (focused.kind === 'door' && focused.doorId) {
       const curState = horrorDirector.getState();
       const curMeta = CampaignDirector.getPeriodMeta(curState.investigation.period);
-      if (
-        curMeta.escapeExitDoorIds.includes(focused.doorId) &&
-        curState.investigation.periodPhase === 'escape_hunt'
-      ) {
+      if (curState.investigation.period < 5 && curMeta.escapeExitDoorIds.includes(focused.doorId) && curState.investigation.periodPhase === 'escape_hunt') {
         const escapedDoorId = focused.doorId;
         escapeHuntState.active = false;
         escapeHuntState.pendingResetAfterGrab = false;
@@ -964,8 +1051,19 @@ async function bootstrap(): Promise<void> {
             closeActiveModal();
             const advanced = horrorDirector.advanceToNextPeriod();
             saveStore.saveState(advanced);
-            hud.showToast(i18n.t().investigation.toasts.period2Start);
-            void enterRoom('classroom_205', null);
+            if (advanced.investigation.period === 5) {
+              hud.showToast(i18n.t().investigation.toasts.period5Start);
+              void enterRoom('attendance_hall', null);
+            } else if (advanced.investigation.period === 4) {
+              hud.showToast(i18n.t().investigation.toasts.period4Start);
+              void enterRoom('infinite_classroom', null);
+            } else if (advanced.investigation.period === 3) {
+              hud.showToast(i18n.t().investigation.toasts.period3Start);
+              void enterRoom('faculty_office', null);
+            } else {
+              hud.showToast(i18n.t().investigation.toasts.period2Start);
+              void enterRoom('classroom_205', null);
+            }
           },
           onExplore: () => {
             closeActiveModal();
@@ -1019,6 +1117,10 @@ async function bootstrap(): Promise<void> {
           hud.showToast(t.toasts.hallExitLocked);
           return;
         }
+        escapeHuntState.active = false;
+        escapeHuntState.pendingResetAfterGrab = false;
+        substitute.setChaseKinematics(null);
+        substitute.setSighting(false);
         closeViewfinder();
         chapterEnded = true;
         input.setFrozen(true);
@@ -1577,14 +1679,27 @@ async function bootstrap(): Promise<void> {
           const resetPos = activeRoom?.spawn.clone() ?? new THREE.Vector3(-3.35, 1.65, 2.6);
           const resetYaw = activeRoom?.spawnYaw ?? 1.48;
           player.setSpawn(resetPos, resetYaw);
+          const curHuntState = horrorDirector.getState();
+          const resetWaypoints =
+            curHuntState.currentRoom === 'faculty_office'
+              ? FACULTY_OFFICE_PATROL_WAYPOINTS
+              : curHuntState.currentRoom === 'infinite_classroom'
+                ? INFINITE_CLASSROOM_PATROL_WAYPOINTS
+                : curHuntState.currentRoom === 'attendance_hall'
+                  ? ATTENDANCE_HALL_PATROL_WAYPOINTS
+                  : CLASSROOM_204_PATROL_WAYPOINTS;
           substituteAI.startHunt(
-            horrorDirector.getState().investigation.period,
+            curHuntState.investigation.period,
             activeRoom?.colliders ?? collision.getColliders(),
-            CLASSROOM_204_PATROL_WAYPOINTS,
+            resetWaypoints,
             horrorDirector.getEscapeHuntSpeedMultiplier(),
             Date.now(),
           );
-          const resetCorner = pickFarthestHuntCorner(resetPos.x, resetPos.z);
+          const resetCorner = pickFarthestHuntCorner(
+            resetPos.x,
+            resetPos.z,
+            curHuntState.currentRoom,
+          );
           substitute.setSighting(true, resetCorner, 0, 'stare');
           substitute.faceToward(player.position.x, player.position.z);
           escapeHuntState.cooldownUntil = now + 2200;

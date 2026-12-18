@@ -41,10 +41,21 @@ export class IdentitySimulator {
     const record: EvidenceRecord = {
       id: `archive_${recordId}`,
       sourceId: 'terminal_204',
-      subjectId: recordId === 'dup_206_sam' ? 'stu_205_sam' : recordId,
+      subjectId:
+        recordId === 'dup_206_sam'
+          ? 'stu_205_sam'
+          : recordId === 'photo_1994_daniel'
+            ? 'tch_301_brennan'
+            : recordId === 'halcyon_contract_daniel'
+              ? 'emp_1994_daniel'
+              : recordId,
       category: 'archive',
       classification:
-        recordId === 'emp_1994_daniel' || recordId === 'dup_206_sam'
+        recordId === 'emp_1994_daniel' ||
+        recordId === 'dup_206_sam' ||
+        recordId === 'photo_1994_daniel' ||
+        recordId === 'dop_401_daniel' ||
+        recordId === 'halcyon_contract_daniel'
           ? 'disputed'
           : 'verified',
       title: entry.evidenceTitle,
@@ -78,7 +89,14 @@ export class IdentitySimulator {
     }
 
     const isDisputedNb =
-      npcId === 'stu_204_oliver' || npcId === 'stu_205_sam' || npcId === 'stu_206_devon';
+      npcId === 'stu_204_oliver' ||
+      npcId === 'stu_205_sam' ||
+      npcId === 'stu_206_devon' ||
+      npcId === 'stf_301_keller' ||
+      npcId === 'stf_301_wade' ||
+      npcId === 'dop_401_daniel' ||
+      npcId === 'mem_401_arthur' ||
+      npcId === 'mem_401_elena';
     const relatedIds =
       npcId === 'stu_204_oliver'
         ? ['archive_stu_204_oliver']
@@ -86,11 +104,24 @@ export class IdentitySimulator {
           ? ['archive_stu_205_sam', 'archive_dup_206_sam']
           : npcId === 'stu_206_devon'
             ? ['archive_dup_206_sam']
-            : [];
+            : npcId === 'stf_301_keller' || npcId === 'stf_301_wade'
+              ? ['archive_tch_301_brennan']
+              : npcId === 'dop_401_daniel' ||
+                  npcId === 'mem_401_arthur' ||
+                  npcId === 'mem_401_elena'
+                ? ['archive_dop_401_daniel']
+                : [];
     const record: EvidenceRecord = {
       id: `nb_${npcId}`,
       sourceId: `desk_${npcId}`,
-      subjectId: npcId === 'stu_206_devon' ? 'stu_205_sam' : npcId,
+      subjectId:
+        npcId === 'stu_206_devon'
+          ? 'stu_205_sam'
+          : npcId === 'stf_301_keller' || npcId === 'stf_301_wade'
+            ? 'tch_301_brennan'
+            : npcId === 'mem_401_arthur' || npcId === 'mem_401_elena'
+              ? 'dop_401_daniel'
+              : npcId,
       category: 'notebook',
       classification: isDisputedNb ? 'disputed' : 'verified',
       title: nb.evidenceTitle,
@@ -124,17 +155,25 @@ export class IdentitySimulator {
         ? t.dslrEvidence.oliverTitle
         : subjectNpcId === 'stu_205_sam'
           ? t.dslrEvidence.samTitle
-          : isAnomalous
-            ? t.dslrEvidence.oliverTitle
-            : t.dslrEvidence.genericTitle(name);
+          : subjectNpcId === 'tch_301_brennan'
+            ? t.dslrEvidence.brennanTitle
+            : subjectNpcId === 'dop_401_daniel'
+              ? t.dslrEvidence.danielDoubleTitle
+              : isAnomalous
+                ? t.dslrEvidence.oliverTitle
+                : t.dslrEvidence.genericTitle(name);
     const detail =
       subjectNpcId === 'stu_204_oliver'
         ? t.dslrEvidence.oliverDetail
         : subjectNpcId === 'stu_205_sam'
           ? t.dslrEvidence.samDetail
-          : isAnomalous
-            ? t.dslrEvidence.oliverDetail
-            : t.dslrEvidence.genericDetail(name);
+          : subjectNpcId === 'tch_301_brennan'
+            ? t.dslrEvidence.brennanDetail
+            : subjectNpcId === 'dop_401_daniel'
+              ? t.dslrEvidence.danielDoubleDetail
+              : isAnomalous
+                ? t.dslrEvidence.oliverDetail
+                : t.dslrEvidence.genericDetail(name);
 
     const record: EvidenceRecord = {
       id: `dslr_${subjectNpcId}`,

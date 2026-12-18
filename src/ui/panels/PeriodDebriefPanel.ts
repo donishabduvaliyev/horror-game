@@ -40,13 +40,21 @@ export class PeriodDebriefPanel {
     const profilerNote = InvestigationProfiler.getLocalizedObservation(inv.profiler, lang);
     const canAdvance = CampaignDirector.canAdvanceToNextPeriod(inv) && Boolean(callbacks.onAdvancePeriod);
     const accuracyText =
-      inv.period === 2
+      inv.period === 4
         ? accurate
-          ? t.labels.debriefAccuracyCorrectP2
-          : t.labels.debriefAccuracyWrongP2
-        : accurate
-          ? t.labels.debriefAccuracyCorrect
-          : t.labels.debriefAccuracyWrong;
+          ? t.labels.debriefAccuracyCorrectP4
+          : t.labels.debriefAccuracyWrongP4
+        : inv.period === 3
+          ? accurate
+            ? t.labels.debriefAccuracyCorrectP3
+            : t.labels.debriefAccuracyWrongP3
+          : inv.period === 2
+            ? accurate
+              ? t.labels.debriefAccuracyCorrectP2
+              : t.labels.debriefAccuracyWrongP2
+            : accurate
+              ? t.labels.debriefAccuracyCorrect
+              : t.labels.debriefAccuracyWrong;
     this.root.classList.remove('hidden');
 
     let consequenceHtml = '';
@@ -57,7 +65,7 @@ export class PeriodDebriefPanel {
             <div style="font-size:10px;letter-spacing:0.09em;color:#d6b87d;font-weight:700;margin-bottom:4px;">
               ${this.esc(t.labels.consequenceHeader)}
             </div>
-            <div>${this.esc(t.labels.consequenceContained)}</div>
+            <div>${this.esc(t.labels.consequenceContainedForPeriod(inv.period))}</div>
           </div>
         `;
       } else {

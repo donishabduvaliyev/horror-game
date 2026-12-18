@@ -106,7 +106,8 @@ export class DialogueSystem {
 
     const isDisputedRecord =
       (isActualMimic && (topic === 'personal' || topic === 'lesson')) ||
-      (npcId === 'tch_205_hale' && topic === 'peers');
+      (npcId === 'tch_205_hale' && topic === 'peers') ||
+      (npcId === 'tch_401_mercer' && topic === 'lesson');
     const classification = isDisputedRecord
       ? 'disputed'
       : isActualMimic
@@ -122,7 +123,19 @@ export class DialogueSystem {
               npcId === 'stu_205_claire') &&
             topic === 'peers'
           ? 'stu_205_sam'
-          : npcId;
+          : (npcId === 'stf_301_keller' ||
+                npcId === 'stf_301_wade' ||
+                npcId === 'stf_301_cross') &&
+              topic === 'peers'
+            ? 'tch_301_brennan'
+            : (npcId === 'mem_401_clara' ||
+                  npcId === 'mem_401_arthur' ||
+                  npcId === 'mem_401_elena') &&
+                topic === 'peers'
+              ? 'dop_401_daniel'
+              : npcId === 'tch_401_mercer' && topic === 'lesson'
+                ? 'emp_1994_daniel'
+                : npcId;
 
     const record: EvidenceRecord = {
       id: `talk_${npcId}_${topic}`,

@@ -105,7 +105,7 @@ export class ArchiveTerminalPanel {
                     .join('')}
                 </div>
               </div>
-              <div class="tla-crt-detail ${this.selectedId === 'emp_1994_daniel' ? 'tla-crt-redacted' : ''}">
+              <div class="tla-crt-detail ${this.selectedId === 'emp_1994_daniel' || this.selectedId === 'photo_1994_daniel' || this.selectedId === 'dop_401_daniel' || this.selectedId === 'halcyon_contract_daniel' ? 'tla-crt-redacted' : ''}">
                 ${
                   sel
                     ? `

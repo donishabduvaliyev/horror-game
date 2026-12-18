@@ -21,6 +21,12 @@ const VANCE_WAYPOINTS: ReadonlyArray<{ x: number; z: number; pauseYaw: number; c
   { x: 0.55, z: -3.65, pauseYaw: 0.0, clip: 'teacher_chalk', holdSec: 3.6 },
 ];
 
+const FACULTY_TEACHER_WAYPOINTS: ReadonlyArray<{ x: number; z: number; pauseYaw: number; clip: NpcClipKey; holdSec: number }> = [
+  { x: 1.55, z: -2.05, pauseYaw: Math.PI - 0.18, clip: 'teacher_idle', holdSec: 4.5 },
+  { x: 0.45, z: -2.35, pauseYaw: Math.PI + 0.12, clip: 'teacher_chalk', holdSec: 3.8 },
+  { x: 1.55, z: -2.35, pauseYaw: 0.0, clip: 'teacher_idle', holdSec: 3.6 },
+];
+
 export class NpcRoomController {
   private readonly loader: AssetLoader;
   private readonly entities = new Map<string, NpcEntity>();
@@ -102,9 +108,13 @@ export class NpcRoomController {
     const fwdZ = -Math.cos(baseYaw);
 
     if (ent.profile.role === 'teacher') {
-      // Always place close-up camera on the classroom side of Mr. Vance so we never clip the north chalkboard wall
-      const camX = Math.max(-3.8, Math.min(3.8, ent.group.position.x + 0.22));
-      const camZ = Math.min(3.5, ent.group.position.z + 1.15);
+      // Always place close-up camera on the room side of the teacher so we never clip the north wall
+      const isFaculty = ent.profile.homeroom === 'Faculty';
+      const camX = Math.max(
+        isFaculty ? -2.8 : -3.8,
+        Math.min(isFaculty ? 2.8 : 3.8, ent.group.position.x + 0.22),
+      );
+      const camZ = Math.min(isFaculty ? 2.6 : 3.5, ent.group.position.z + 1.15);
       return {
         position: new THREE.Vector3(camX, head.y + 0.02, camZ),
         lookAt: new THREE.Vector3(head.x, head.y - 0.05, head.z),
@@ -149,12 +159,14 @@ export class NpcRoomController {
 
   private updateTeacherPacing(ent: NpcEntity, dt: number, isInterrogating: boolean): NpcClipKey | undefined {
     if (isInterrogating) return undefined;
-    const curWp = VANCE_WAYPOINTS[this.vanceWaypointIdx]!;
+    const waypoints =
+      ent.profile.homeroom === 'Faculty' ? FACULTY_TEACHER_WAYPOINTS : VANCE_WAYPOINTS;
+    const curWp = waypoints[this.vanceWaypointIdx % waypoints.length]!;
     if (this.vancePhase === 'hold') {
       ent.faceYawSmooth(curWp.pauseYaw, dt);
       this.vanceTimer -= dt;
       if (this.vanceTimer <= 0) {
-        this.vanceWaypointIdx = (this.vanceWaypointIdx + 1) % VANCE_WAYPOINTS.length;
+        this.vanceWaypointIdx = (this.vanceWaypointIdx + 1) % waypoints.length;
         this.vancePhase = 'walk';
       }
       return curWp.clip;
