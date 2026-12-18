@@ -66,6 +66,17 @@ export class HudController {
     shotsCompleted: 0,
     totalShots: 4,
   };
+  private lastStealth: {
+    crouching: boolean;
+    inCover: boolean;
+    posture: 'exposed' | 'quiet' | 'hidden';
+    hunted: boolean;
+  } = {
+    crouching: false,
+    inCover: false,
+    posture: 'exposed',
+    hunted: false,
+  };
 
   constructor(root: HTMLElement, bus: EventBus, callbacks: HudCallbacks) {
     this.root = root;
@@ -140,6 +151,15 @@ export class HudController {
     bus.on('inventory:updated', (inv) => {
       this.lastInventory = inv;
       this.renderEquipStrip(inv);
+    });
+
+    bus.on('stealth:changed', (s) => {
+      this.lastStealth = s;
+      this.renderEquipStrip(this.lastInventory);
+    });
+
+    bus.on('evidence:tampered', () => {
+      this.showToast(this.i18n.t().hud.evidenceTamperedToast);
     });
 
     bus.on('viewfinder:toggle', ({ active }) => {
@@ -429,7 +449,7 @@ export class HudController {
     const t = this.i18n.t();
     const lang = this.settings.language;
     const c = t.menu.controls;
-    const controlPairs = [c.move, c.slow, c.look, c.interact, c.light, c.viewfinder, c.shutter, c.gallery, c.pause];
+    const controlPairs = [c.move, c.slow, c.crouch, c.look, c.interact, c.light, c.viewfinder, c.shutter, c.gallery, c.pause];
 
     this.startOverlay.innerHTML = `
       <div class="tla-start-shell">
@@ -686,11 +706,26 @@ export class HudController {
     totalShots: number;
   }): void {
     const t = this.i18n.t();
+    const s = this.lastStealth;
+    const stealthLabel =
+      s.posture === 'hidden'
+        ? t.hud.stealthHidden
+        : s.posture === 'quiet'
+          ? t.hud.stealthQuiet
+          : t.hud.stealthExposed;
+    const stealthCls =
+      s.posture === 'hidden' ? 'hidden-posture' : s.crouching ? 'active' : 'owned';
+    const stealthSlotHtml =
+      s.crouching || s.hunted
+        ? `<div class="tla-slot ${stealthCls}" data-stealth-slot>[Ctrl/X] ${this.esc(stealthLabel)}</div>`
+        : '';
+
     this.equipStrip.innerHTML = `
       <div class="tla-slot ${inv.hasKeys ? 'owned' : ''}">[1] ${this.esc(t.hud.equipKeys)} ${inv.hasKeys ? '0419' : '—'}</div>
       <div class="tla-slot ${inv.hasCamera ? 'owned' : ''} ${inv.viewfinderOpen ? 'active' : ''}">[2/C] ${this.esc(t.hud.equipDslr)}</div>
       <div class="tla-slot ${inv.flashlightAvailable ? 'owned' : ''} ${inv.flashlightOn ? 'active' : ''}">[3/F] ${this.esc(t.hud.equipLight)}</div>
       <div class="tla-slot owned">[Tab] ${this.esc(t.hud.equipShots)} ${inv.shotsCompleted}/${inv.totalShots}</div>
+      ${stealthSlotHtml}
     `;
   }
 
@@ -1040,6 +1075,10 @@ export class HudController {
       .tla-slot.active {
         color: #f4ece0; background: rgba(124, 34, 34, 0.82);
         border-color: var(--ink-crimson-bright); font-weight: 600;
+      }
+      .tla-slot.hidden-posture {
+        color: #d5f2dd; background: rgba(24, 68, 42, 0.85);
+        border-color: #49a86b; font-weight: 600;
       }
 
       /* DSLR Viewfinder */

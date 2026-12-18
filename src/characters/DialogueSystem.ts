@@ -8,6 +8,7 @@ import type {
 import { getTranslations } from '../i18n/I18nManager.ts';
 import type { Language } from '../i18n/types.ts';
 import { EvidenceManager } from '../investigation/EvidenceManager.ts';
+import { getCharacterProfile } from './CharacterDatabase.ts';
 
 export const MAX_QUESTIONS_PER_NPC = 3;
 
@@ -41,8 +42,13 @@ export class DialogueSystem {
       };
     }
 
-    // If trust dropped critically low after an unfair quarantine, NPC refuses further cooperation
-    if (npc.trust <= 25 && npcId !== 'stu_204_oliver') {
+    const isActualMimic =
+      state.infectionMap[npcId]?.identityStatus === 'mimic' ||
+      Boolean(getCharacterProfile(npcId)?.isMimic);
+
+    // If trust dropped critically low or cooperation collapsed after an unfair quarantine, NPC refuses further questions
+    const refusedFlag = Boolean(state.infectionMap[npcId]?.refusedCooperation);
+    if ((npc.trust <= 25 || refusedFlag) && !isActualMimic) {
       return {
         state,
         reply: copy.refusedReply,
@@ -77,7 +83,7 @@ export class DialogueSystem {
       askedTopics: [...npc.askedTopics, topic],
       trust: Math.max(0, npc.trust - 3),
       suspicion:
-        npcId === 'stu_204_oliver' && topic !== 'peers'
+        isActualMimic && topic !== 'peers'
           ? Math.min(100, npc.suspicion + 15)
           : npc.suspicion,
       dialogueLog: [
@@ -98,24 +104,36 @@ export class DialogueSystem {
       },
     };
 
-    const isDisputedOliver =
-      npcId === 'stu_204_oliver' && (topic === 'personal' || topic === 'lesson');
-    const classification = isDisputedOliver
+    const isDisputedRecord =
+      (isActualMimic && (topic === 'personal' || topic === 'lesson')) ||
+      (npcId === 'tch_205_hale' && topic === 'peers');
+    const classification = isDisputedRecord
       ? 'disputed'
-      : npcId === 'stu_204_oliver'
+      : isActualMimic
         ? 'unverified'
         : 'verified';
+
+    const subjectId =
+      npcId === 'tch_204_vance' && topic === 'lesson'
+        ? 'stu_204_oliver'
+        : (npcId === 'tch_205_hale' ||
+              npcId === 'stu_205_nora' ||
+              npcId === 'stu_206_iris' ||
+              npcId === 'stu_205_claire') &&
+            topic === 'peers'
+          ? 'stu_205_sam'
+          : npcId;
 
     const record: EvidenceRecord = {
       id: `talk_${npcId}_${topic}`,
       sourceId: npcId,
-      subjectId: npcId === 'tch_204_vance' && topic === 'lesson' ? 'stu_204_oliver' : npcId,
+      subjectId,
       category: 'interrogation',
       classification,
       title: topicCopy.evidenceTitle,
       detail: topicCopy.evidenceDetail,
       discoveredAt: now,
-      relatedEvidenceIds: isDisputedOliver ? ['archive_stu_204_oliver'] : [],
+      relatedEvidenceIds: isDisputedRecord ? [`archive_${subjectId}`] : [],
     };
 
     const evRes = EvidenceManager.addEvidence(nextInv, record);

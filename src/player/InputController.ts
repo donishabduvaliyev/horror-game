@@ -4,6 +4,7 @@ export interface InputSnapshot {
   readonly forward: number; // -1..1
   readonly strafe: number;  // -1..1
   readonly slowWalk: boolean;
+  readonly crouching: boolean;
 }
 
 export interface InputCallbacks {
@@ -27,6 +28,7 @@ export class InputController {
   private sensitivityMultiplier = 1.0;
   private pointerLocked = false;
   private frozen = false;
+  private crouchToggled = false;
   private dragging = false;
   private lastDragX = 0;
   private lastDragY = 0;
@@ -53,6 +55,10 @@ export class InputController {
       this.keys.clear();
       this.dragging = false;
     }
+  }
+
+  setCrouchToggled(val: boolean): void {
+    this.crouchToggled = val;
   }
 
   isPointerLocked(): boolean {
@@ -82,16 +88,18 @@ export class InputController {
 
   getMovementSnapshot(): InputSnapshot {
     if (this.frozen) {
-      return { forward: 0, strafe: 0, slowWalk: false };
+      return { forward: 0, strafe: 0, slowWalk: false, crouching: false };
     }
     const w = this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0;
     const s = this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0;
     const d = this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0;
     const a = this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0;
+    const holdCrouch = this.keys.has('ControlLeft') || this.keys.has('ControlRight');
     return {
       forward: w - s,
       strafe: d - a,
       slowWalk: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
+      crouching: this.crouchToggled || holdCrouch,
     };
   }
 
@@ -114,6 +122,7 @@ export class InputController {
       if (e.code === 'KeyE') this.callbacks.onInteract();
       if (e.code === 'KeyF' || e.code === 'Digit3') this.callbacks.onToggleFlashlight();
       if (e.code === 'KeyC' || e.code === 'Digit2') this.callbacks.onToggleViewfinder();
+      if (e.code === 'KeyX') this.crouchToggled = !this.crouchToggled;
       if (e.code === 'KeyP') this.callbacks.onTogglePhone();
       if (e.code === 'KeyY') this.callbacks.onAnswerRollCall?.();
       if (e.code === 'Tab') {

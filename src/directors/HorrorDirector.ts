@@ -13,7 +13,12 @@ import type {
 import { getCharacterProfile } from '../characters/CharacterDatabase.ts';
 import { DialogueSystem, type InterrogationResult } from '../characters/DialogueSystem.ts';
 import { IdentitySimulator } from '../characters/IdentitySimulator.ts';
+import { InfectionDirector } from '../infection/InfectionDirector.ts';
+import { QuarantineSystem } from '../infection/QuarantineSystem.ts';
+import { DeductionEngine, type LinkEvaluationResult } from '../investigation/DeductionEngine.ts';
 import { EvidenceManager } from '../investigation/EvidenceManager.ts';
+import { CampaignDirector } from '../narrative/CampaignDirector.ts';
+import { SubstituteAI } from '../survival/SubstituteAI.ts';
 import { getTranslations } from '../i18n/I18nManager.ts';
 import type { Language } from '../i18n/types.ts';
 import { MemoryDirector } from './MemoryDirector.ts';
@@ -643,11 +648,44 @@ export class HorrorDirector {
     return this.setInvestigation(updated, 0, now);
   }
 
+  linkEvidencePair(
+    evidenceIdA: string,
+    evidenceIdB: string,
+    now = Date.now(),
+  ): { state: GameStateSnapshot; result: LinkEvaluationResult } {
+    const res = DeductionEngine.linkEvidencePair(
+      this.state.investigation,
+      evidenceIdA,
+      evidenceIdB,
+      this.getLanguage(),
+      now,
+    );
+
+    if (res.result.status === 'contradiction_confirmed' && !res.result.alreadyLinked) {
+      const next = this.setInvestigation(res.state, 5, now);
+      this.bus.emit('audio:cue', { cue: 'chalk_scratch' });
+      this.bus.emit('deduction:linked', {
+        deductionId: res.result.deduction.id,
+        contradictionId: res.result.deduction.contradictionId,
+        subjectId: res.result.deduction.subjectId,
+        summary: res.result.summary,
+      });
+      return { state: next, result: res.result };
+    }
+
+    return { state: this.state, result: res.result };
+  }
+
   submitQuarantineVote(npcId: string, now = Date.now()): {
     state: GameStateSnapshot;
     outcome: 'correct_mimic' | 'wrong_innocent';
   } {
-    const res = IdentitySimulator.submitQuarantine(this.state.investigation, npcId);
+    const res = QuarantineSystem.executeQuarantine(
+      this.state.investigation,
+      npcId,
+      this.getLanguage(),
+      now,
+    );
     const next: GameStateSnapshot = {
       ...this.state,
       layer: Math.max(this.state.layer, 2) as 1 | 2 | 3 | 4 | 5,
@@ -661,10 +699,73 @@ export class HorrorDirector {
       cue: res.outcome === 'correct_mimic' ? 'chair_scrape' : 'stinger',
     });
     this.bus.emit('quarantine:submitted', { npcId, outcome: res.outcome });
+    this.bus.emit('quarantine:consequence', {
+      targetNpcId: npcId,
+      outcome: res.outcome,
+      alienatedCount: res.consequence.alienatedNpcIds.length,
+      spreadTargetId: res.consequence.infectedSpreadTargetId,
+    });
+    if (res.alteredEvidence) {
+      this.bus.emit('evidence:added', {
+        evidenceId: res.alteredEvidence.id,
+        title: res.alteredEvidence.title,
+        classification: res.alteredEvidence.classification,
+      });
+    }
+    if (res.consequence.infectedSpreadTargetId && res.spreadSourceId) {
+      this.bus.emit('infection:propagated', {
+        sourceNpcId: res.spreadSourceId,
+        targetNpcId: res.consequence.infectedSpreadTargetId,
+        newLevel: res.spreadNewLevel,
+      });
+    }
     return { state: next, outcome: res.outcome };
   }
 
-  startPeriod1EscapeHunt(now = Date.now()): GameStateSnapshot {
+  getEscapeHuntSpeedMultiplier(): number {
+    return InfectionDirector.computePeriodPressure(this.state.investigation).huntSpeedMultiplier;
+  }
+
+  triggerAdaptiveTampering(now = Date.now()): {
+    state: GameStateSnapshot;
+    tamperedTargetId: string | null;
+    countermeasure: 'corrupt_dslr' | 'tamper_archive' | 'impersonate_witness' | 'rewrite_notebook';
+  } {
+    const res = SubstituteAI.applyEvidenceTampering(this.state.investigation);
+    if (!res.tamperedTargetId) {
+      return {
+        state: this.state,
+        tamperedTargetId: null,
+        countermeasure: res.countermeasure,
+      };
+    }
+    const next = this.setInvestigation(res.state, 4, now);
+    this.bus.emit('evidence:tampered', {
+      targetId: res.tamperedTargetId,
+      countermeasure: res.countermeasure,
+    });
+    return {
+      state: next,
+      tamperedTargetId: res.tamperedTargetId,
+      countermeasure: res.countermeasure,
+    };
+  }
+
+  primeImpersonator(now = Date.now()): GameStateSnapshot {
+    const picked = SubstituteAI.selectImpersonation(this.state.investigation);
+    if (!picked) return this.state;
+    return this.setInvestigation(
+      {
+        ...this.state.investigation,
+        activeImpersonatorNpcId: picked.npcId,
+      },
+      0,
+      now,
+    );
+  }
+
+  startPeriodEscapeHunt(now = Date.now()): GameStateSnapshot {
+    const period = this.state.investigation.period;
     const next: GameStateSnapshot = {
       ...this.state,
       tension: Math.max(this.state.tension, 82),
@@ -680,10 +781,14 @@ export class HorrorDirector {
     this.bus.emit('audio:cue', { cue: 'stinger' });
     this.bus.emit('atmosphere:jolt', { intensity: 0.9 });
     this.bus.emit('period:escape_started', {
-      period: 1,
+      period,
       message: getTranslations(this.getLanguage()).investigation.toasts.escapeAlert,
     });
     return next;
+  }
+
+  startPeriod1EscapeHunt(now = Date.now()): GameStateSnapshot {
+    return this.startPeriodEscapeHunt(now);
   }
 
   recordEscapeBlackoutReset(now = Date.now()): GameStateSnapshot {
@@ -700,7 +805,8 @@ export class HorrorDirector {
     return next;
   }
 
-  completePeriod1Escape(now = Date.now()): GameStateSnapshot {
+  completePeriodEscape(now = Date.now()): GameStateSnapshot {
+    const period = this.state.investigation.period;
     const outcome = this.state.investigation.quarantineOutcome ?? 'wrong_innocent';
     const next: GameStateSnapshot = {
       ...this.state,
@@ -712,7 +818,27 @@ export class HorrorDirector {
       updatedAt: now,
     };
     this.setState(next);
-    this.bus.emit('period:completed', { period: 1, outcome });
+    this.bus.emit('period:completed', { period, outcome });
+    return next;
+  }
+
+  completePeriod1Escape(now = Date.now()): GameStateSnapshot {
+    return this.completePeriodEscape(now);
+  }
+
+  advanceToNextPeriod(now = Date.now()): GameStateSnapshot {
+    const nextPeriod = Math.min(5, this.state.investigation.period + 1);
+    const advancedInv = CampaignDirector.advanceToPeriod(this.state.investigation, nextPeriod);
+    const next: GameStateSnapshot = {
+      ...this.state,
+      layer: Math.max(this.state.layer, 2) as 1 | 2 | 3 | 4 | 5,
+      tension: 28,
+      investigation: advancedInv,
+      updatedAt: now,
+    };
+    this.setState(next);
+    const title = getTranslations(this.getLanguage()).investigation.labels.debriefTitleForPeriod(nextPeriod);
+    this.bus.emit('period:advanced', { period: nextPeriod, title });
     return next;
   }
 

@@ -47,7 +47,7 @@ export class ArchiveTerminalPanel {
     },
   ): void {
     const t = getTranslations(lang).investigation;
-    const order = getArchiveEntryOrder();
+    const order = getArchiveEntryOrder(inv.period);
     const queryLower = this.filter.trim().toLowerCase();
     const filteredIds = order.filter((id) => {
       const rec = t.archiveRecords[id];
@@ -65,6 +65,7 @@ export class ArchiveTerminalPanel {
     }
     const sel = t.archiveRecords[this.selectedId];
     const alreadyLogged = inv.evidence.some((e) => e.id === `archive_${this.selectedId}`);
+    const isTampered = inv.tamperedRecordIds.includes(`archive_${this.selectedId}`);
     const portraitUrl = getCharacterPortraitUrl(this.selectedId, true);
 
     this.root.innerHTML = `
@@ -111,7 +112,7 @@ export class ArchiveTerminalPanel {
                   <div class="tla-crt-detail-top">
                     ${portraitUrl ? `<img class="tla-crt-mugshot" src="${portraitUrl}" alt="" />` : ''}
                     <div style="display:flex;flex-direction:column;gap:4px;">
-                      <div><b>ID:</b> ${this.esc(sel.code)} · <b>${this.esc(sel.name)}</b></div>
+                      <div><b>ID:</b> ${this.esc(sel.code)} · <b>${this.esc(sel.name)}</b> ${isTampered ? `<span style="color:#ff7b7b;margin-left:6px;">${this.esc(t.labels.archiveTamperedTag)}</span>` : ''}</div>
                       <div><b>${this.esc(sel.homeroom)}</b> — ${this.esc(sel.status)}</div>
                       <div>${this.esc(sel.handednessNote)}</div>
                     </div>

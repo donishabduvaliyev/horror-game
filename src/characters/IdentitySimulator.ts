@@ -2,13 +2,13 @@
 import type {
   EvidenceRecord,
   InvestigationState,
-  NpcRuntimeState,
   QuarantineOutcome,
 } from '../core/GameState.ts';
 import { getTranslations } from '../i18n/I18nManager.ts';
 import type { Language } from '../i18n/types.ts';
-import { getCharacterProfile, PERIOD_1_CHARACTERS } from './CharacterDatabase.ts';
+import { getCharacterProfile } from './CharacterDatabase.ts';
 import { EvidenceManager } from '../investigation/EvidenceManager.ts';
+import { QuarantineSystem } from '../infection/QuarantineSystem.ts';
 
 export class IdentitySimulator {
   /** World-truth lookup; UI must never display this directly. */
@@ -41,9 +41,12 @@ export class IdentitySimulator {
     const record: EvidenceRecord = {
       id: `archive_${recordId}`,
       sourceId: 'terminal_204',
-      subjectId: recordId,
+      subjectId: recordId === 'dup_206_sam' ? 'stu_205_sam' : recordId,
       category: 'archive',
-      classification: recordId === 'emp_1994_daniel' ? 'disputed' : 'verified',
+      classification:
+        recordId === 'emp_1994_daniel' || recordId === 'dup_206_sam'
+          ? 'disputed'
+          : 'verified',
       title: entry.evidenceTitle,
       detail: entry.evidenceDetail,
       discoveredAt: now,
@@ -74,17 +77,26 @@ export class IdentitySimulator {
       };
     }
 
-    const isOliver = npcId === 'stu_204_oliver';
+    const isDisputedNb =
+      npcId === 'stu_204_oliver' || npcId === 'stu_205_sam' || npcId === 'stu_206_devon';
+    const relatedIds =
+      npcId === 'stu_204_oliver'
+        ? ['archive_stu_204_oliver']
+        : npcId === 'stu_205_sam'
+          ? ['archive_stu_205_sam', 'archive_dup_206_sam']
+          : npcId === 'stu_206_devon'
+            ? ['archive_dup_206_sam']
+            : [];
     const record: EvidenceRecord = {
       id: `nb_${npcId}`,
       sourceId: `desk_${npcId}`,
-      subjectId: npcId,
+      subjectId: npcId === 'stu_206_devon' ? 'stu_205_sam' : npcId,
       category: 'notebook',
-      classification: isOliver ? 'disputed' : 'verified',
+      classification: isDisputedNb ? 'disputed' : 'verified',
       title: nb.evidenceTitle,
       detail: nb.evidenceDetail,
       discoveredAt: now,
-      relatedEvidenceIds: isOliver ? ['archive_stu_204_oliver'] : [],
+      relatedEvidenceIds: relatedIds,
     };
     const res = EvidenceManager.addEvidence({ ...state, inspectedNotebookIds: nbIds }, record);
     return {
@@ -101,9 +113,28 @@ export class IdentitySimulator {
     now = Date.now(),
   ): { state: InvestigationState; evidenceAdded: EvidenceRecord | null; isAnomalous: boolean } {
     const t = getTranslations(lang).investigation;
-    const isOliver = subjectNpcId === 'stu_204_oliver';
     const profile = getCharacterProfile(subjectNpcId);
+    const isAnomalous =
+      state.infectionMap[subjectNpcId]?.identityStatus === 'mimic' ||
+      Boolean(profile?.isMimic);
     const name = profile?.name ?? subjectNpcId;
+
+    const title =
+      subjectNpcId === 'stu_204_oliver'
+        ? t.dslrEvidence.oliverTitle
+        : subjectNpcId === 'stu_205_sam'
+          ? t.dslrEvidence.samTitle
+          : isAnomalous
+            ? t.dslrEvidence.oliverTitle
+            : t.dslrEvidence.genericTitle(name);
+    const detail =
+      subjectNpcId === 'stu_204_oliver'
+        ? t.dslrEvidence.oliverDetail
+        : subjectNpcId === 'stu_205_sam'
+          ? t.dslrEvidence.samDetail
+          : isAnomalous
+            ? t.dslrEvidence.oliverDetail
+            : t.dslrEvidence.genericDetail(name);
 
     const record: EvidenceRecord = {
       id: `dslr_${subjectNpcId}`,
@@ -111,10 +142,10 @@ export class IdentitySimulator {
       subjectId: subjectNpcId,
       category: 'dslr',
       classification: 'unverified',
-      title: isOliver ? t.dslrEvidence.oliverTitle : t.dslrEvidence.genericTitle(name),
-      detail: isOliver ? t.dslrEvidence.oliverDetail : t.dslrEvidence.genericDetail(name),
+      title,
+      detail,
       discoveredAt: now,
-      relatedEvidenceIds: isOliver ? ['archive_stu_204_oliver'] : [],
+      relatedEvidenceIds: isAnomalous ? [`archive_${subjectNpcId}`] : [],
       photoDataUrl,
     };
 
@@ -122,7 +153,7 @@ export class IdentitySimulator {
     return {
       state: res.state,
       evidenceAdded: res.added ? record : null,
-      isAnomalous: isOliver,
+      isAnomalous,
     };
   }
 
@@ -132,65 +163,16 @@ export class IdentitySimulator {
   static submitQuarantine(
     state: InvestigationState,
     targetNpcId: string,
+    lang: Language = 'en',
+    now = Date.now(),
   ): {
     state: InvestigationState;
     outcome: QuarantineOutcome;
   } {
-    const profile = getCharacterProfile(targetNpcId);
-    const outcome: QuarantineOutcome = profile?.isMimic ? 'correct_mimic' : 'wrong_innocent';
-
-    const updatedNpcStates: Record<string, NpcRuntimeState> = {};
-    for (const [id, npc] of Object.entries(state.npcStates)) {
-      if (id === targetNpcId) {
-        updatedNpcStates[id] = {
-          ...npc,
-          quarantined: true,
-          vanished: true,
-          trust: 0,
-        };
-        continue;
-      }
-
-      if (outcome === 'wrong_innocent') {
-        const friendPenalty = profile?.closeFriendIds.includes(id) ? 45 : 24;
-        updatedNpcStates[id] = {
-          ...npc,
-          trust: Math.max(10, npc.trust - friendPenalty),
-          suspicion: Math.min(100, npc.suspicion + 30),
-        };
-      } else {
-        updatedNpcStates[id] = {
-          ...npc,
-          trust: Math.min(100, npc.trust + 8),
-        };
-      }
-    }
-
-    // Also include close friends / teacher reacting defensively if wrong innocent taken
-    if (outcome === 'wrong_innocent') {
-      for (const p of PERIOD_1_CHARACTERS) {
-        if (p.closeFriendIds.includes(targetNpcId) && updatedNpcStates[p.id]) {
-          updatedNpcStates[p.id] = {
-            ...updatedNpcStates[p.id]!,
-            trust: Math.max(5, updatedNpcStates[p.id]!.trust - 20),
-          };
-        }
-      }
-    }
-
+    const res = QuarantineSystem.executeQuarantine(state, targetNpcId, lang, now);
     return {
-      outcome,
-      state: {
-        ...state,
-        periodPhase: 'quarantine_resolved',
-        quarantinedNpcId: targetNpcId,
-        quarantineOutcome: outcome,
-        npcStates: updatedNpcStates,
-        suspectMarks: {
-          ...state.suspectMarks,
-          [targetNpcId]: 'quarantine',
-        },
-      },
+      state: res.state,
+      outcome: res.outcome,
     };
   }
 }

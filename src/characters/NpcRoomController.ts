@@ -17,7 +17,7 @@ export interface RoomNpcPlacement {
 const VANCE_WAYPOINTS: ReadonlyArray<{ x: number; z: number; pauseYaw: number; clip: NpcClipKey; holdSec: number }> = [
   { x: 1.75, z: -2.95, pauseYaw: Math.PI - 0.22, clip: 'teacher_idle', holdSec: 4.5 },
   { x: 0.45, z: -3.65, pauseYaw: 0.0, clip: 'teacher_chalk', holdSec: 4.2 },
-  { x: -0.80, z: -2.95, pauseYaw: Math.PI + 0.26, clip: 'teacher_idle', holdSec: 3.8 },
+  { x: -1.15, z: -2.95, pauseYaw: Math.PI + 0.26, clip: 'teacher_idle', holdSec: 3.8 },
   { x: 0.55, z: -3.65, pauseYaw: 0.0, clip: 'teacher_chalk', holdSec: 3.6 },
 ];
 
@@ -57,7 +57,7 @@ export class NpcRoomController {
     const t = getTranslations(lang).investigation;
     for (const placement of placements) {
       const npcState = inv.npcStates[placement.npcId];
-      if (npcState?.vanished) continue;
+      if (!npcState || npcState.vanished) continue;
       const profile = getCharacterProfile(placement.npcId);
       if (!profile) continue;
 
@@ -132,10 +132,11 @@ export class NpcRoomController {
     topic: InterrogationTopic,
     trust: number,
     isMimic: boolean,
+    hasProlongedStareTell = isMimic,
   ): void {
     const ent = this.entities.get(npcId);
     if (!ent) return;
-    if (isMimic && topic !== 'peers') {
+    if ((isMimic || hasProlongedStareTell) && topic !== 'peers') {
       ent.setInterrogationReaction('mimic_stare', 3.4);
     } else if (trust <= 32) {
       ent.setInterrogationReaction('defensive', 3.0);

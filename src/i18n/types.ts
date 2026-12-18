@@ -22,6 +22,7 @@ export interface TranslationBundle {
     readonly controls: {
       readonly move: readonly [string, string];
       readonly slow: readonly [string, string];
+      readonly crouch: readonly [string, string];
       readonly look: readonly [string, string];
       readonly interact: readonly [string, string];
       readonly light: readonly [string, string];
@@ -71,6 +72,11 @@ export interface TranslationBundle {
     readonly clueDiscovered: (count: number, total: number, caption: string) => string;
     readonly photoAnomalyToast: string;
     readonly photoSavedToast: string;
+    readonly stealthCrouch: string;
+    readonly stealthHidden: string;
+    readonly stealthQuiet: string;
+    readonly stealthExposed: string;
+    readonly evidenceTamperedToast: string;
   };
   readonly gallery: {
     readonly header: string;

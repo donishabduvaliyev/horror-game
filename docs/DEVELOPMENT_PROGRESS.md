@@ -37,6 +37,19 @@
 
 ---
 
-## Future Phases
-- **Phase 2:** Finish `HOMEBREW_NO_AUTO_UPDATE=1 brew install --cask blender && npm run models:build && npm run models:optimize`, run live Nano Banana (`npm run assets:images`) & ElevenLabs (`npm run assets:audio`), and tune lighting/audio mix in-engine.
-- **Phase 3:** Expand Acts II–V (Library, Teachers' Room, Gymnasium, Basement, Layer 5 Attendance Hall, Endings A/B/C) + optional Mobile touch layer in `InputController`.
+## 5-Period Detective Horror Campaign Roadmap (`docs/ARCHITECTURE_AUDIT_AND_ROADMAP.md`)
+
+- [x] **Milestone 0 — Repository Audit & Architecture Map:** `docs/ARCHITECTURE_AUDIT_AND_ROADMAP.md`, deterministic EventBus + immutable snapshot contracts
+- [x] **Milestone 1 — Classroom 204 Investigation Vertical Slice:**
+  - PS1/PS2 photo-projected low-poly Quaternius NPCs (`npc_student.glb`, `npc_student_female.glb`, `npc_teacher.glb`) with `128×128` RGB555 Bayer-dithered portraits
+  - Diegetic CRT Archive Terminal (`ARCHIVE_94.EXE`), Desk Notebooks, Live 3D Face-to-Face Interrogation, DSLR Subject Anomalies, Manila Clipboard `[Tab]` Caseboard, Classroom 204 Escape Hunt & `CameraFocusController`
+- [x] **Milestone 2 — Evidence Linking, Deduction Engine & Adaptive Profiler:**
+  - Interactive Cross-Examination linking (`DeductionEngine.ts`), `CaseStrength` evaluation (`Thin` / `Developing` / `Compelling`), red-ink `CONFIRMED` deduction cards, and `InvestigationProfiler.ts`
+- [x] **Milestone 3 — Hidden Infection Simulation & Quarantine Consequences:**
+  - Deterministic friend-prioritized infection propagation (`InfectionDirector.ts`), non-uniform mimic tells (`MimicSystem.ts`), witness alienation & altered-testimony fallout (`QuarantineSystem.ts`), and Debrief Consequences UI
+- [x] **Milestone 4 — Substitute 4-State Intelligence, Perception & Stealth:**
+  - `StealthSystem.ts` (`Ctrl`/`X` crouch + desk cover), non-omniscient `PerceptionSystem.ts` (vision cones, obstacle LOS occlusion, noise memory), period-calibrated `HuntDirector.ts`, 4-state `SubstituteAI.ts` (`patrol` / `investigate` / `pursue` / `search` / `recede`, adaptive tampering & impersonation tells)
+- [x] **Campaign Phase A — Period 2 (*Nobody Remembers*, Classrooms 205 & 206):** `CampaignDirector.ts`, 7 Period 2 NPCs with PS1/PS2 portrait textures, duplicated enrollment & simultaneous alibi contradictions, EN/UZ Period 2 localization, and seamless Period 1 -> Period 2 campaign advancement
+- [ ] **Campaign Phase B — Period 3 (*The Continuity Project*, Faculty Office & Restricted Archive):** Staff cover-up logs, Daniel's 1994 photographs, active impersonator & tampering escalation
+- [ ] **Campaign Phase C — Period 4 (*The School Remembers*, Infinite Wing):** Shifting doorways, Daniel's repressed childhood timeline, doppelgänger classroom encounter
+- [ ] **Campaign Phase D — Period 5 (*The Last Attendance*, Attendance Hall) & Three Endings:** Complete/destroy Master Register, full `full_hunt` lockdown, `EndingDirector` (*Departure*, *Replacement*, *Continuity*), final EN/UZ & >= 60 FPS release polish

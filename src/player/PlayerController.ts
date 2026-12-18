@@ -17,6 +17,8 @@ export class PlayerController {
   private stridePhase = 0;
   private stepAccum = 0;
   private baseEyeHeight = 1.65;
+  private currentEyeHeight = 1.65;
+  private crouching = false;
 
   constructor(camera: THREE.PerspectiveCamera, collision: CollisionSystem, input: InputController) {
     this.camera = camera;
@@ -37,8 +39,19 @@ export class PlayerController {
   setSpawn(pos: THREE.Vector3, yaw: number): void {
     this.position.copy(pos);
     this.baseEyeHeight = pos.y;
+    this.currentEyeHeight = pos.y;
+    this.crouching = false;
+    this.input.setCrouchToggled(false);
     this.input.setLookAngles(yaw, 0);
     this.syncCamera(0);
+  }
+
+  isCrouching(): boolean {
+    return this.crouching;
+  }
+
+  getCurrentEyeHeight(): number {
+    return this.currentEyeHeight;
   }
 
   setFlashlightEffectiveIntensity(intensity: number): void {
@@ -74,6 +87,9 @@ export class PlayerController {
   ): void {
     const { yaw, pitch } = this.input.getLookAngles();
     const snap = this.input.getMovementSnapshot();
+    this.crouching = snap.crouching;
+    const targetEye = snap.crouching ? Math.max(0.95, this.baseEyeHeight - 0.58) : this.baseEyeHeight;
+    this.currentEyeHeight += (targetEye - this.currentEyeHeight) * Math.min(1, dt * 9.0);
 
     const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -85,17 +101,17 @@ export class PlayerController {
     let bobOffset = 0;
     if (move.lengthSq() > 0) {
       move.normalize();
-      const speed = snap.slowWalk ? 1.45 : 2.65;
+      const speed = snap.crouching ? 1.18 : snap.slowWalk ? 1.45 : 2.65;
       const next = this.collision.resolveMovement(
         this.position,
         move.x * speed * dt,
         move.z * speed * dt,
       );
       this.position.copy(next);
-      this.stridePhase += dt * (snap.slowWalk ? 6.2 : 9.4);
-      bobOffset = Math.sin(this.stridePhase) * (snap.slowWalk ? 0.012 : 0.024);
+      this.stridePhase += dt * (snap.crouching ? 4.8 : snap.slowWalk ? 6.2 : 9.4);
+      bobOffset = Math.sin(this.stridePhase) * (snap.crouching ? 0.008 : snap.slowWalk ? 0.012 : 0.024);
 
-      this.stepAccum += dt * (snap.slowWalk ? 1.15 : 1.9);
+      this.stepAccum += dt * (snap.crouching ? 0.85 : snap.slowWalk ? 1.15 : 1.9);
       if (this.stepAccum >= 1) {
         this.stepAccum = 0;
         onFootstep();
@@ -131,6 +147,6 @@ export class PlayerController {
   }
 
   private syncCamera(bobOffset: number): void {
-    this.camera.position.set(this.position.x, this.baseEyeHeight + bobOffset, this.position.z);
+    this.camera.position.set(this.position.x, this.currentEyeHeight + bobOffset, this.position.z);
   }
 }

@@ -74,6 +74,42 @@ export type GameEventMap = {
     period: number;
     outcome: 'correct_mimic' | 'wrong_innocent';
   };
+  'period:advanced': {
+    period: number;
+    title: string;
+  };
+  'deduction:linked': {
+    deductionId: string;
+    contradictionId: string;
+    subjectId: string;
+    summary: string;
+  };
+  'infection:propagated': {
+    sourceNpcId: string;
+    targetNpcId: string;
+    newLevel: number;
+  };
+  'quarantine:consequence': {
+    targetNpcId: string;
+    outcome: 'correct_mimic' | 'wrong_innocent';
+    alienatedCount: number;
+    spreadTargetId: string | null;
+  };
+  'stealth:changed': {
+    crouching: boolean;
+    inCover: boolean;
+    posture: 'exposed' | 'quiet' | 'hidden';
+    hunted: boolean;
+  };
+  'substitute:state': {
+    behavior: 'observer' | 'manipulator' | 'impersonator' | 'predator';
+    predatorSubState: 'patrol' | 'investigate' | 'pursue' | 'search' | 'recede';
+    awareness: number;
+  };
+  'evidence:tampered': {
+    targetId: string;
+    countermeasure: 'corrupt_dslr' | 'tamper_archive' | 'impersonate_witness' | 'rewrite_notebook';
+  };
   'narration:play': {
     id: string;
     text: string;

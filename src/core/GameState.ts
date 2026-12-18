@@ -41,6 +41,64 @@ export type InterrogationTopic = 'personal' | 'lesson' | 'peers';
 export type SuspectMark = 'trusted' | 'suspicious' | 'quarantine';
 export type PeriodPhase = 'investigate' | 'quarantine_resolved' | 'escape_hunt' | 'escaped';
 export type QuarantineOutcome = 'correct_mimic' | 'wrong_innocent';
+export type IdentityStatus = 'human' | 'mimic' | 'unknown';
+export type MimicTellType =
+  | 'handedness_flip'
+  | 'future_date'
+  | 'verbatim_repeat'
+  | 'prolonged_stare'
+  | 'dslr_silhouette'
+  | 'flat_affect'
+  | 'outdated_name';
+export type AdaptiveCountermeasure =
+  | 'corrupt_dslr'
+  | 'tamper_archive'
+  | 'impersonate_witness'
+  | 'rewrite_notebook';
+
+export interface LinkedDeduction {
+  readonly id: string;
+  readonly evidenceIds: readonly [string, string];
+  readonly subjectId: string;
+  readonly contradictionId: string;
+  readonly linkedAt: number;
+}
+
+export interface HiddenNpcInfection {
+  readonly npcId: string;
+  readonly identityStatus: IdentityStatus;
+  readonly infectionLevel: number;
+  readonly memoryIntegrity: number;
+  readonly exposureCount: number;
+  readonly statementAltered: boolean;
+  readonly refusedCooperation: boolean;
+}
+
+export interface QuarantineConsequenceRecord {
+  readonly period: number;
+  readonly targetNpcId: string;
+  readonly outcome: QuarantineOutcome;
+  readonly alienatedNpcIds: readonly string[];
+  readonly alteredWitnessId: string | null;
+  readonly infectedSpreadTargetId: string | null;
+  readonly teacherDefensive: boolean;
+  readonly summaryKey: 'correct_contained' | 'wrong_spread';
+}
+
+export interface ProfilerSnapshot {
+  readonly dominantTool: EvidenceCategory;
+  readonly relianceRatio: number;
+  readonly countermeasure: AdaptiveCountermeasure;
+  readonly totalEvidenceActions: number;
+}
+
+export interface PeriodHistoryEntry {
+  readonly period: number;
+  readonly quarantinedNpcId: string | null;
+  readonly outcome: QuarantineOutcome | null;
+  readonly linkedDeductionCount: number;
+  readonly evidenceCount: number;
+}
 
 export interface EvidenceRecord {
   readonly id: string;
@@ -84,6 +142,13 @@ export interface InvestigationState {
   readonly quarantineOutcome: QuarantineOutcome | null;
   readonly dominantToolCounts: Readonly<Record<EvidenceCategory, number>>;
   readonly escapeCaughtCount: number;
+  readonly linkedDeductions: readonly LinkedDeduction[];
+  readonly infectionMap: Readonly<Record<string, HiddenNpcInfection>>;
+  readonly quarantineConsequences: readonly QuarantineConsequenceRecord[];
+  readonly profiler: ProfilerSnapshot;
+  readonly tamperedRecordIds: readonly string[];
+  readonly activeImpersonatorNpcId: string | null;
+  readonly periodHistory: readonly PeriodHistoryEntry[];
 }
 
 export interface PlayerActionLedger {
@@ -141,6 +206,21 @@ export function createDefaultInvestigationState(seed = 19941114): InvestigationS
     dialogueLog: [],
   });
 
+  const mkInfection = (
+    npcId: string,
+    identityStatus: IdentityStatus = 'human',
+    infectionLevel = 0,
+    memoryIntegrity = 100,
+  ): HiddenNpcInfection => ({
+    npcId,
+    identityStatus,
+    infectionLevel,
+    memoryIntegrity,
+    exposureCount: 0,
+    statementAltered: false,
+    refusedCooperation: false,
+  });
+
   return {
     schemaVersion: 2,
     period: 1,
@@ -168,6 +248,26 @@ export function createDefaultInvestigationState(seed = 19941114): InvestigationS
       dslr: 0,
     },
     escapeCaughtCount: 0,
+    linkedDeductions: [],
+    infectionMap: {
+      stu_204_oliver: mkInfection('stu_204_oliver', 'mimic', 100, 38),
+      stu_204_maya: mkInfection('stu_204_maya'),
+      stu_204_thomas: mkInfection('stu_204_thomas'),
+      stu_204_evelyn: mkInfection('stu_204_evelyn'),
+      stu_204_caleb: mkInfection('stu_204_caleb'),
+      stu_204_hannah: mkInfection('stu_204_hannah'),
+      tch_204_vance: mkInfection('tch_204_vance'),
+    },
+    quarantineConsequences: [],
+    profiler: {
+      dominantTool: 'dslr',
+      relianceRatio: 0,
+      countermeasure: 'corrupt_dslr',
+      totalEvidenceActions: 0,
+    },
+    tamperedRecordIds: [],
+    activeImpersonatorNpcId: null,
+    periodHistory: [],
   };
 }
 

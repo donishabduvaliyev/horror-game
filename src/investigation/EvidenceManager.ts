@@ -7,6 +7,7 @@ import type {
 } from '../core/GameState.ts';
 import { getTranslations } from '../i18n/I18nManager.ts';
 import type { Language } from '../i18n/types.ts';
+import { InvestigationProfiler } from './InvestigationProfiler.ts';
 
 export interface ContradictionFinding {
   readonly id: string;
@@ -62,6 +63,7 @@ export class EvidenceManager {
         ...state,
         evidence: nextEvidence,
         dominantToolCounts: nextCounts,
+        profiler: InvestigationProfiler.computeProfile(nextCounts),
       },
     };
   }

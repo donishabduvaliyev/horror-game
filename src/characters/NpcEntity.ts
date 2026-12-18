@@ -26,6 +26,24 @@ function normalizeAngle(a: number): number {
 }
 
 export class NpcEntity {
+  private static readonly faceTextureCache = new Map<string, THREE.Texture>();
+  private static readonly textureLoader = new THREE.TextureLoader();
+
+  private static getFaceTexture(faceKey: string): THREE.Texture | null {
+    if (typeof document === 'undefined') return null;
+    const cached = NpcEntity.faceTextureCache.get(faceKey);
+    if (cached) return cached;
+    const tex = NpcEntity.textureLoader.load(`/assets/textures/npcs/face_${faceKey}.png`);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.flipY = false;
+    tex.needsUpdate = true;
+    NpcEntity.faceTextureCache.set(faceKey, tex);
+    return tex;
+  }
+
   readonly profile: CharacterProfile;
   readonly group = new THREE.Group();
   private mixer: THREE.AnimationMixer | null = null;
@@ -82,51 +100,43 @@ export class NpcEntity {
           // close-up interrogation frustums when pose bones translate, so disable frustum culling per submesh.
           mesh.frustumCulled = false;
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          const faceKey = this.profile.faceTextureKey ?? this.profile.id.split('_').pop() ?? 'oliver';
           const tinted = mats.map((m) => {
             if (!m) return m;
             const copy = m.clone() as THREE.MeshStandardMaterial;
             const matName = copy.name.toLowerCase();
-            if (this.profile.role === 'teacher') {
-              if (matName === 'shirt' || matName === 'blazer') {
-                copy.color.setHex(this.profile.visual.blazerColor);
-              } else if (matName === 'details') {
-                copy.color.setHex(0x9f9b90);
-              } else if (matName === 'tietexture') {
-                copy.color.setHex(0x362426);
-              } else if (matName === 'pants' || matName === 'trousers') {
-                copy.color.setHex(this.profile.visual.trousersColor);
-              } else if (matName.includes('hair')) {
-                copy.color.setHex(this.profile.visual.hairColor);
-              } else if (matName === 'skin') {
-                copy.color.setHex(this.profile.visual.skinColor);
-              }
-            } else if (this.profile.gender === 'female') {
-              if (matName.includes('jacket') || matName === 'blazer' || matName === 'cardigan') {
-                copy.color.setHex(this.profile.visual.blazerColor);
-              } else if (matName === 'shirt') {
-                copy.color.setHex(0x989c9f);
-              } else if (matName === 'pants' || matName === 'trousers') {
-                copy.color.setHex(this.profile.visual.trousersColor);
-              } else if (matName.includes('hair') || matName === 'eyebrows') {
-                copy.color.setHex(this.profile.visual.hairColor);
-              } else if (matName === 'skin') {
-                copy.color.setHex(this.profile.visual.skinColor);
-              }
-            } else {
-              if (matName === 'shirt' || matName === 'blazer' || matName === 'cardigan') {
-                copy.color.setHex(this.profile.visual.blazerColor);
-              } else if (matName === 'pants' || matName === 'trousers') {
-                copy.color.setHex(this.profile.visual.trousersColor);
-              } else if (matName.includes('hair')) {
-                copy.color.setHex(this.profile.visual.hairColor);
-              } else if (matName === 'skin') {
-                copy.color.setHex(this.profile.visual.skinColor);
-              }
+
+            // Enforce crisp un-smoothed PS1/PS2 pixel texels across all embedded textures
+            if (copy.map) {
+              copy.map.magFilter = THREE.NearestFilter;
+              copy.map.minFilter = THREE.NearestFilter;
+              copy.map.generateMipmaps = false;
+              copy.map.needsUpdate = true;
             }
+
+            if (matName.includes('face')) {
+              const faceTex = NpcEntity.getFaceTexture(faceKey);
+              if (faceTex) copy.map = faceTex;
+              copy.color.setHex(0xffffff);
+              copy.roughness = 0.90;
+            } else if (matName.includes('hair')) {
+              copy.color.setHex(this.profile.visual.hairColor).lerp(new THREE.Color(0xffffff), 0.38);
+              copy.roughness = 0.94;
+            } else if (matName.includes('blazerfront')) {
+              copy.color.setHex(0xd4d6d8).lerp(new THREE.Color(this.profile.visual.blazerColor), 0.25);
+              copy.roughness = 0.92;
+            } else if (matName.includes('cloth')) {
+              copy.color.setHex(this.profile.visual.blazerColor).lerp(new THREE.Color(0xffffff), 0.30);
+              copy.roughness = 0.94;
+            } else if (matName.includes('trousers')) {
+              copy.color.setHex(this.profile.visual.trousersColor).lerp(new THREE.Color(0xffffff), 0.34);
+              copy.roughness = 0.94;
+            } else if (matName.includes('skin')) {
+              copy.color.setHex(this.profile.visual.skinColor);
+              copy.roughness = 0.90;
+            }
+
             copy.side = THREE.DoubleSide;
-            if (matName !== 'eyes') {
-              copy.roughness = Math.max(0.84, copy.roughness);
-            }
             copy.needsUpdate = true;
             return copy;
           });

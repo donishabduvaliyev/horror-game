@@ -53,10 +53,49 @@ export const INVESTIGATION_UZ: InvestigationLocale = {
     debriefAccuracyWrong: 'QAROR XATO BO‘LDI: Begunoh o‘quvchi ajratildi, taqlidchi esa kuzatib turdi.',
     debriefStatsEvidence: 'To‘plangan dalillar',
     debriefStatsContradictions: 'Topilgan ziddiyatlar',
+    debriefStatsDeductions: 'Bog‘langan xulosalar',
     debriefStatsCaught: 'Qora ekran tiklanishlari',
     debriefReplayBtn: '1-darsni qayta boshlash',
     debriefExploreBtn: 'Maktab bo‘ylab davom etish',
+    debriefTitleForPeriod: (period) =>
+      period === 2
+        ? '2-DARS YAKUNLANDI — HECH KIM ESLAMAYDI'
+        : '1-DARS YAKUNLANDI — NIMADIR NOTO‘G‘RI',
+    debriefAdvanceBtn: (nextPeriod) =>
+      `${nextPeriod}-darsga o‘tish: Hech kim eslamaydi`,
+    debriefAccuracyCorrectP2:
+      'QAROR TASDIQLANDI: 205-sinf 2-o‘rinda ikkala ro‘yxatda takrorlangan soxta shaxs bor edi.',
+    debriefAccuracyWrongP2:
+      'QAROR XATO BO‘LDI: Haqiqiy guvoh ajratildi, Samuel Ortiz esa jilmaygancha chiqib ketdi.',
+    caseboardTitleForPeriod: (period) =>
+      period === 2
+        ? 'HALCYON ISH TAXTASI — 2-DARS (205 VA 206-SINF)'
+        : 'HALCYON ISH TAXTASI — 1-DARS (204-SINF)',
+    archiveTamperedTag: '[YOZUV O‘ZGARTIRILGAN?]',
     unauthorizedPhotoCaption: 'Ruxsatsiz kadr — Vaqt belgisi 1994-11-14 (Siz tugmani bosmagansiz)',
+    confirmedDeductionsHeader: 'TASDIQLANGAN XULOSALAR',
+    noLinkedDeductionsYet:
+      'Hali bog‘langan xulosalar yo‘q. Rasmiy dalil chiqarish uchun quyida ikkita zid keluvchi qaydni ketma-ket bosing.',
+    linkInstructions:
+      'SOLISHTIRISH: Ziddiyatni tekshirish uchun avval bitta dalilni, so‘ngra ikkinchi dalilni bosing.',
+    linkSelectSecond: (title) =>
+      `TANLANDI: "${title}" — ziddiyatni tekshirish uchun ikkinchi dalilni bosing.`,
+    linkCancelBtn: 'Bekor qilish',
+    linkConfirmedBadge: 'TASDIQLANDI',
+    linkedTag: 'BOG‘LANGAN',
+    linksShortLabel: 'Bog‘lam',
+    caseStrengthThin: 'Ish: Kuchsiz',
+    caseStrengthDeveloping: 'Ish: Shakllanmoqda',
+    caseStrengthCompelling: 'Ish: Jiddiy',
+    consequenceHeader: 'QAROR OQIBATLARI',
+    consequenceContained:
+      '1-parta sovuq jimjitlikda bo‘shab qoldi. Qolganlar biroz tinchlandi — biroq nega partada hamon iliq qalam yotganini hech kim tushuntira olmadi.',
+    consequenceAlienated: (names) => `Hamkorlikdan bosh tortgan guvohlar: ${names}.`,
+    consequenceWitnessAltered: (name) =>
+      `Xato karantindan so‘ng ${name} avvalgi ko‘rsatmasini jimgina o‘zgartirdi.`,
+    consequenceUncontained:
+      'Nazoratdan chiqqan taqlid: Vahima chog‘ida ko‘rinmas shaxs boshqa o‘quvchilar orasiga singib ketdi.',
+    profilerHeader: 'HALCYON / XULQ-ATVOR KUZATUVI',
   },
   toasts: {
     evidenceLogged: (title) => `Ish taxtasiga qo‘shildi: ${title}`,
@@ -71,6 +110,17 @@ export const INVESTIGATION_UZ: InvestigationLocale = {
       anomalous
         ? `DSLR anomaliyasi: ${name} ortida ortiqcha soya qayd etildi!`
         : `DSLR shaxs surati saqlandi: ${name}`,
+    deductionConfirmed: (summary) => `Ziddiyat bog‘landi: ${summary}`,
+    deductionAlreadyLinked: 'Bu ziddiyat allaqachon Ish taxtasiga qadalgan.',
+    deductionCorroborated: (subjectName) =>
+      `Bir xil shaxs (${subjectName}), biroq bu ikki qayd bir-biriga zid emas.`,
+    deductionNoLink: 'Bu ikki yozuv o‘rtasida tasdiqlangan ziddiyat topilmadi.',
+    consequenceWitnessShift: (name) =>
+      `Oqibatlardan keyin ${name} ro‘yxatdagi avvalgi ko‘rsatmasini o‘zgartirdi.`,
+    period2Start:
+      '2-DARS: HECH KIM ESLAMAYDI — Takroriy yozuvlar va qarama-qarshi guvohliklarni topish uchun 205 va 206-sinflarni tekshiring.',
+    quarantineCorrectP2: (name) =>
+      `${name} bo‘r panjarasi ortida g‘oyib bo‘ldi. Janob Hale pichirlaydi: "Shoshmang… Ortiz oktabrda ketgan ediku…"`,
   },
   archiveRecords: {
     stu_204_oliver: {
@@ -171,6 +221,103 @@ export const INVESTIGATION_UZ: InvestigationLocale = {
       evidenceDetail:
         '1994-yilgi Uzviylik #21 yozuvida Daniel Mercerning o‘z ismi turibdi — muhri: "CHIQARILMASIN".',
     },
+    stu_205_nora: {
+      code: 'AB-205-01',
+      name: 'Nora Lind',
+      homeroom: '205-sinf — 1-parta',
+      status: 'RO‘YXATDA — FAOL',
+      familyNote: 'Onasi: Helen Lind (Tuman kutubxonachisi).',
+      historyNote: 'Maktab yilnoma suratchisi; kuzatuv seminarlarini qoldirmaydi.',
+      attendanceNote: '13 va 14-noyabr kunlari 205-sinfda bor.',
+      handednessNote: 'Qayd etilgan yetakchi qo‘l: O‘NG QO‘L',
+      evidenceTitle: 'Arxiv AB-205-01: Nora Lind hujjati',
+      evidenceDetail: '205-sinfdagi haqiqiy o‘quvchi; 1994-yilgi hujjati toza.',
+    },
+    stu_205_sam: {
+      code: 'AB-205-02',
+      name: 'Samuel Ortiz',
+      homeroom: '205-sinf — 2-parta',
+      status: 'RO‘YXATDA — FAOL (SEMINAR)',
+      familyNote: 'Amakisi: Ray Ortiz (Okrug kotibi).',
+      historyNote: '1994-yil 12-noyabrda 205-sinf fuqarolik seminariga kiritilgan.',
+      attendanceNote: 'Kecha 15:00–16:15 oralig‘ida 205-sinfda BOR deb belgilangan.',
+      handednessNote: 'Qayd etilgan yetakchi qo‘l: O‘NG QO‘L',
+      evidenceTitle: 'Arxiv AB-205-02: Samuel Ortiz (205-sinf)',
+      evidenceDetail: 'Faol ro‘yxat Samuel Ortizni kecha 15:00–16:15 da 205-sinfda ko‘rsatmoqda.',
+    },
+    dup_206_sam: {
+      code: 'DUP-206-02',
+      name: 'Samuel Ortiz [TAKRORIY YOZUV]',
+      homeroom: '206-sinf — KO‘CHIRILGAN / VAFOT JURNALI',
+      status: 'TAKRORIY XATO · 1994-YIL OKTABR KO‘CHISHI',
+      familyNote: 'Shoshilinch aloqa 1994-yil 19-oktabrda uzilgan.',
+      historyNote: 'Asl 206-sinf fayli oktabrda yopilgan — biroq 12-noyabrda aynan o‘sha ID bilan qayta ochilgan.',
+      attendanceNote: 'ZIDDIYAT: 206-sinf jurnali ham kecha 15:00 imtihonida Ortiz S. ni o‘tirgan deb ko‘rsatadi.',
+      handednessNote: 'Kotib muhri: QAYSI HUJJAT HAQIQIY EKANINI TEKSHIRING.',
+      evidenceTitle: 'Takroriy hujjat DUP-206-02: Samuel Ortiz',
+      evidenceDetail:
+        'Zid 1994-yil yozuviga ko‘ra Samuel Ortiz oktabrda 206-sinfdan chiqib ketgan, ammo kechagi 15:00 imtihonida ham bor.',
+    },
+    stu_205_claire: {
+      code: 'AB-205-03',
+      name: 'Claire Sato',
+      homeroom: '205-sinf — 3-parta',
+      status: 'RO‘YXATDA — FAOL',
+      familyNote: 'Otasi: Kenji Sato (Shahar me’mori).',
+      historyNote: 'Maktab e’lonlarini aniq stenografik daftarda yuritadi.',
+      attendanceNote: '13-noyabr 205-sinfda bor.',
+      handednessNote: 'Qayd etilgan yetakchi qo‘l: CHAPAQAY',
+      evidenceTitle: 'Arxiv AB-205-03: Claire Sato hujjati',
+      evidenceDetail: '205-sinfdagi chapaqay o‘quvchi; aniq sanalangan stenografik guvoh.',
+    },
+    tch_205_hale: {
+      code: 'FAC-205-01',
+      name: 'Martin Hale',
+      homeroom: 'O‘qituvchi — 205-sinf seminar rahbari',
+      status: 'DOIMIY SHTAT',
+      familyNote: 'Yaqin qarindoshi: Margaret Hale.',
+      historyNote: '1994-yil oktabrda Ortiz va Lind ustidan qo‘shimcha Uzviylik nazorati olgan.',
+      attendanceNote: 'Bu hafta takroriy yozuvlarni sezmagandek har ikki 205-sinf varaqasini imzolagan.',
+      handednessNote: 'Yetakchi qo‘l: O‘NG QO‘L',
+      evidenceTitle: 'Arxiv FAC-205-01: Martin Hale',
+      evidenceDetail: '205-sinf o‘qituvchisi; takroriy ro‘yxatlarni xabar bermasdan tasdiqlagan.',
+    },
+    stu_206_lucas: {
+      code: 'AB-206-01',
+      name: 'Lucas Vance',
+      homeroom: '206-sinf — 1-parta',
+      status: 'RO‘YXATDA — IMTIHON GURUHI',
+      familyNote: 'Amakisi: Arthur Vance (204-sinf o‘qituvchisi).',
+      historyNote: 'Tinchroq yoritish so‘rab 206-imtihon guruhiga o‘tgan.',
+      attendanceNote: '13-noyabr 206-sinfda bor.',
+      handednessNote: 'Qayd etilgan yetakchi qo‘l: O‘NG QO‘L',
+      evidenceTitle: 'Arxiv AB-206-01: Lucas Vance hujjati',
+      evidenceDetail: 'Arthur Vancening jiyani; 206-sinf ro‘yxati toza.',
+    },
+    stu_206_iris: {
+      code: 'AB-206-02',
+      name: 'Iris Kowalski',
+      homeroom: '206-sinf — 2-parta',
+      status: 'RO‘YXATDA — IMTIHON GURUHI',
+      familyNote: 'Onasi: Mara Kowalski.',
+      historyNote: 'Imtihon o‘rinlarini juda aniq eslab qoladi.',
+      attendanceNote: '13-noyabr 206-sinfda bor.',
+      handednessNote: 'Qayd etilgan yetakchi qo‘l: O‘NG QO‘L',
+      evidenceTitle: 'Arxiv AB-206-02: Iris Kowalski hujjati',
+      evidenceDetail: 'Tasdiqlangan 206-sinf o‘quvchisi.',
+    },
+    stu_206_devon: {
+      code: 'AB-206-03',
+      name: 'Devon Brooks',
+      homeroom: '206-sinf — 3-parta',
+      status: 'RO‘YXATDA — IMTIHON GURUHI',
+      familyNote: 'Onasi: Paula Brooks.',
+      historyNote: 'Matematika papkasida eski maktab gazeta kesmalarini saqlaydi.',
+      attendanceNote: '13-noyabr 206-sinfda bor.',
+      handednessNote: 'Qayd etilgan yetakchi qo‘l: CHAPAQAY',
+      evidenceTitle: 'Arxiv AB-206-03: Devon Brooks hujjati',
+      evidenceDetail: '206-sinf chapaqay o‘quvchisi; 1994-yilgi e’lonlarni to‘playdi.',
+    },
   },
   notebooks: {
     stu_204_oliver: {
@@ -227,6 +374,60 @@ export const INVESTIGATION_UZ: InvestigationLocale = {
         'O‘rtadagi sahifani qoplagan ko‘mir rasm: doska yonida qora paltoda turgan g‘ayritabiiy baland bo‘yli, og‘zi keng ochiq figura.',
       evidenceTitle: 'Hannah chizgan ko‘mir rasm',
       evidenceDetail: 'Hannah doska yonida ochiq paltoli baland bo‘yli yuzsiz qiyofani chizgan.',
+    },
+    stu_205_nora: {
+      header: 'Daftar — Nora Lind (205-sinf · 1-parta)',
+      writtenDate: 'Sarlavha sanasi: 1994-yil 14-noyabr',
+      handObservation: 'Qalam yo‘nalishi: Aniq o‘ng qo‘l husnixati.',
+      excerpt:
+        'Chekka qayd: "Kecha 15:20 da Sam shu yerda — 205-sinfda mening qizil ruchkamni oldi; nega Iris u 206-da imtihon topshirdi deb qasam ichyapti?"',
+      evidenceTitle: 'Nora daftari: 205-sinf vaqt qaydi',
+      evidenceDetail: 'Nora kecha 15:20 da Samga 205-sinfda ruchka berganini yozib qo‘ygan.',
+    },
+    stu_205_sam: {
+      header: 'Daftar — Samuel Ortiz (205-sinf · 2-parta)',
+      writtenDate: 'Sarlavha sanasi: 19-OKTABR / 1994-YIL 14-NOYABR',
+      handObservation: 'Qalam yo‘nalishi: Nusxalangan bir xil bo‘shliqlar — so‘zma-so‘z takrorlanadi.',
+      excerpt:
+        '"Uchinchi qo‘ng‘iroq seminar o‘z vaqtida tugashini bildiradi. Favvora yonida kut." To‘rt xil sanada aynan bir xil yozilgan.',
+      evidenceTitle: 'Sam daftari: Yodlangan bir xil ibora',
+      evidenceDetail: 'Har bir sahifada ikki xil sana bilan aynan bir xil gap so‘zma-so‘z takrorlangan.',
+    },
+    stu_205_claire: {
+      header: 'Daftar — Claire Sato (205-sinf · 3-parta)',
+      writtenDate: 'Sarlavha sanasi: 1994-yil 14-noyabr',
+      handObservation: 'Qalam yo‘nalishi: Aniq chapaqay stenografiya.',
+      excerpt:
+        'Stenografiya: "Samdan oktabrdagi avtobus buzilishi haqida har safar so‘raganimda, u aynan o‘sha bir xil o‘n so‘zni qaytaradi."',
+      evidenceTitle: 'Claire stenografik kuzatuvi',
+      evidenceDetail: 'Claire Sam so‘roq qilinganda aynan bir xil yodlangan javobni qaytarishini qayd etgan.',
+    },
+    stu_206_lucas: {
+      header: 'Daftar — Lucas Vance (206-sinf · 1-parta)',
+      writtenDate: 'Sarlavha sanasi: 1994-yil 14-noyabr',
+      handObservation: 'Qalam yo‘nalishi: Zich o‘ng qo‘l yozuvi.',
+      excerpt:
+        'Imtihon varaqasi chetida: "Arthur amakim 14-noyabr sanali 206-varaqqa imzo qo‘ymaslikni tayinladi."',
+      evidenceTitle: 'Lucas imtihon varaqasi',
+      evidenceDetail: 'Oddiy 206-sinf imtihon qoralamalari va janob Vance ogohlantirishi.',
+    },
+    stu_206_iris: {
+      header: 'Daftar — Iris Kowalski (206-sinf · 2-parta)',
+      writtenDate: 'Sarlavha sanasi: 1994-yil 14-noyabr',
+      handObservation: 'Qalam yo‘nalishi: Tartibli o‘ng qo‘l ro‘yxati.',
+      excerpt:
+        'Quyi burchak ro‘yxati: "15:00 qo‘ng‘irog‘ida o‘tirganlar: 1. Lucas, 2. Men, 3. Devon, Orqa qator: Samuel Ortiz (radiatorga tikilib turdi)."',
+      evidenceTitle: 'Irisning 206-sinf o‘rinlar ro‘yxati',
+      evidenceDetail: 'Iris kecha soat 15:00 da Samuel Ortizni 206-sinfda o‘tirganini yozib olgan.',
+    },
+    stu_206_devon: {
+      header: 'Daftar — Devon Brooks (206-sinf · 3-parta)',
+      writtenDate: 'Gazeta kesmasi: 1994-YIL 20-OKTABR',
+      handObservation: 'Qalam yo‘nalishi: Kesma atrofidagi chapaqay qaydlar.',
+      excerpt:
+        'Muqova ichiga yopishtirilgan oktabr xabarnomasi: "Ko‘chirilgan/Yo‘qolgan: Ortiz, Samuel — 206-sinfdagi o‘rni oilaviy tekshiruvgacha bo‘sh."',
+      evidenceTitle: 'Devon saqlagan 1994-yil oktabr xabarnomasi',
+      evidenceDetail: 'Gazeta kesmasi Samuel Ortiz 1994-yil oktabrda 206-sinfdan g‘oyib bo‘lganini isbotlaydi.',
     },
   },
   interrogations: {
@@ -425,11 +626,182 @@ export const INVESTIGATION_UZ: InvestigationLocale = {
         },
       },
     },
+    stu_205_nora: {
+      intro: 'Nora seminar partasiga foto-kapsulasini ohista urib qo‘yadi.',
+      refusedReply: 'Nora sumkasini yopadi. "Ko‘r-ko‘rona odam ajratsangiz, Halening o‘zidan so‘rang."',
+      topics: {
+        personal: {
+          question: 'Oktabrdan keyin 205-sinfga biror kishi ko‘chirildimi?',
+          reply: '"Faqat Samning hujjatlari paydo bo‘ldi. Qizig‘i, papkasi ichida 206-sinfning ko‘k yorlig‘i o‘chirilgan izi bor."',
+          evidenceTitle: 'Nora qaydi: O‘chirilgan 206-yorliq',
+          evidenceDetail: 'Nora Samuel Ortiz papkasida 206-sinf yorlig‘i qirilganini ko‘rgan.',
+        },
+        lesson: {
+          question: 'Kecha 15:00 dan 16:00 gacha qayerda edingiz?',
+          reply: '"Shu yerda, 205-sinf seminarida janob Hale bilan Uzviylik matnlarini ko‘rib chiqayotgandik."',
+          evidenceTitle: 'Nora alibisi: 205-sinf seminari',
+          evidenceDetail: 'Nora 15:00–16:00 oralig‘ida 205-sinfda bo‘lgan.',
+        },
+        peers: {
+          question: 'Kecha 15:20 da 205-sinfda yoningizda kim o‘tirgan edi?',
+          reply: '"Samuel Ortiz. U 15:20 da aynan shu yerda mendan qizil ruchkamni so‘rab oldi — bir marta ham joyidan turmadi."',
+          evidenceTitle: 'Nora guvohligi: Sam 15:20 da 205-sinfda edi',
+          evidenceDetail: 'Nora Samuel Ortiz 15:00–16:00 oralig‘ida 205-sinfdan chiqmaganini tasdiqlaydi.',
+        },
+      },
+    },
+    stu_205_sam: {
+      intro: 'Samuel ikki tirsagini parta qirrasiga teng qo‘yib, bir tekis jilmayadi.',
+      refusedReply: 'Uning jilmayishi bir millimetr ham o‘zgarmaydi.',
+      topics: {
+        personal: {
+          question: 'O‘tgan oktabrda 206-sinfdan nega ketdingiz, Samuel?',
+          reply: '"Uchinchi qo‘ng‘iroq seminar o‘z vaqtida tugashini bildiradi. Favvora yonida kut."',
+          evidenceTitle: 'Sam javobi: So‘zma-so‘z yodlangan matn',
+          evidenceDetail: 'Oktabr haqida so‘ralganda, Samuel daftaridagi favvora gapini so‘zma-so‘z qaytardi.',
+        },
+        lesson: {
+          question: 'Kecha tushdan keyin 205-dami yoki 206-sinfdami edingiz?',
+          reply: '"Ikkala ro‘yxat ham tekshirilgan. Mening qatorimda hech kim yo‘qlamadan qolmagan."',
+          evidenceTitle: 'Sam javobi: Ikkala ro‘yxat toza deydi',
+          evidenceDetail: 'Samuel qaysi sinfda o‘tirganini aniq aytishdan qochdi.',
+        },
+        peers: {
+          question: 'Nora bilan kuzgi yarmarka haqida gaplashganingizni eslaysizmi?',
+          reply: '"Favvora yonida kut. Uchinchi qo‘ng‘iroq seminar o‘z vaqtida tugashini bildiradi."',
+          evidenceTitle: 'Sam javobi: Qaytadan o‘girilgan yozuv',
+          evidenceDetail: 'Samuel aynan o‘sha yodlangan iborani teskari tartibda takrorladi.',
+        },
+      },
+    },
+    stu_205_claire: {
+      intro: 'Claire stenografiya qalamini tushirib, xavotir bilan janob Halega qaraydi.',
+      refusedReply: 'Claire bo‘sh varaqni daftari ustiga yopib jim turadi.',
+      topics: {
+        personal: {
+          question: 'Samuel Ortizni qanchadan beri bilasiz?',
+          reply: '"9-sinfdan beri. Shuning uchun g‘alati — haqiqiy Sam munozarani yomon ko‘rar va doim chap bilagini silardi."',
+          evidenceTitle: 'Claire xotirasi: Avvalgi Sam boshqa edi',
+          evidenceDetail: 'Claire haqiqiy Samuel Ortiz oktabrgacha butunlay boshqacha bo‘lganini eslaydi.',
+        },
+        lesson: {
+          question: 'Janob Halening bugungi yo‘qlamasida g‘alati narsa sezdingizmi?',
+          reply: '"U faqat ovozlarni sanaydi, yuzlarga qaramaydi. Sam ikki daqiqa nafas olmay qolganda ham belgi qo‘yaverdi."',
+          evidenceTitle: 'Claire kuzatuvi: Hale tekshirmaydi',
+          evidenceDetail: 'Claire janob Hale 2-partani ataylab tekshirmasligini payqagan.',
+        },
+        peers: {
+          question: 'Sam o‘tgan haftadagi suhbatingizni esladimi?',
+          reply: '"Qaysi xonada turganimizni aytdi-yu, Noraga aytgan so‘zlarini nuqta-verguligacha aynan takrorladi."',
+          evidenceTitle: 'Claire guvohligi: Bir xil takrorlangan nutq',
+          evidenceDetail: 'Claire Samuel har xil odamlarga aynan bir xil monologni qaytarishini tasdiqlaydi.',
+        },
+      },
+    },
+    tch_205_hale: {
+      intro: 'Janob Hale yo‘qlama jildini shoshib ko‘kragiga bosadi.',
+      refusedReply: 'Janob Hale tortmasini qulflaydi. "Yo‘lakka chiqing, tekshiruvchi. Suhbat tugadi."',
+      topics: {
+        personal: {
+          question: 'Nega 205 va 206-sinf jurnallari Uzviylik kodi bilan bog‘langan?',
+          reply: '"Tuman uzluksiz davomat zanjiri binoni ushlab turishini aytgan. Juda ko‘p savol bersangiz, bo‘sh partalar ko‘payadi."',
+          evidenceTitle: 'Hale e’tirofi: Uzluksiz son buyrug‘i',
+          evidenceDetail: 'Hale yuzlarni tekshirishdan ko‘ra sonlarni to‘ldirish muhimligini tan oldi.',
+        },
+        lesson: {
+          question: '1994-yil oktabrda guruhingizdan kimdir ko‘chirilganmi?',
+          reply: '"Yo‘q. Oktabrdagi barcha ko‘chirish varaqalari xato. Noyabr ro‘yxatimga qarang."',
+          evidenceTitle: 'Hale inkori: Oktabr qog‘ozini rad etadi',
+          evidenceDetail: 'Hale oktabr xabarnomalarini oddiy xato deb inkor etmoqda.',
+        },
+        peers: {
+          question: 'Samuel Ortiz 206-sinf ko‘chirilganlar ro‘yxatida ham yo‘qmi?',
+          reply: '"Ortizni tinch qo‘ying! Ikkala fayl ham bitta yaxshi bolaga tegishli — seminarimda shubha qo‘zg‘amang."',
+          evidenceTitle: 'Hale himoyasi: Samuel Ortizni yopmoqda',
+          evidenceDetail: 'Janob Hale takroriy 205/206 hujjatlariga qaramay Samuel Ortizni qizg‘in himoya qildi.',
+        },
+      },
+    },
+    stu_206_lucas: {
+      intro: 'Lucas 206-sinfning xira chirog‘i ostida burnini ishqalaydi.',
+      refusedReply: 'Lucas imtihon varaqasiga tikilib bosh ko‘tarmaydi.',
+      topics: {
+        personal: {
+          question: 'Amakingiz Arthur Vance 204-da dars beradi — 206 haqida aytganmi?',
+          reply: '"Faqat eski gazeta kesmasidan qaytib chiqqan hech kimga ishonmaslikni tayinlagan."',
+          evidenceTitle: 'Lucas qaydi: Arthur Vance ogohlantirishi',
+          evidenceDetail: 'Arthur Vance jiyanini oktabrdan keyin qaytganlardan ehtiyot bo‘lishga chaqirgan.',
+        },
+        lesson: {
+          question: 'Kecha 15:00 da qaysi imtihonni yozayotgan edingiz?',
+          reply: '"Fuqarolik mashq testi. 2-parta ortidagi radiator taqillashidan boshqa suv quygandek jim edi."',
+          evidenceTitle: 'Lucas alibisi: 206-sinf imtihoni',
+          evidenceDetail: 'Lucas kecha 15:00 da 206-sinf imtihoni jim o‘tganini tasdiqlaydi.',
+        },
+        peers: {
+          question: 'Kecha 206-sinfning orqa qatorida yana kimdir bormidi?',
+          reply: '"Irisdan so‘rang — u orqa shkaflarga yaqin o‘tiradi va har bir yo‘lak ruxsatnomasini yozib boradi."',
+          evidenceTitle: 'Lucas ishorasi: Irisdan so‘rang',
+          evidenceDetail: 'Lucas 206-sinf orqa qatori uchun Irisning ro‘yxatiga yo‘naltiradi.',
+        },
+      },
+    },
+    stu_206_iris: {
+      intro: 'Iris po‘lat shkaflar tomonga qarab olib shivirlaydi.',
+      refusedReply: 'Iris bosh chayqaydi. "Boshqa savol kerak emas."',
+      topics: {
+        personal: {
+          question: 'Nega har imtihonda o‘tirganlar ro‘yxatini yozib borasiz?',
+          reply: '"Chunki uch hafta oldin bir parta tunda bo‘shab qoldi va ertalab uning ismini hech kim eslay olmadi."',
+          evidenceTitle: 'Iris odati: Yo‘qolgan o‘rinlarni qayd etadi',
+          evidenceDetail: 'Iris birov unutilib g‘oyib bo‘lganidan keyin har kuni o‘quvchilarni yozib boradi.',
+        },
+        lesson: {
+          question: 'Kecha 15:00 da bo‘sh partalar bormidi?',
+          reply: '"Oldinda uch kishi edik — orqada esa qo‘ng‘iroq chalinguncha to‘rtinchi kishi o‘tirardi."',
+          evidenceTitle: 'Iris kuzatuvi: 206-da to‘rtinchi kishi',
+          evidenceDetail: 'Iris kecha 15:00 qo‘ng‘irog‘igacha 206-sinfda to‘rtinchi kishini ko‘rgan.',
+        },
+        peers: {
+          question: 'Kecha 15:20 da 206-sinfda kim o‘tirganini ko‘rdingiz?',
+          reply: '"Samuel Ortiz. O‘sha yo‘l-yo‘l galstukda, shkaflar yonida qimirlamay o‘tirardi — bir marta ham ko‘z pirpiratmadi."',
+          evidenceTitle: 'Iris guvohligi: Sam 15:20 da 206-sinfda edi',
+          evidenceDetail: 'Iris kecha 15:20 da Samuel Ortiz 206-sinfda o‘tirganini aniq qayd etgan.',
+        },
+      },
+    },
+    stu_206_devon: {
+      intro: 'Devon papkasi ichidagi gazeta kesmasi ustida barmog‘ini bosib turadi.',
+      refusedReply: 'Devon matematika papkasini shartta yopadi.',
+      topics: {
+        personal: {
+          question: 'Nega papkangiz ichida oktabr gazeta kesmasini yashiryapsiz?',
+          reply: '"Chunki yo‘lak stendiga qoldirsangiz, kechasi kimdir hammasini yulib oladi."',
+          evidenceTitle: 'Devon qaydi: Kesmalar tunda yo‘qoladi',
+          evidenceDetail: 'Devon 1994-yil oktabr xabarlarini xodimlar yulib olmasligi uchun yashiradi.',
+        },
+        lesson: {
+          question: 'Kecha imtihon o‘rtasida kimdir chiqib ketdimi?',
+          reply: '"Qo‘ng‘iroq ikki marta chalinsa ham, hech kim 205 va 206 o‘rtasida besh soniyada o‘tib ololmaydi."',
+          evidenceTitle: 'Devon kuzatuvi: Ikki joyda bir vaqtda imkonsiz',
+          evidenceDetail: 'Hech bir o‘quvchi bir soatda ikkala sinfda baravar o‘tira olmaydi.',
+        },
+        peers: {
+          question: '19-oktabrdan keyin Samuel Ortizga nima bo‘lgan?',
+          reply: '"206-dagi partasi ikki hafta chang bosib yotdi. O‘tgan dushanba esa hech narsa bo‘lmagandek birdan 205-ga kirib keldi."',
+          evidenceTitle: 'Devon guvohligi: Dushanbagacha parta bo‘sh edi',
+          evidenceDetail: 'Devon Ortizning 206-o‘rni ikki hafta bo‘sh turib, keyin 205-da paydo bo‘lganini aytdi.',
+        },
+      },
+    },
   },
   dslrEvidence: {
     oliverTitle: 'DSLR buzilishi: Oliver ortidagi ikkinchi soya',
     oliverDetail:
       'Kadrda 1-partadagi Oliver Hayes ortiga egilib turgan g‘ayritabiiy baland ozg‘in soya muhrlangan.',
+    samTitle: 'DSLR buzilishi: Samuel Ortiz ortidagi ikkilangan soya',
+    samDetail:
+      'Kadrda 205-sinf 2-partasidagi Samuel Ortiz ortida turgan oqish baland soya muhrlangan.',
     genericTitle: (name) => `DSLR kadri: ${name}`,
     genericDetail: (name) => `${name}ning suratida ortiqcha soya buzilishi ko‘rinmadi.`,
   },
@@ -440,5 +812,32 @@ export const INVESTIGATION_UZ: InvestigationLocale = {
       'ZIDDIYAT (Oliver Hayes): Oliver 13-noyabr darsida bo‘lganini aytdi — bu arxiv va janob Vance imzolagan yo‘qlamaga zid.',
     oliver_handedness_vs_archive:
       'ZIDDIYAT (Oliver Hayes): Jonli kuzatuv va daftar Oliver O‘NG QO‘LDA yozayotganini ko‘rsatmoqda — tibbiy karta va Evelyn esa u chapaqay ekanini tasdiqlaydi.',
+    oliver_dslr_vs_archive:
+      'ZIDDIYAT (Oliver Hayes): DSLR kadri 1-parta ortida ikkinchi soyani ko‘rsatmoqda — garchi Oliver 13-noyabrda darsda yo‘q bo‘lgan bo‘lsa ham.',
+    oliver_nickname_vs_personal:
+      'ZIDDIYAT (Oliver Hayes): Maya daftarida Oliver "Olly" laqabini tanimagani yozilgan — bu esa uning oilasi haqidagi yodlangan javobiga zid.',
+    sam_duplicate_enrollment:
+      'ZIDDIYAT (Samuel Ortiz): AB-205-02 hujjati Samni uzluksiz o‘qigan deydi — bu 1994-yil oktabr 206-sinf ko‘chish/takroriy hujjatiga zid.',
+    sam_simultaneous_alibi:
+      'ZIDDIYAT (Samuel Ortiz): Nora kecha 15:20 da Samni 205-sinfda ko‘rgan, Iris esa ayni 15:20 da uni 206-sinfda qayd etgan.',
+    sam_verbatim_memory_loop:
+      'ZIDDIYAT (Samuel Ortiz): Claire va Sam daftari har xil sanalarda so‘zma-so‘z takrorlangan yodlama nutqni fosh qiladi.',
+    hale_coverup_vs_records:
+      'ZIDDIYAT (Martin Hale): Janob Hale 1994-yil oktabr ko‘chish xabari va DSLR suratiga qaramay Samning qo‘sh faylini himoya qilmoqda.',
+  },
+  alteredWitness: {
+    title: (name) => `O‘zgargan ko‘rsatma: ${name} qaydni tahrirladi`,
+    detail: (name, targetName) =>
+      `${targetName} kutilmaganda karantinga olingach, ${name} sinfni himoya qilish uchun kechagi o‘rinlar haqidagi ko‘rsatmasini o‘zgartirdi.`,
+  },
+  profilerObservations: {
+    corrupt_dslr:
+      'Kuzatuv qaydi: Siz ko‘proq DSLR kamerasiga tayandingiz. Obyektiv ortidagi narsa buni payqadi — keyingi darslarda surat buzilishlari kuchayadi.',
+    tamper_archive:
+      'Kuzatuv qaydi: Siz arxiv hujjatlariga ko‘proq ishondingiz. Maktab ichidagi kimdir raqamli yozuvlar sanasini orqaga qaytara boshladi.',
+    impersonate_witness:
+      'Kuzatuv qaydi: Siz asosan yuzma-yuz so‘roqqa tayandingiz. O‘quvchilarga taqlid qilayotgan kuch endi sizning ohangingizni mashq qilmoqda.',
+    rewrite_notebook:
+      'Kuzatuv qaydi: Siz avval o‘quvchilar husnixatini tekshirdingiz. Ertaga daftar hoshiyalari siz o‘qimasdan oldin o‘zini-o‘zi qayta yozadi.',
   },
 };

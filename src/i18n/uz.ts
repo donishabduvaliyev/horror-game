@@ -20,6 +20,7 @@ export const UZ_TRANSLATIONS: TranslationBundle = {
     controls: {
       move: ['WASD', 'Yurish'],
       slow: ['SHIFT', 'Sekin qadam'],
+      crouch: ['CTRL / X', 'Cho‘kkalash / Yashirinish'],
       look: ['SICHQONCHA', 'Qarash'],
       interact: ['E', 'Ta’sir / Ochish'],
       light: ['F', 'Fonar'],
@@ -71,6 +72,11 @@ export const UZ_TRANSLATIONS: TranslationBundle = {
     photoAnomalyToast:
       'Surat saqlandi. Galereyada [Tab] 204-sinf suratini ko‘ring — o‘qituvchi stoli yonida nimadir turgan edi.',
     photoSavedToast: 'Surat dala planšetiga saqlandi [Tab].',
+    stealthCrouch: 'CHO‘KKALASH',
+    stealthHidden: 'YASHIRIN',
+    stealthQuiet: 'SOKIN',
+    stealthExposed: 'OCHIQ',
+    evidenceTamperedToast: 'Qaydlaringizda nimadir o‘zgardi — avvalgi yozuv boshqacha ko‘rinmoqda.',
   },
   gallery: {
     header: 'DALA PLANSHETI — HALCYON BUZISH TEKSHIRUVI',

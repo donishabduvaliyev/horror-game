@@ -71,6 +71,7 @@ export async function buildExpandedSchoolRoom(
   addFluorescentPool: FluorescentPoolFn,
   fromDoorId: string | null = null,
   lang: Language = 'en',
+  activePeriod = 1,
 ): Promise<RoomBuildResult> {
   const t = getTranslations(lang);
   const root = new THREE.Group();
@@ -128,6 +129,101 @@ export async function buildExpandedSchoolRoom(
     clue205.userData.ownedByRoom = true;
     root.add(clue205);
 
+    // Physical CRT Archive Terminal (Front-Left Corner)
+    const crtTable205 = new THREE.Mesh(
+      new THREE.BoxGeometry(0.95, 0.76, 0.7),
+      new THREE.MeshStandardMaterial({ color: 0x4b3a2b, roughness: 0.78 }),
+    );
+    crtTable205.position.set(-3.45, 0.38, -2.95);
+    crtTable205.castShadow = true;
+    crtTable205.receiveShadow = true;
+    crtTable205.userData.ownedByRoom = true;
+    root.add(crtTable205);
+    colliders.push({ minX: -3.95, maxX: -2.95, minZ: -3.32, maxZ: -2.58 });
+    const crt205 = await factory.placeProp(root, 'archive_terminal', [-3.45, 0.76, -2.95], Math.PI + 0.25);
+    const crtGlow205 = new THREE.PointLight(0x4be37d, 0.7, 2.6, 1.5);
+    crtGlow205.position.set(-3.32, 1.15, -2.55);
+    root.add(crtGlow205);
+    lights.push(crtGlow205);
+    interactables.push({
+      id: 'room205_archive_terminal',
+      prompt: t.investigation.prompts.inspectArchiveTerminal,
+      object: crt205,
+      kind: 'archive_terminal',
+    });
+
+    const npcPlacements205: Array<{ npcId: string; position: [number, number, number]; rotY: number }> = [];
+    const dslrSubjects205: Array<{ npcId: string; center: THREE.Vector3; anomalyObj?: THREE.Object3D }> = [];
+
+    if (activePeriod === 2) {
+      const nbMat = new THREE.MeshStandardMaterial({ color: 0xd9cfb4, roughness: 0.85 });
+      const nbCoverMat = new THREE.MeshStandardMaterial({ color: 0x3b2a26, roughness: 0.8 });
+
+      const samShadowGroup = new THREE.Group();
+      const shadowMat = new THREE.MeshStandardMaterial({
+        color: 0x101114,
+        roughness: 0.9,
+        transparent: true,
+        opacity: 0.88,
+      });
+      const shadowTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.45, 10), shadowMat);
+      shadowTorso.position.y = 1.02;
+      const shadowHead = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), shadowMat);
+      shadowHead.position.y = 1.94;
+      shadowHead.scale.set(0.9, 1.25, 0.9);
+      samShadowGroup.add(shadowTorso, shadowHead);
+      samShadowGroup.position.set(0.0, 0, 3.28);
+      samShadowGroup.visible = false;
+      samShadowGroup.userData.ownedByRoom = true;
+      root.add(samShadowGroup);
+
+      const p2Room205Seats: ReadonlyArray<{
+        npcId: string;
+        name: string;
+        deskPos: readonly [number, number];
+        npcPos: [number, number, number];
+      }> = [
+        { npcId: 'stu_205_nora', name: 'Nora Lind', deskPos: [-1.2, 2.35], npcPos: [-1.2, 0, 2.77] },
+        { npcId: 'stu_205_sam', name: 'Samuel Ortiz', deskPos: [0.0, 2.35], npcPos: [0.0, 0, 2.77] },
+        { npcId: 'stu_205_claire', name: 'Claire Sato', deskPos: [1.2, 2.35], npcPos: [1.2, 0, 2.77] },
+      ];
+
+      for (const s of p2Room205Seats) {
+        const nbGroup = new THREE.Group();
+        const page = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.018, 0.3), nbMat);
+        const spine = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.022, 0.305), nbCoverMat);
+        spine.position.x = -0.11;
+        page.userData.ownedByRoom = true;
+        spine.userData.ownedByRoom = true;
+        nbGroup.add(page, spine);
+        nbGroup.position.set(s.deskPos[0] + 0.04, 0.752, s.deskPos[1] + 0.02);
+        nbGroup.rotation.y = s.npcId === 'stu_205_sam' ? 0.06 : -0.05;
+        root.add(nbGroup);
+        interactables.push({
+          id: `notebook_${s.npcId}`,
+          npcId: s.npcId,
+          prompt: t.investigation.prompts.inspectNotebook(s.name),
+          object: nbGroup,
+          kind: 'notebook',
+        });
+        npcPlacements205.push({ npcId: s.npcId, position: s.npcPos, rotY: 0 });
+        dslrSubjects205.push({
+          npcId: s.npcId,
+          center: new THREE.Vector3(s.npcPos[0], 1.12, s.npcPos[2]),
+          ...(s.npcId === 'stu_205_sam' ? { anomalyObj: samShadowGroup } : {}),
+        });
+      }
+      npcPlacements205.push({
+        npcId: 'tch_205_hale',
+        position: [1.55, 0, -2.95],
+        rotY: Math.PI,
+      });
+      dslrSubjects205.push({
+        npcId: 'tch_205_hale',
+        center: new THREE.Vector3(1.55, 1.45, -2.95),
+      });
+    }
+
     const exitDoor = await placeFramedDoor(factory, root, [4.18, 0, 2.5], -Math.PI / 2);
     interactables.push({
       id: 'exit_205',
@@ -144,6 +240,12 @@ export async function buildExpandedSchoolRoom(
       spawn: new THREE.Vector3(3.15, 1.65, 2.5),
       spawnYaw: 0.62,
       lights,
+      crtCameraTarget: {
+        position: new THREE.Vector3(-3.35, 1.24, -2.02),
+        lookAt: new THREE.Vector3(-3.45, 1.12, -2.95),
+      },
+      npcPlacements: npcPlacements205,
+      dslrSubjects: dslrSubjects205,
       occlusionSwap: {
         zoneCenter: new THREE.Vector3(0, 0.8, 0.6),
         chairs: studentChairs,
@@ -229,6 +331,49 @@ export async function buildExpandedSchoolRoom(
     clue206.userData.ownedByRoom = true;
     root.add(clue206);
 
+    const npcPlacements206: Array<{ npcId: string; position: [number, number, number]; rotY: number }> = [];
+    const dslrSubjects206: Array<{ npcId: string; center: THREE.Vector3 }> = [];
+
+    if (activePeriod === 2) {
+      const nbMat = new THREE.MeshStandardMaterial({ color: 0xd9cfb4, roughness: 0.85 });
+      const nbCoverMat = new THREE.MeshStandardMaterial({ color: 0x3b2a26, roughness: 0.8 });
+      const p2Room206Seats: ReadonlyArray<{
+        npcId: string;
+        name: string;
+        deskPos: readonly [number, number];
+        npcPos: [number, number, number];
+      }> = [
+        { npcId: 'stu_206_lucas', name: 'Lucas Vance', deskPos: [-1.6, -1.55], npcPos: [-1.6, 0, -1.13] },
+        { npcId: 'stu_206_iris', name: 'Iris Kowalski', deskPos: [1.8, -1.55], npcPos: [1.8, 0, -1.13] },
+        { npcId: 'stu_206_devon', name: 'Devon Brooks', deskPos: [-1.6, -0.13], npcPos: [-1.6, 0, 0.29] },
+      ];
+
+      for (const s of p2Room206Seats) {
+        const nbGroup = new THREE.Group();
+        const page = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.018, 0.3), nbMat);
+        const spine = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.022, 0.305), nbCoverMat);
+        spine.position.x = -0.11;
+        page.userData.ownedByRoom = true;
+        spine.userData.ownedByRoom = true;
+        nbGroup.add(page, spine);
+        nbGroup.position.set(s.deskPos[0] + 0.04, 0.752, s.deskPos[1] + 0.02);
+        nbGroup.rotation.y = -0.06;
+        root.add(nbGroup);
+        interactables.push({
+          id: `notebook_${s.npcId}`,
+          npcId: s.npcId,
+          prompt: t.investigation.prompts.inspectNotebook(s.name),
+          object: nbGroup,
+          kind: 'notebook',
+        });
+        npcPlacements206.push({ npcId: s.npcId, position: s.npcPos, rotY: 0 });
+        dslrSubjects206.push({
+          npcId: s.npcId,
+          center: new THREE.Vector3(s.npcPos[0], 1.12, s.npcPos[2]),
+        });
+      }
+    }
+
     const exitDoor = await placeFramedDoor(factory, root, [-4.08, 0, 2.5], Math.PI / 2);
     interactables.push({
       id: 'exit_206',
@@ -245,6 +390,8 @@ export async function buildExpandedSchoolRoom(
       spawn: new THREE.Vector3(-3.05, 1.65, 2.5),
       spawnYaw: -0.60,
       lights,
+      npcPlacements: npcPlacements206,
+      dslrSubjects: dslrSubjects206,
       occlusionSwap: {
         zoneCenter: new THREE.Vector3(0.1, 0.8, 0.5),
         chairs: studentChairs,

@@ -49,10 +49,34 @@ export interface InvestigationLocale {
     readonly debriefAccuracyWrong: string;
     readonly debriefStatsEvidence: string;
     readonly debriefStatsContradictions: string;
+    readonly debriefStatsDeductions: string;
     readonly debriefStatsCaught: string;
     readonly debriefReplayBtn: string;
     readonly debriefExploreBtn: string;
+    readonly debriefTitleForPeriod: (period: number) => string;
+    readonly debriefAdvanceBtn: (nextPeriod: number) => string;
+    readonly debriefAccuracyCorrectP2: string;
+    readonly debriefAccuracyWrongP2: string;
+    readonly caseboardTitleForPeriod: (period: number) => string;
+    readonly archiveTamperedTag: string;
     readonly unauthorizedPhotoCaption: string;
+    readonly confirmedDeductionsHeader: string;
+    readonly noLinkedDeductionsYet: string;
+    readonly linkInstructions: string;
+    readonly linkSelectSecond: (title: string) => string;
+    readonly linkCancelBtn: string;
+    readonly linkConfirmedBadge: string;
+    readonly linkedTag: string;
+    readonly linksShortLabel: string;
+    readonly caseStrengthThin: string;
+    readonly caseStrengthDeveloping: string;
+    readonly caseStrengthCompelling: string;
+    readonly consequenceHeader: string;
+    readonly consequenceContained: string;
+    readonly consequenceAlienated: (names: string) => string;
+    readonly consequenceWitnessAltered: (name: string) => string;
+    readonly consequenceUncontained: string;
+    readonly profilerHeader: string;
   };
   readonly toasts: {
     readonly evidenceLogged: (title: string) => string;
@@ -61,6 +85,13 @@ export interface InvestigationLocale {
     readonly escapeAlert: string;
     readonly blackoutReset: string;
     readonly dslrSubjectLogged: (name: string, anomalous: boolean) => string;
+    readonly deductionConfirmed: (summary: string) => string;
+    readonly deductionAlreadyLinked: string;
+    readonly deductionCorroborated: (subjectName: string) => string;
+    readonly deductionNoLink: string;
+    readonly consequenceWitnessShift: (name: string) => string;
+    readonly period2Start: string;
+    readonly quarantineCorrectP2: (name: string) => string;
   };
   readonly archiveRecords: Readonly<
     Record<
@@ -124,10 +155,19 @@ export interface InvestigationLocale {
   readonly dslrEvidence: {
     readonly oliverTitle: string;
     readonly oliverDetail: string;
+    readonly samTitle: string;
+    readonly samDetail: string;
     readonly genericTitle: (name: string) => string;
     readonly genericDetail: (name: string) => string;
   };
   readonly contradictions: Readonly<Record<string, string>>;
+  readonly alteredWitness: {
+    readonly title: (name: string) => string;
+    readonly detail: (name: string, targetName: string) => string;
+  };
+  readonly profilerObservations: Readonly<
+    Record<'corrupt_dslr' | 'tamper_archive' | 'impersonate_witness' | 'rewrite_notebook', string>
+  >;
 }
 
 export const INVESTIGATION_EN: InvestigationLocale = {
@@ -179,10 +219,46 @@ export const INVESTIGATION_EN: InvestigationLocale = {
     debriefAccuracyWrong: 'VERDICT COMPROMISED: An innocent occupant was removed while the mimic watched.',
     debriefStatsEvidence: 'Evidence Recorded',
     debriefStatsContradictions: 'Contradictions Found',
+    debriefStatsDeductions: 'Linked Deductions',
     debriefStatsCaught: 'Blackout Resets',
     debriefReplayBtn: 'Replay Period 1',
     debriefExploreBtn: 'Continue School Shift',
+    debriefTitleForPeriod: (period) =>
+      period === 2
+        ? 'PERIOD 2 COMPLETE — NOBODY REMEMBERS'
+        : 'PERIOD 1 COMPLETE — SOMETHING IS WRONG',
+    debriefAdvanceBtn: (nextPeriod) =>
+      `Advance to Period ${nextPeriod}: Nobody Remembers`,
+    debriefAccuracyCorrectP2:
+      'VERDICT CONFIRMED: Room 205 Seat 2 held the duplicated anomaly across both rosters.',
+    debriefAccuracyWrongP2:
+      'VERDICT COMPROMISED: You isolated an enrolled witness while Samuel Ortiz walked out smiling.',
+    caseboardTitleForPeriod: (period) =>
+      period === 2
+        ? 'HALCYON CASEBOARD — PERIOD 2 (ROOMS 205 & 206)'
+        : 'HALCYON CASEBOARD — PERIOD 1 (ROOM 204)',
+    archiveTamperedTag: '[RECORD ALTERED?]',
     unauthorizedPhotoCaption: 'Unauthorized Frame — Timestamp 1994-11-14 (You never pressed the shutter)',
+    confirmedDeductionsHeader: 'CONFIRMED DEDUCTIONS',
+    noLinkedDeductionsYet: 'No linked deductions yet. Select any two contradicting clues below to establish formal proof.',
+    linkInstructions: 'CROSS-EXAMINATION: Click one evidence slip below, then click a second slip to link a contradiction.',
+    linkSelectSecond: (title) => `PINNED CLUE: "${title}" — click a second clue to test for a contradiction.`,
+    linkCancelBtn: 'Cancel Pin',
+    linkConfirmedBadge: 'CONFIRMED',
+    linkedTag: 'LINKED PROOF',
+    linksShortLabel: 'Links',
+    caseStrengthThin: 'Case: Thin',
+    caseStrengthDeveloping: 'Case: Developing',
+    caseStrengthCompelling: 'Case: Compelling',
+    consequenceHeader: 'CONSEQUENCE FALLOUT',
+    consequenceContained:
+      'Seat 1 went cold and silent. Survivors relax slightly—yet nobody can recall why Oliver’s desk still holds a warm pencil.',
+    consequenceAlienated: (names) => `Witnesses Refusing Cooperation: ${names}.`,
+    consequenceWitnessAltered: (name) =>
+      `${name} quietly altered their earlier statement in the log after the wrong removal.`,
+    consequenceUncontained:
+      'Uncontained Mimicry: An unseen presence slipped across the roster during the panic.',
+    profilerHeader: 'HALCYON / BEHAVIORAL OBSERVATION',
   },
   toasts: {
     evidenceLogged: (title) => `Logged to Caseboard: ${title}`,
@@ -196,6 +272,16 @@ export const INVESTIGATION_EN: InvestigationLocale = {
       anomalous
         ? `DSLR Anomaly Logged: Extra silhouette captured behind ${name}!`
         : `DSLR Identity Shot Logged: ${name}`,
+    deductionConfirmed: (summary) => `Contradiction Linked: ${summary}`,
+    deductionAlreadyLinked: 'That contradiction is already pinned to your Caseboard.',
+    deductionCorroborated: (subjectName) =>
+      `Same subject (${subjectName}), but these two notes align rather than contradict each other.`,
+    deductionNoLink: 'No verified conflict between those two records.',
+    consequenceWitnessShift: (name) => `${name} revised their testimony in the register after the fallout.`,
+    period2Start:
+      'PERIOD 2: NOBODY REMEMBERS — Inspect Classrooms 205 & 206 for duplicated records and conflicting alibis.',
+    quarantineCorrectP2: (name) =>
+      `${name} dissolved into static behind the chalk rail. Mr. Hale whispers: "Wait… Ortiz transferred out in October…"`,
   },
   archiveRecords: {
     stu_204_oliver: {
@@ -296,6 +382,103 @@ export const INVESTIGATION_EN: InvestigationLocale = {
       evidenceDetail:
         'A 1994 Continuity Cohort #21 entry bears Daniel Mercer’s own name—stamped "DO NOT DISMISS".',
     },
+    stu_205_nora: {
+      code: 'AB-205-01',
+      name: 'Nora Lind',
+      homeroom: 'Room 205 — Seat 1',
+      status: 'ENROLLED — ACTIVE',
+      familyNote: 'Mother: Helen Lind (District Librarian).',
+      historyNote: 'Varsity yearbook photographer; rarely misses observation seminar.',
+      attendanceNote: 'Present Nov 13 & Nov 14 in Room 205.',
+      handednessNote: 'Recorded Dominant Hand: RIGHT-HANDED',
+      evidenceTitle: 'Archive AB-205-01: Nora Lind Dossier',
+      evidenceDetail: 'Confirmed active student in Room 205. Clean 1994 enrollment.',
+    },
+    stu_205_sam: {
+      code: 'AB-205-02',
+      name: 'Samuel Ortiz',
+      homeroom: 'Room 205 — Seat 2',
+      status: 'ENROLLED — ACTIVE (SEMINAR)',
+      familyNote: 'Uncle: Ray Ortiz (County Clerk).',
+      historyNote: 'Signed onto Room 205 Civics seminar on Nov 12, 1994.',
+      attendanceNote: 'Marked PRESENT 15:00–16:15 in Room 205 yesterday.',
+      handednessNote: 'Recorded Dominant Hand: RIGHT-HANDED',
+      evidenceTitle: 'Archive AB-205-02: Samuel Ortiz (Room 205)',
+      evidenceDetail: 'Active enrollment sheet places Samuel Ortiz in Room 205 from 15:00–16:15.',
+    },
+    dup_206_sam: {
+      code: 'DUP-206-02',
+      name: 'Samuel Ortiz [DUPLICATE ENTRY]',
+      homeroom: 'Room 206 — TRANSFERRED / DECEASED LOG',
+      status: 'FLAGGED DUPLICATE · OCT 1994 TRANSFER',
+      familyNote: 'Emergency line disconnected Oct 19, 1994.',
+      historyNote: 'Original Room 206 cohort closed Oct 1994—yet re-enrolled under identical ID suffix Nov 12.',
+      attendanceNote: 'CONFLICT: Room 206 ledger also lists Ortiz S. seated during yesterday’s 15:00 exam.',
+      handednessNote: 'Clerk stamp: VERIFY WHICH FILE IS REAL.',
+      evidenceTitle: 'Duplicate Record DUP-206-02: Samuel Ortiz',
+      evidenceDetail:
+        'Contradictory 1994 file shows Samuel Ortiz officially transferred out of Room 206 in Oct 1994, yet still marked present in 206.',
+    },
+    stu_205_claire: {
+      code: 'AB-205-03',
+      name: 'Claire Sato',
+      homeroom: 'Room 205 — Seat 3',
+      status: 'ENROLLED — ACTIVE',
+      familyNote: 'Father: Kenji Sato (Municipal Architect).',
+      historyNote: 'Keeps meticulous shorthand journals of school announcements.',
+      attendanceNote: 'Present Nov 13 in Room 205.',
+      handednessNote: 'Recorded Dominant Hand: LEFT-HANDED',
+      evidenceTitle: 'Archive AB-205-03: Claire Sato Dossier',
+      evidenceDetail: 'Left-handed student in Room 205; reliable witness with dated shorthand logs.',
+    },
+    tch_205_hale: {
+      code: 'FAC-205-01',
+      name: 'Martin Hale',
+      homeroom: 'Faculty — Room 205 Seminar Lead',
+      status: 'TENURED STAFF',
+      familyNote: 'Next of kin: Margaret Hale.',
+      historyNote: 'Assigned extra continuity monitoring over Ortiz & Lind in Oct 1994.',
+      attendanceNote: 'Signed both Room 205 seminar sheets this week without flagging duplicates.',
+      handednessNote: 'Dominant Hand: RIGHT-HANDED',
+      evidenceTitle: 'Archive FAC-205-01: Martin Hale',
+      evidenceDetail: 'Room 205 instructor; Quietly approved duplicate enrollment sheets without reporting.',
+    },
+    stu_206_lucas: {
+      code: 'AB-206-01',
+      name: 'Lucas Vance',
+      homeroom: 'Room 206 — Seat 1',
+      status: 'ENROLLED — EXAM COHORT',
+      familyNote: 'Uncle: Arthur Vance (Faculty Room 204).',
+      historyNote: 'Transferred to Exam Section 206 after requesting quieter lighting.',
+      attendanceNote: 'Present Nov 13 in Room 206.',
+      handednessNote: 'Recorded Dominant Hand: RIGHT-HANDED',
+      evidenceTitle: 'Archive AB-206-01: Lucas Vance Dossier',
+      evidenceDetail: 'Nephew of Arthur Vance. Cleanly enrolled in Room 206.',
+    },
+    stu_206_iris: {
+      code: 'AB-206-02',
+      name: 'Iris Kowalski',
+      homeroom: 'Room 206 — Seat 2',
+      status: 'ENROLLED — EXAM COHORT',
+      familyNote: 'Mother: Mara Kowalski.',
+      historyNote: 'Sits beside exam aisle; strong recall for exam seating arrangements.',
+      attendanceNote: 'Present Nov 13 in Room 206.',
+      handednessNote: 'Recorded Dominant Hand: RIGHT-HANDED',
+      evidenceTitle: 'Archive AB-206-02: Iris Kowalski Dossier',
+      evidenceDetail: 'Verified Room 206 exam student; clean record.',
+    },
+    stu_206_devon: {
+      code: 'AB-206-03',
+      name: 'Devon Brooks',
+      homeroom: 'Room 206 — Seat 3',
+      status: 'ENROLLED — EXAM COHORT',
+      familyNote: 'Mother: Paula Brooks.',
+      historyNote: 'Preserves old school newspaper clippings inside math binders.',
+      attendanceNote: 'Present Nov 13 in Room 206.',
+      handednessNote: 'Recorded Dominant Hand: LEFT-HANDED',
+      evidenceTitle: 'Archive AB-206-03: Devon Brooks Dossier',
+      evidenceDetail: 'Left-handed student in Room 206; collects dated 1994 bulletins.',
+    },
   },
   notebooks: {
     stu_204_oliver: {
@@ -353,6 +536,62 @@ export const INVESTIGATION_EN: InvestigationLocale = {
       evidenceTitle: 'Hannah’s Charcoal Sketch',
       evidenceDetail:
         'Hannah drew a tall faceless teacher-like figure in an open coat beside the chalkboard.',
+    },
+    stu_205_nora: {
+      header: 'Notebook — Nora Lind (Room 205 · Seat 1)',
+      writtenDate: 'Header Date: November 14, 1994',
+      handObservation: 'Pen Angle: Steady right-handed cursive.',
+      excerpt:
+        'Margin note beside seminar outline: "Sam borrowed my red pen at 15:20 right here in 205—why does Iris swear he was taking the 206 quiz then?"',
+      evidenceTitle: 'Nora’s Notebook: Room 205 Time Log',
+      evidenceDetail: 'Nora documented lending Sam a pen in Room 205 at 15:20 yesterday.',
+    },
+    stu_205_sam: {
+      header: 'Notebook — Samuel Ortiz (Room 205 · Seat 2)',
+      writtenDate: 'Header Date: OCTOBER 19 / NOVEMBER 14, 1994',
+      handObservation: 'Pen Angle: Mechanical copycat spacing—every page repeats word-for-word.',
+      excerpt:
+        '"The third bell means seminar is dismissed on time. Wait outside the fountain." Written identically word-for-word across four separate dates.',
+      evidenceTitle: 'Sam’s Notebook: Verbatim Scripted Phrase',
+      evidenceDetail:
+        'Every entry repeats the exact sentence word-for-word with two conflicting dates.',
+    },
+    stu_205_claire: {
+      header: 'Notebook — Claire Sato (Room 205 · Seat 3)',
+      writtenDate: 'Header Date: November 14, 1994',
+      handObservation: 'Pen Angle: Crisp left-handed shorthand.',
+      excerpt:
+        'Shorthand log: "Every time I ask Sam about the October bus breakdown, he answers with the exact same sixteen words."',
+      evidenceTitle: 'Claire’s Shorthand Observation',
+      evidenceDetail: 'Claire logged Sam repeating an identical memorized reply whenever pressed.',
+    },
+    stu_206_lucas: {
+      header: 'Notebook — Lucas Vance (Room 206 · Seat 1)',
+      writtenDate: 'Header Date: November 14, 1994',
+      handObservation: 'Pen Angle: Tight right-handed notes.',
+      excerpt:
+        'Exam prep sheet plus an aside: "Uncle Arthur warned me not to sign any 206 sheet dated Nov 14."',
+      evidenceTitle: 'Lucas’s Exam Sheet',
+      evidenceDetail: 'Routine Room 206 exam work; notes Mr. Vance distrusts Nov 14 sheets.',
+    },
+    stu_206_iris: {
+      header: 'Notebook — Iris Kowalski (Room 206 · Seat 2)',
+      writtenDate: 'Header Date: November 14, 1994',
+      handObservation: 'Pen Angle: Neat right-handed bullet list.',
+      excerpt:
+        'Bottom corner checklist: "Seats filled during 15:00 bell: 1. Lucas, 2. Me, 3. Devon, Back row: Sam Ortiz (kept staring at the radiator)."',
+      evidenceTitle: 'Iris’s Room 206 Seating List',
+      evidenceDetail: 'Iris recorded Samuel Ortiz sitting in Room 206 during the 15:00 hour.',
+    },
+    stu_206_devon: {
+      header: 'Notebook — Devon Brooks (Room 206 · Seat 3)',
+      writtenDate: 'Newspaper Clipping Pasted: OCTOBER 20, 1994',
+      handObservation: 'Pen Angle: Left-handed annotations around clipped photo.',
+      excerpt:
+        'Folded October 1994 transfer bulletin pasted inside front cover: "Missing/Transferred: Ortiz, Samuel — Seat cleared pending family inquiry."',
+      evidenceTitle: 'Devon’s Pasted Oct 1994 Transfer Notice',
+      evidenceDetail:
+        'Newspaper clipping proves Samuel Ortiz vanished from Room 206 in October 1994.',
     },
   },
   interrogations: {
@@ -552,11 +791,182 @@ export const INVESTIGATION_EN: InvestigationLocale = {
         },
       },
     },
+    stu_205_nora: {
+      intro: 'Nora taps her film canister against the seminar desk, unsettled.',
+      refusedReply: 'Nora zips her camera bag shut. "Ask Hale who cleared Seat 1 if you’re pulling people out blind."',
+      topics: {
+        personal: {
+          question: 'Did anyone transfer into Room 205 after October?',
+          reply: '"Only Sam’s paperwork reappeared. Funny thing—his binder still has Room 206’s blue label scratched out inside."',
+          evidenceTitle: 'Nora Remark: Scratched 206 Label',
+          evidenceDetail: 'Nora saw a scratched-out Room 206 label inside Samuel Ortiz’s binder.',
+        },
+        lesson: {
+          question: 'Where were you between 15:00 and 16:00 yesterday?',
+          reply: '"Right here in Seminar 205 reviewing Continuity transcripts with Mr. Hale."',
+          evidenceTitle: 'Nora Alibi: Room 205 Seminar',
+          evidenceDetail: 'Nora spent 15:00–16:00 in Classroom 205.',
+        },
+        peers: {
+          question: 'Who sat next to you in Room 205 yesterday at 15:20?',
+          reply: '"Samuel Ortiz. He borrowed my red ballpoint right here in Room 205 at 15:20—didn’t leave his chair once."',
+          evidenceTitle: 'Nora Testimony: Sam Was in Room 205 at 15:20',
+          evidenceDetail: 'Nora insists Samuel Ortiz never left Room 205 during the 15:00–16:00 hour.',
+        },
+      },
+    },
+    stu_205_sam: {
+      intro: 'Samuel smiles evenly, resting both forearms parallel along the seminar edge.',
+      refusedReply: 'His smile does not shift by a millimeter.',
+      topics: {
+        personal: {
+          question: 'Why did you leave Classroom 206 last October, Samuel?',
+          reply: '"The third bell means seminar is dismissed on time. Wait outside the fountain."',
+          evidenceTitle: 'Sam Reply: Word-for-Word Script',
+          evidenceDetail: 'When asked about October, Samuel recited the exact sixteen-word fountain line from his notebook.',
+        },
+        lesson: {
+          question: 'Did you sit in Room 205 or Room 206 yesterday afternoon?',
+          reply: '"Both rosters were checked. Nobody missed a roll call on my row."',
+          evidenceTitle: 'Sam Reply: Claims Both Rosters Clear',
+          evidenceDetail: 'Samuel evaded confirming which classroom he actually attended.',
+        },
+        peers: {
+          question: 'Do you remember talking with Nora about the autumn fair?',
+          reply: '"Wait outside the fountain. The third bell means seminar is dismissed on time."',
+          evidenceTitle: 'Sam Reply: Reordered Script Line',
+          evidenceDetail: 'Samuel repeated the same memorized phrase again in reverse order.',
+        },
+      },
+    },
+    stu_205_claire: {
+      intro: 'Claire lowers her shorthand pencil and glances nervously toward Mr. Hale.',
+      refusedReply: 'Claire turns a blank page over her notes and stays silent.',
+      topics: {
+        personal: {
+          question: 'How long have you known Samuel Ortiz?',
+          reply: '"Since ninth grade. Which is why it bothers me—the real Sam hated civics debates and always rubbed his left wrist."',
+          evidenceTitle: 'Claire Memory: Real Sam Was Different',
+          evidenceDetail: 'Claire recalls the real Samuel Ortiz behaved very differently before October.',
+        },
+        lesson: {
+          question: 'Notice anything strange about Mr. Hale’s seminar roll today?',
+          reply: '"He only counts voices, never faces. When Sam didn’t breathe for two minutes, Hale still checked him present."',
+          evidenceTitle: 'Claire Observation: Hale Avoids Checking',
+          evidenceDetail: 'Claire noted Mr. Hale intentionally avoids scrutinizing Seat 2.',
+        },
+        peers: {
+          question: 'Did Sam remember your conversation from last week?',
+          reply: '"He remembered the room we stood in—then recited the exact same words he told Nora, down to every comma."',
+          evidenceTitle: 'Claire Testimony: Identical Scripted Dialogue',
+          evidenceDetail: 'Claire confirms Samuel repeated the exact verbatim monologue word-for-word.',
+        },
+      },
+    },
+    tch_205_hale: {
+      intro: 'Mr. Hale folds his attendance folder quickly against his chest.',
+      refusedReply: 'Mr. Hale locks his drawer. "Take your clipboard to the hallway, inspector. We are done talking."',
+      topics: {
+        personal: {
+          question: 'Why are Room 205 and 206 ledgers cross-linked under Continuity codes?',
+          reply: '"District told us keeping an unbroken attendance chain keeps the school standing. Ask too many questions and seats open up."',
+          evidenceTitle: 'Hale Admission: Unbroken Chain Order',
+          evidenceDetail: 'Mr. Hale admits maintaining continuous headcounts matters more to staff than verifying faces.',
+        },
+        lesson: {
+          question: 'Was anyone transferred out of your cohort in October 1994?',
+          reply: '"No. Every transfer slip from October was clerical error. Check my November sheet instead."',
+          evidenceTitle: 'Hale Denial: Dismisses Oct Transfers',
+          evidenceDetail: 'Hale insists October transfer notices were simple clerical errors.',
+        },
+        peers: {
+          question: 'Isn’t Samuel Ortiz listed on Room 206’s transferred file too?',
+          reply: '"Leave Ortiz alone! Both files belong to the same good boy—don’t start pulling threads in my seminar."',
+          evidenceTitle: 'Hale Defensive: Shields Samuel Ortiz',
+          evidenceDetail: 'Mr. Hale snapped defensively to shield Samuel Ortiz despite duplicated Room 205/206 files.',
+        },
+      },
+    },
+    stu_206_lucas: {
+      intro: 'Lucas rubs the bridge of his nose beneath the dim Room 206 fluorescents.',
+      refusedReply: 'Lucas stares down at his exam booklet and refuses to look up.',
+      topics: {
+        personal: {
+          question: 'Your uncle Arthur Vance teaches Room 204—did he mention 206?',
+          reply: '"Only told me never to accept anyone transferring back out of an old newspaper column."',
+          evidenceTitle: 'Lucas Remark: Uncle Vance Warning',
+          evidenceDetail: 'Arthur Vance warned his nephew about students returning after October.',
+        },
+        lesson: {
+          question: 'What exam were you writing at 15:00 yesterday?',
+          reply: '"Civics midterm practice. Dead quiet except the radiator knocking behind Seat 2."',
+          evidenceTitle: 'Lucas Alibi: Room 206 Exam',
+          evidenceDetail: 'Lucas confirms the Room 206 exam occurred quietly at 15:00.',
+        },
+        peers: {
+          question: 'Was anyone else in the back row of 206 yesterday?',
+          reply: '"Ask Iris—she sits closer to the back lockers and writes down every hall pass."',
+          evidenceTitle: 'Lucas Referral: Ask Iris About Back Row',
+          evidenceDetail: 'Lucas points to Iris’s seating log for Room 206.',
+        },
+      },
+    },
+    stu_206_iris: {
+      intro: 'Iris glances back toward the steel lockers before whispering.',
+      refusedReply: 'Iris shakes her head firmly. "No more questions."',
+      topics: {
+        personal: {
+          question: 'Why do you keep seating checklists on every exam paper?',
+          reply: '"Because three weeks ago a desk emptied overnight and nobody remembered its name by morning."',
+          evidenceTitle: 'Iris Habit: Tracks Disappearing Seats',
+          evidenceDetail: 'Iris logs every classmate daily after watching someone vanish unremembered.',
+        },
+        lesson: {
+          question: 'Were any exam seats empty during yesterday’s 15:00 hour?',
+          reply: '"Three of us up front—and someone at the back until the bell cut off early."',
+          evidenceTitle: 'Iris Observation: Fourth Occupant in 206',
+          evidenceDetail: 'Iris saw a fourth occupant in Room 206 during yesterday’s 15:00 bell.',
+        },
+        peers: {
+          question: 'Who did you see sitting in Room 206 yesterday at 15:20?',
+          reply: '"Samuel Ortiz. Same striped tie, sitting quietly by the back lockers in 206 at 15:20—he never blinked once."',
+          evidenceTitle: 'Iris Testimony: Sam Was in Room 206 at 15:20',
+          evidenceDetail: 'Iris logged Samuel Ortiz sitting inside Classroom 206 at 15:20 yesterday.',
+        },
+      },
+    },
+    stu_206_devon: {
+      intro: 'Devon keeps one thumb pinned over the newspaper clipping inside his binder.',
+      refusedReply: 'Devon slams his math binder shut.',
+      topics: {
+        personal: {
+          question: 'Why hide an October local newspaper clipping inside your binder?',
+          reply: '"Because if you leave them in the hall display case, someone takes them down overnight."',
+          evidenceTitle: 'Devon Remark: Clippings Removed Overnight',
+          evidenceDetail: 'Devon hides Oct 1994 transfer bulletins so staff can’t purge them.',
+        },
+        lesson: {
+          question: 'Did anyone in 206 leave mid-exam yesterday?',
+          reply: '"Wait until you hear the bell twice—nobody walks between 205 and 206 in five seconds."',
+          evidenceTitle: 'Devon Observation: Impossible Hallway Crossing',
+          evidenceDetail: 'Devon notes no student could sit in both rooms simultaneously.',
+        },
+        peers: {
+          question: 'What happened to Samuel Ortiz after October 19?',
+          reply: '"His desk in 206 sat dusty for two weeks. Then last Monday he suddenly walked into 205 like nothing happened."',
+          evidenceTitle: 'Devon Testimony: Empty Desk Before Monday',
+          evidenceDetail: 'Devon testifies Sam’s 206 seat was empty for two weeks before he reappeared in 205.',
+        },
+      },
+    },
   },
   dslrEvidence: {
     oliverTitle: 'DSLR Distortion: Second Silhouette Behind Oliver',
     oliverDetail:
       'Camera frame captured a gaunt, unnaturally tall silhouette leaning directly behind Oliver Hayes at Seat 1.',
+    samTitle: 'DSLR Distortion: Double Exposure Behind Samuel Ortiz',
+    samDetail:
+      'Camera frame captured a pale double-exposed silhouette towering directly behind Seat 2 in Classroom 205.',
     genericTitle: (name) => `DSLR Frame: ${name}`,
     genericDetail: (name) => `Photographic frame of ${name} shows no extra silhouette distortion.`,
   },
@@ -567,5 +977,32 @@ export const INVESTIGATION_EN: InvestigationLocale = {
       'CONTRADICTION (Oliver Hayes): Oliver claims he attended all of Nov 13, contradicting Archive & Mr. Vance’s signed absence log.',
     oliver_handedness_vs_archive:
       'CONTRADICTION (Oliver Hayes): Live observation & Notebook show Oliver writing RIGHT-HANDED, contradicting left-handed infirmary records & Evelyn.',
+    oliver_dslr_vs_archive:
+      'CONTRADICTION (Oliver Hayes): DSLR photo captured a second silhouette behind Seat 1 despite Oliver’s clean solo enrollment & Nov 13 absence.',
+    oliver_nickname_vs_personal:
+      'CONTRADICTION (Oliver Hayes): Maya’s margin note says Oliver didn’t know his lifelong nickname "Olly", clashing with his scripted family memory.',
+    sam_duplicate_enrollment:
+      'CONTRADICTION (Samuel Ortiz): AB-205-02 lists Samuel as continuously enrolled, directly clashing with Oct 1994 Room 206 transfer/duplicate records.',
+    sam_simultaneous_alibi:
+      'CONTRADICTION (Samuel Ortiz): Nora saw Samuel in Room 205 at 15:20 while Iris logged Samuel sitting simultaneously inside Room 206.',
+    sam_verbatim_memory_loop:
+      'CONTRADICTION (Samuel Ortiz): Claire and Samuel’s notebook expose word-for-word identical scripted dialogue across incompatible dates.',
+    hale_coverup_vs_records:
+      'CONTRADICTION (Martin Hale): Mr. Hale aggressively defended Samuel’s double file against verified Oct 1994 transfer records and DSLR evidence.',
+  },
+  alteredWitness: {
+    title: (name) => `Altered Testimony: ${name} Revised Record`,
+    detail: (name, targetName) =>
+      `Shaken by ${targetName}’s sudden quarantine, ${name} changed yesterday’s seating recollection to protect the remaining class.`,
+  },
+  profilerObservations: {
+    corrupt_dslr:
+      'Observation Note: You leaned heavily on the DSLR lens. The lens noticed you looking—expect optical distortions in future periods.',
+    tamper_archive:
+      'Observation Note: You trusted printed Archive files most. Someone inside the school has begun back-dating digital records.',
+    impersonate_witness:
+      'Observation Note: You relied chiefly on face-to-face questioning. Whatever mimics the students has been practicing your cadence.',
+    rewrite_notebook:
+      'Observation Note: You scrutinized student handwriting first. Tomorrow’s desks will rewrite their own margins before you read them.',
   },
 };

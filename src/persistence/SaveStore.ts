@@ -44,6 +44,22 @@ export class SaveStore {
             ...base.investigation.dominantToolCounts,
             ...(parsedInv?.dominantToolCounts ?? {}),
           },
+          linkedDeductions: parsedInv?.linkedDeductions ?? base.investigation.linkedDeductions,
+          infectionMap: {
+            ...base.investigation.infectionMap,
+            ...(parsedInv?.infectionMap ?? {}),
+          },
+          quarantineConsequences:
+            parsedInv?.quarantineConsequences ?? base.investigation.quarantineConsequences,
+          profiler: parsedInv?.profiler
+            ? { ...base.investigation.profiler, ...parsedInv.profiler }
+            : base.investigation.profiler,
+          tamperedRecordIds:
+            parsedInv?.tamperedRecordIds ?? base.investigation.tamperedRecordIds,
+          activeImpersonatorNpcId:
+            parsedInv?.activeImpersonatorNpcId ?? base.investigation.activeImpersonatorNpcId,
+          periodHistory:
+            parsedInv?.periodHistory ?? base.investigation.periodHistory,
         },
       };
     } catch {

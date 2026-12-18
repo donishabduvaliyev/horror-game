@@ -20,6 +20,7 @@ export const EN_TRANSLATIONS: TranslationBundle = {
     controls: {
       move: ['WASD', 'Move'],
       slow: ['SHIFT', 'Slow Step'],
+      crouch: ['CTRL / X', 'Crouch / Hide'],
       look: ['MOUSE', 'Look'],
       interact: ['E', 'Interact'],
       light: ['F', 'Flashlight'],
@@ -71,6 +72,11 @@ export const EN_TRANSLATIONS: TranslationBundle = {
     photoAnomalyToast:
       'Photo saved. Check Classroom 204 preview in Gallery [Tab] — something was beside the desk.',
     photoSavedToast: 'Photograph saved to Field Clipboard [Tab].',
+    stealthCrouch: 'CROUCH',
+    stealthHidden: 'HIDDEN',
+    stealthQuiet: 'QUIET',
+    stealthExposed: 'EXPOSED',
+    evidenceTamperedToast: 'Something shifted in your records—an earlier entry no longer reads the same.',
   },
   gallery: {
     header: 'FIELD CLIPBOARD — HALCYON DEMOLITION SURVEY',

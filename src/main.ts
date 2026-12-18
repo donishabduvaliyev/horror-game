@@ -30,10 +30,14 @@ import { NpcRoomController } from './characters/NpcRoomController.ts';
 import { ArchiveTerminalPanel } from './ui/panels/ArchiveTerminalPanel.ts';
 import { NotebookModal } from './ui/panels/NotebookModal.ts';
 import { InterrogationPanel } from './ui/panels/InterrogationPanel.ts';
-import { CaseboardPanel, type CaseboardTab } from './ui/panels/CaseboardPanel.ts';
+import { CaseboardPanel, type CaseboardLinkFeedback, type CaseboardTab } from './ui/panels/CaseboardPanel.ts';
 import { PeriodDebriefPanel } from './ui/panels/PeriodDebriefPanel.ts';
+import { MimicSystem } from './infection/MimicSystem.ts';
+import { InfectionDirector } from './infection/InfectionDirector.ts';
 import { pickFarthestHuntCorner } from './investigation/EscapeHuntHelper.ts';
-import { SubstituteChaseAI } from './survival/SubstituteChaseAI.ts';
+import { CampaignDirector } from './narrative/CampaignDirector.ts';
+import { StealthSystem, type StealthPosture } from './survival/StealthSystem.ts';
+import { CLASSROOM_204_PATROL_WAYPOINTS, SubstituteAI } from './survival/SubstituteAI.ts';
 
 async function bootstrap(): Promise<void> {
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -82,7 +86,7 @@ async function bootstrap(): Promise<void> {
   audio.setLanguage(currentSettings.language);
 
   const atmosphere = new AtmosphereController();
-  const chaseAI = new SubstituteChaseAI();
+  const substituteAI = new SubstituteAI();
   const substitute = new SubstituteEntity();
   substitute.setLanguage(currentSettings.language);
   await substitute.init(loader);
@@ -298,6 +302,7 @@ async function bootstrap(): Promise<void> {
   ]);
   const urlParams = new URLSearchParams(window.location.search);
   const requestedRoomRaw = urlParams.get('room') as RoomId | null;
+  const requestedPeriod = Number(urlParams.get('period') ?? '1');
   const demoGrabMode = urlParams.get('demo') === 'grab';
   const initialRoom: RoomId = requestedRoomRaw && allowedRooms.has(requestedRoomRaw) ? requestedRoomRaw : 'apartment';
 
@@ -329,6 +334,7 @@ async function bootstrap(): Promise<void> {
       },
       currentFromDoorId,
       i18n.getLang(),
+      st.investigation.period,
     );
     scene.add(activeRoom.root);
     if (activeRoom.npcPlacements && activeRoom.npcPlacements.length > 0) {
@@ -342,7 +348,6 @@ async function bootstrap(): Promise<void> {
     }
     baseLightIntensities = activeRoom.lights.map((l) => l.intensity);
     collision.setColliders(activeRoom.colliders);
-    chaseAI.buildNavGrid(activeRoom.colliders);
     player.setSpawn(savedPos, savedAngles.yaw);
     input.setLookAngles(savedAngles.yaw, savedAngles.pitch);
     if (subVisible) {
@@ -364,7 +369,6 @@ async function bootstrap(): Promise<void> {
       escapeHuntState.active = false;
       escapeHuntState.pendingResetAfterGrab = false;
       substitute.setChaseKinematics(null);
-      chaseAI.reset();
       narrationDirector.reset();
       apparitionDirector.reset();
       lastMovedAt = performance.now();
@@ -376,18 +380,33 @@ async function bootstrap(): Promise<void> {
       saveStore.clearAll();
       photoSystem.hydratePhotos([]);
       const baseState = createInitialGameState();
-      const bootState =
-        initialRoom === 'classroom_204'
+      const periodBase =
+        requestedPeriod === 2
           ? {
               ...baseState,
-              beat: 'ROOM_204_ENTERED' as const,
+              beat: 'CORRIDOR_SHIFTED' as const,
+              layer: 2 as const,
+              tension: 28,
               ledger: {
                 ...baseState.ledger,
                 pickedUpKeys: true,
                 pickedUpCamera: true,
               },
+              investigation: CampaignDirector.advanceToPeriod(baseState.investigation, 2),
             }
           : baseState;
+      const bootState =
+        initialRoom !== 'apartment' && requestedPeriod !== 2
+          ? {
+              ...periodBase,
+              beat: 'ROOM_204_ENTERED' as const,
+              ledger: {
+                ...periodBase.ledger,
+                pickedUpKeys: true,
+                pickedUpCamera: true,
+              },
+            }
+          : periodBase;
       horrorDirector.setState(bootState);
       audio.unlock();
       input.setFrozen(false);
@@ -555,11 +574,13 @@ async function bootstrap(): Promise<void> {
         onAskTopic: (id: string, topic: InterrogationTopic) => {
           const res = horrorDirector.interrogateNpc(id, topic);
           const postNpc = res.state.npcStates[id];
+          const hasStareTell = MimicSystem.hasTell(id, 'prolonged_stare', res.state);
           npcRoomController.triggerInterrogationReaction(
             id,
             topic,
             postNpc?.trust ?? 50,
             id === 'stu_204_oliver',
+            hasStareTell,
           );
           saveStore.saveState(horrorDirector.getState());
           openInterrogation(id, res.reply);
@@ -570,7 +591,10 @@ async function bootstrap(): Promise<void> {
     );
   }
 
-  function openCaseboard(initialTab?: CaseboardTab): void {
+  function openCaseboard(
+    initialTab?: CaseboardTab,
+    linkFeedback: CaseboardLinkFeedback | null = null,
+  ): void {
     caseboardPanel.open(
       horrorDirector.getState().investigation,
       i18n.getLang(),
@@ -598,16 +622,42 @@ async function bootstrap(): Promise<void> {
           saveStore.saveState(horrorDirector.getState());
           openCaseboard('suspects');
         },
+        onLinkEvidence: (evidenceIdA: string, evidenceIdB: string) => {
+          const linkRes = horrorDirector.linkEvidencePair(evidenceIdA, evidenceIdB);
+          saveStore.saveState(linkRes.state);
+          const tInv = i18n.t().investigation;
+          let feedback: CaseboardLinkFeedback;
+          if (linkRes.result.status === 'contradiction_confirmed') {
+            if (!linkRes.result.alreadyLinked) {
+              hud.showToast(tInv.toasts.deductionConfirmed(linkRes.result.summary));
+              feedback = { tone: 'ok', text: linkRes.result.summary };
+            } else {
+              feedback = { tone: 'info', text: tInv.toasts.deductionAlreadyLinked };
+            }
+          } else if (linkRes.result.status === 'corroborated') {
+            feedback = { tone: 'info', text: linkRes.result.message };
+          } else {
+            feedback = { tone: 'warn', text: linkRes.result.message };
+          }
+          openCaseboard('evidence', feedback);
+        },
         onSubmitQuarantine: (npcId: string) => {
           const res = horrorDirector.submitQuarantineVote(npcId);
-          saveStore.saveState(res.state);
+          if (res.outcome === 'wrong_innocent') {
+            horrorDirector.triggerAdaptiveTampering();
+          }
+          saveStore.saveState(horrorDirector.getState());
           npcRoomController.hideNpc(npcId);
           closeActiveModal();
           const tInv = i18n.t().investigation.toasts;
           const npcName = horrorDirector.getCharacterDisplayName(npcId);
+          const correctToast =
+            res.state.investigation.period === 2
+              ? tInv.quarantineCorrectP2(npcName)
+              : tInv.quarantineCorrect(npcName);
           hud.showToast(
             res.outcome === 'correct_mimic'
-              ? tInv.quarantineCorrect(npcName)
+              ? correctToast
               : tInv.quarantineWrong(npcName),
           );
           if (escapeHuntState.startTimerId !== null) {
@@ -617,22 +667,32 @@ async function bootstrap(): Promise<void> {
             escapeHuntState.startTimerId = null;
             if (!started || chapterEnded) return;
             const cur = horrorDirector.getState();
-            if (cur.currentRoom !== 'classroom_204') return;
-            horrorDirector.startPeriod1EscapeHunt();
-            npcRoomController.hideNpc('stu_204_oliver');
+            const meta = CampaignDirector.getPeriodMeta(cur.investigation.period);
+            if (!meta.investigationRooms.includes(cur.currentRoom)) return;
+            horrorDirector.startPeriodEscapeHunt();
+            for (const mimicId of InfectionDirector.getActiveMimicIds(cur.investigation)) {
+              npcRoomController.hideNpc(mimicId);
+            }
             const spawnCorner = pickFarthestHuntCorner(player.position.x, player.position.z);
-            chaseAI.reset(Date.now());
-            chaseAI.buildNavGrid(activeRoom?.colliders ?? collision.getColliders());
+            substituteAI.startHunt(
+              cur.investigation.period,
+              activeRoom?.colliders ?? collision.getColliders(),
+              CLASSROOM_204_PATROL_WAYPOINTS,
+              horrorDirector.getEscapeHuntSpeedMultiplier(),
+              Date.now(),
+            );
             substitute.setSighting(true, spawnCorner, 0, 'stare');
             substitute.faceToward(player.position.x, player.position.z);
             escapeHuntState.active = true;
-            escapeHuntState.cooldownUntil = performance.now() + 1200;
+            escapeHuntState.cooldownUntil =
+              performance.now() + substituteAI.getEncounterConfig().initialAlertDelayMs;
             saveStore.saveState(horrorDirector.getState());
           }, 2600);
         },
         onClose: () => closeActiveModal(),
       },
       initialTab,
+      linkFeedback,
     );
   }
 
@@ -692,6 +752,7 @@ async function bootstrap(): Promise<void> {
       },
       fromDoorId,
       lang,
+      latest.investigation.period,
     );
     scene.add(activeRoom.root);
     if (activeRoom.npcPlacements && activeRoom.npcPlacements.length > 0) {
@@ -705,7 +766,6 @@ async function bootstrap(): Promise<void> {
     }
     baseLightIntensities = activeRoom.lights.map((l) => l.intensity);
     collision.setColliders(activeRoom.colliders);
-    chaseAI.buildNavGrid(activeRoom.colliders);
     player.setSpawn(activeRoom.spawn, activeRoom.spawnYaw);
 
     const showAttendanceSub = roomId === 'attendance_hall';
@@ -883,24 +943,33 @@ async function bootstrap(): Promise<void> {
 
     if (focused.kind === 'door' && focused.doorId) {
       const curState = horrorDirector.getState();
+      const curMeta = CampaignDirector.getPeriodMeta(curState.investigation.period);
       if (
-        focused.doorId === 'exit_204' &&
+        curMeta.escapeExitDoorIds.includes(focused.doorId) &&
         curState.investigation.periodPhase === 'escape_hunt'
       ) {
+        const escapedDoorId = focused.doorId;
         escapeHuntState.active = false;
         escapeHuntState.pendingResetAfterGrab = false;
         substitute.setChaseKinematics(null);
         substitute.setSighting(false);
-        const completed = horrorDirector.completePeriod1Escape();
+        const completed = horrorDirector.completePeriodEscape();
         saveStore.saveState(completed);
         closeViewfinder();
         modalOpen = true;
         input.setFrozen(true);
         input.exitLock();
         debriefPanel.open(completed.investigation, i18n.getLang(), {
+          onAdvancePeriod: () => {
+            closeActiveModal();
+            const advanced = horrorDirector.advanceToNextPeriod();
+            saveStore.saveState(advanced);
+            hud.showToast(i18n.t().investigation.toasts.period2Start);
+            void enterRoom('classroom_205', null);
+          },
           onExplore: () => {
             closeActiveModal();
-            void enterRoom('main_corridor', 'exit_204');
+            void enterRoom('main_corridor', escapedDoorId);
           },
           onReplay: () => {
             closeActiveModal();
@@ -1064,6 +1133,9 @@ async function bootstrap(): Promise<void> {
     );
 
     horrorDirector.onPhotoCaptured(captured.id, matched);
+    if (escapeHuntState.active) {
+      substituteAI.reportNoise(player.position.x, player.position.z, 6.5);
+    }
     if (clueMatched && clue) {
       horrorDirector.onHiddenClueDiscovered(clue.id, clue.caption);
     }
@@ -1182,6 +1254,8 @@ async function bootstrap(): Promise<void> {
 
   await enterRoom(initialRoom, null, false);
 
+  let lastStealthKey = '';
+  let lastSubStateEmit = '';
   let prevTime = performance.now();
   function tick(now: number): void {
     const dt = Math.min(0.05, (now - prevTime) / 1000);
@@ -1206,6 +1280,26 @@ async function bootstrap(): Promise<void> {
         shockPitch: shock.pitchOffset,
         shockYaw: shock.yawOffset,
         shockRoll: shock.rollOffset,
+      });
+    }
+    const stealth = StealthSystem.computeProfile({
+      playerX: player.position.x,
+      playerZ: player.position.z,
+      isMoving,
+      slowWalk: snap.slowWalk,
+      crouching: player.isCrouching(),
+      flashlightOn: player.isFlashlightOn(),
+      colliders: activeRoom?.colliders ?? collision.getColliders(),
+      tension: st.tension,
+    });
+    const stealthKey = `${stealth.crouching}:${stealth.inCover}:${stealth.posture as StealthPosture}:${escapeHuntState.active}`;
+    if (started && stealthKey !== lastStealthKey) {
+      lastStealthKey = stealthKey;
+      bus.emit('stealth:changed', {
+        crouching: stealth.crouching,
+        inCover: stealth.inCover,
+        posture: stealth.posture,
+        hunted: escapeHuntState.active,
       });
     }
 
@@ -1283,9 +1377,10 @@ async function bootstrap(): Promise<void> {
       interrogationPanel.getActiveNpcId(),
     );
 
+    const activePeriodMeta = CampaignDirector.getPeriodMeta(st.investigation.period);
     if (
       escapeHuntState.active &&
-      st.currentRoom === 'classroom_204' &&
+      activePeriodMeta.investigationRooms.includes(st.currentRoom) &&
       started &&
       !pauseOpen &&
       !modalOpen &&
@@ -1318,13 +1413,27 @@ async function bootstrap(): Promise<void> {
           proximity01,
         });
       } else {
-        const step = chaseAI.update(
+        const step = substituteAI.updatePredator({
           dt,
-          substitute.group.position.x,
-          substitute.group.position.z,
-          player.position.x,
-          player.position.z,
-        );
+          nowMs: Date.now(),
+          subX: substitute.group.position.x,
+          subZ: substitute.group.position.z,
+          subYaw: substitute.group.rotation.y,
+          playerX: player.position.x,
+          playerZ: player.position.z,
+          stealth,
+          colliders: activeRoom?.colliders ?? collision.getColliders(),
+        });
+
+        const subEmitKey = `${step.predatorSubState}:${Math.round(step.perception.awareness / 10)}`;
+        if (step.subStateChanged || subEmitKey !== lastSubStateEmit) {
+          lastSubStateEmit = subEmitKey;
+          bus.emit('substitute:state', {
+            behavior: step.behavior,
+            predatorSubState: step.predatorSubState,
+            awareness: step.perception.awareness,
+          });
+        }
 
         if (step.didTeleportBlink) {
           substitute.group.position.x = step.nextX;
@@ -1362,7 +1471,10 @@ async function bootstrap(): Promise<void> {
           atmosphere.triggerShock(0.45);
         }
 
-        if (dist < 1.05 && substitute.group.visible) {
+        const caught =
+          ((dist < 1.05 && step.perception.seesPlayer) || dist < 0.72) &&
+          substitute.group.visible;
+        if (caught) {
           substitute.setChaseKinematics(null);
           horrorDirector.recordEscapeBlackoutReset();
           const unauthorized = photoSystem.capturePhoto(
@@ -1462,9 +1574,18 @@ async function bootstrap(): Promise<void> {
         }
         if (escapeHuntState.pendingResetAfterGrab) {
           escapeHuntState.pendingResetAfterGrab = false;
-          player.setSpawn(new THREE.Vector3(-3.35, 1.65, 2.6), 1.48);
-          chaseAI.reset(Date.now());
-          substitute.setSighting(true, [3.3, 0, -3.1], 0, 'stare');
+          const resetPos = activeRoom?.spawn.clone() ?? new THREE.Vector3(-3.35, 1.65, 2.6);
+          const resetYaw = activeRoom?.spawnYaw ?? 1.48;
+          player.setSpawn(resetPos, resetYaw);
+          substituteAI.startHunt(
+            horrorDirector.getState().investigation.period,
+            activeRoom?.colliders ?? collision.getColliders(),
+            CLASSROOM_204_PATROL_WAYPOINTS,
+            horrorDirector.getEscapeHuntSpeedMultiplier(),
+            Date.now(),
+          );
+          const resetCorner = pickFarthestHuntCorner(resetPos.x, resetPos.z);
+          substitute.setSighting(true, resetCorner, 0, 'stare');
           substitute.faceToward(player.position.x, player.position.z);
           escapeHuntState.cooldownUntil = now + 2200;
           focusedTargetId = null;
@@ -1485,8 +1606,11 @@ async function bootstrap(): Promise<void> {
         ? null
         : player.findFocusedInteractable(activeRoom.interactables);
       const nextId = focused ? focused.id : null;
+      const curEscapeMeta = CampaignDirector.getPeriodMeta(st.investigation.period);
       const promptText =
-        focused?.doorId === 'exit_204' && st.investigation.periodPhase === 'escape_hunt'
+        focused?.doorId &&
+        curEscapeMeta.escapeExitDoorIds.includes(focused.doorId) &&
+        st.investigation.periodPhase === 'escape_hunt'
           ? i18n.t().investigation.prompts.escapeClassroom
           : focused
             ? focused.prompt

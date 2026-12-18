@@ -45,6 +45,7 @@ export async function buildChapter1Room(
   stateFlags: { pickedUpKeys: boolean; pickedUpCamera: boolean },
   fromDoorId: string | null = null,
   lang: Language = 'en',
+  activePeriod = 1,
 ): Promise<RoomBuildResult> {
   const t = getTranslations(lang);
   const root = new THREE.Group();
@@ -246,6 +247,7 @@ export async function buildChapter1Room(
       addFluorescentPool,
       fromDoorId,
       lang,
+      activePeriod,
     );
   }
 

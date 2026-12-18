@@ -1,15 +1,20 @@
-/** Physical Investigator's Manila Clipboard & Dossier ([Tab]): Suspect Index Cards, Red-Ink Contradictions, and Taped Polaroids. */
+/** Physical Investigator's Manila Clipboard & Dossier ([Tab]): Suspect Index Cards, Cross-Examination Linking, and Taped Polaroids. */
 import type { CapturedPhoto } from '../../camera-tool/PhotoAnomalySystem.ts';
-import { getLocalizedRoleLabel, PERIOD_1_CHARACTERS } from '../../characters/CharacterDatabase.ts';
+import { getCharactersForPeriod, getLocalizedRoleLabel } from '../../characters/CharacterDatabase.ts';
 import { IdentitySimulator } from '../../characters/IdentitySimulator.ts';
 import type { InvestigationState, ShotTargetId, SuspectMark } from '../../core/GameState.ts';
 import { getTranslations } from '../../i18n/I18nManager.ts';
 import type { Language } from '../../i18n/types.ts';
-import { EvidenceManager } from '../../investigation/EvidenceManager.ts';
+import { DeductionEngine } from '../../investigation/DeductionEngine.ts';
 import { ensurePanelStyles } from './PanelStyles.ts';
 import { getCharacterPortraitUrl } from './PortraitRenderer.ts';
 
 export type CaseboardTab = 'suspects' | 'evidence' | 'photos';
+
+export interface CaseboardLinkFeedback {
+  readonly tone: 'ok' | 'info' | 'warn';
+  readonly text: string;
+}
 
 export interface CaseboardCallbacks {
   readonly getShotList: () => Array<{ id: ShotTargetId; label: string; done: boolean }>;
@@ -17,6 +22,7 @@ export interface CaseboardCallbacks {
   readonly onOpenPhoto: (photoId: string) => string | null;
   readonly getHiddenCluesCount: () => number;
   readonly onMarkSuspect: (npcId: string, mark: SuspectMark) => void;
+  readonly onLinkEvidence: (evidenceIdA: string, evidenceIdB: string) => void;
   readonly onSubmitQuarantine: (npcId: string) => void;
   readonly onClose: () => void;
 }
@@ -24,6 +30,7 @@ export interface CaseboardCallbacks {
 export class CaseboardPanel {
   private readonly root: HTMLDivElement;
   private activeTab: CaseboardTab = 'suspects';
+  private selectedEvidenceId: string | null = null;
   private selectedPhotoUrl: string | null = null;
   private selectedPhotoCaption = '';
 
@@ -40,6 +47,7 @@ export class CaseboardPanel {
 
   close(): void {
     this.root.classList.add('hidden');
+    this.selectedEvidenceId = null;
     this.selectedPhotoUrl = null;
   }
 
@@ -48,20 +56,21 @@ export class CaseboardPanel {
     lang: Language,
     callbacks: CaseboardCallbacks,
     initialTab?: CaseboardTab,
+    linkFeedback: CaseboardLinkFeedback | null = null,
   ): void {
     if (initialTab) this.activeTab = initialTab;
     this.root.classList.remove('hidden');
-    this.render(inv, lang, callbacks);
+    this.render(inv, lang, callbacks, linkFeedback);
   }
 
   private render(
     inv: InvestigationState,
     lang: Language,
     callbacks: CaseboardCallbacks,
+    linkFeedback: CaseboardLinkFeedback | null = null,
   ): void {
     const full = getTranslations(lang);
     const t = full.investigation;
-    const contradictions = EvidenceManager.detectContradictions(inv.evidence, lang);
     const canQuarantine = IdentitySimulator.canSubmitQuarantine(inv);
 
     const tabsHtml = `
@@ -84,10 +93,18 @@ export class CaseboardPanel {
             : ''
         }
         <div class="tla-dossier-grid">
-          ${PERIOD_1_CHARACTERS.map((p) => {
+          ${getCharactersForPeriod(inv.period).map((p) => {
             const st = inv.npcStates[p.id];
             const mark = inv.suspectMarks[p.id];
             const evCount = inv.evidence.filter((e) => e.subjectId === p.id).length;
+            const linkCount = DeductionEngine.getLinkedDeductionsForSubject(inv, p.id).length;
+            const strength = DeductionEngine.getCaseStrength(inv, p.id);
+            const strengthLabel =
+              strength === 'compelling'
+                ? t.labels.caseStrengthCompelling
+                : strength === 'developing'
+                  ? t.labels.caseStrengthDeveloping
+                  : t.labels.caseStrengthThin;
             const roleLabel = getLocalizedRoleLabel(p.role, lang);
             const mug = getCharacterPortraitUrl(p.id, false);
             return `
@@ -100,8 +117,9 @@ export class CaseboardPanel {
                       <span style="font-size:10px;color:#6e2424;font-weight:700;">${this.esc(p.code)}</span>
                     </div>
                     <div style="font-size:11px;color:#574b38;margin-top:2px;">
-                      ${this.esc(roleLabel)} · Ev: <b>${evCount}</b>
+                      ${this.esc(roleLabel)} · Ev: <b>${evCount}</b> · ${this.esc(t.labels.linksShortLabel)}: <b>${linkCount}</b>
                     </div>
+                    <span class="tla-strength-tag ${strength}">${this.esc(strengthLabel)}</span>
                     ${st?.quarantined ? `<div style="margin-top:4px;"><span class="tla-rubber-stamp">${this.esc(t.labels.quarantinedBadge)}</span></div>` : ''}
                   </div>
                 </div>
@@ -128,33 +146,72 @@ export class CaseboardPanel {
             ? t.labels.classificationDisputed
             : t.labels.classificationUnverified;
 
+      const selectedRec = this.selectedEvidenceId
+        ? inv.evidence.find((e) => e.id === this.selectedEvidenceId)
+        : undefined;
+      if (this.selectedEvidenceId && !selectedRec) {
+        this.selectedEvidenceId = null;
+      }
+
+      const linkedEvIds = new Set<string>();
+      for (const ded of inv.linkedDeductions) {
+        linkedEvIds.add(ded.evidenceIds[0]);
+        linkedEvIds.add(ded.evidenceIds[1]);
+      }
+
       bodyHtml = `
         <div style="font-size:11px;letter-spacing:0.08em;color:#7c1e1e;font-weight:700;margin-bottom:8px;">
-          ${t.labels.contradictionsHeader} (${contradictions.length})
+          ${this.esc(t.labels.confirmedDeductionsHeader)} (${inv.linkedDeductions.length})
         </div>
         ${
-          contradictions.length === 0
-            ? `<div class="tla-paper-ev" style="color:#665840;font-style:italic;">${this.esc(t.labels.noContradictionsYet)}</div>`
-            : contradictions.map((c) => `<div class="tla-red-note"><b>!</b> ${this.esc(c.summary)}</div>`).join('')
+          inv.linkedDeductions.length === 0
+            ? `<div class="tla-paper-ev" style="color:#665840;font-style:italic;">${this.esc(t.labels.noLinkedDeductionsYet)}</div>`
+            : inv.linkedDeductions
+                .map((d) => {
+                  const summary = t.contradictions[d.contradictionId] ?? d.contradictionId;
+                  return `<div class="tla-red-note">
+                    <span class="tla-rubber-stamp" style="margin-right:8px;">${this.esc(t.labels.linkConfirmedBadge)}</span>
+                    ${this.esc(summary)}
+                  </div>`;
+                })
+                .join('')
         }
-        <div style="font-size:11px;letter-spacing:0.08em;color:#3d3221;font-weight:700;margin:14px 0 6px;">
-          ${t.labels.tabEvidence} (${inv.evidence.length})
+        <div class="tla-link-bar">
+          <span>${this.esc(selectedRec ? t.labels.linkSelectSecond(selectedRec.title) : t.labels.linkInstructions)}</span>
+          ${
+            selectedRec
+              ? `<button id="tla-link-cancel" class="tla-paper-btn">${this.esc(t.labels.linkCancelBtn)}</button>`
+              : ''
+          }
+        </div>
+        ${
+          linkFeedback
+            ? `<div class="tla-link-feedback ${linkFeedback.tone}">${this.esc(linkFeedback.text)}</div>`
+            : ''
+        }
+        <div style="font-size:11px;letter-spacing:0.08em;color:#3d3221;font-weight:700;margin:10px 0 6px;">
+          ${this.esc(t.labels.tabEvidence)} (${inv.evidence.length})
         </div>
         ${
           inv.evidence.length === 0
             ? `<div class="tla-paper-ev" style="color:#665840;font-style:italic;">${this.esc(t.labels.noEvidenceYet)}</div>`
             : inv.evidence
-                .map(
-                  (e) => `
-                  <div class="tla-paper-ev">
+                .map((e) => {
+                  const isSel = this.selectedEvidenceId === e.id;
+                  const isLinked = linkedEvIds.has(e.id);
+                  return `
+                  <div class="tla-paper-ev selectable ${isSel ? 'selected-link' : ''} ${isLinked ? 'linked-ok' : ''}" data-evid="${this.esc(e.id)}">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                       <b>${this.esc(e.title)}</b>
-                      <span class="tla-rubber-stamp ${e.classification}">${classLabel(e.classification)}</span>
+                      <div style="display:flex;gap:6px;align-items:center;">
+                        ${isLinked ? `<span class="tla-rubber-stamp verified">${this.esc(t.labels.linkedTag)}</span>` : ''}
+                        <span class="tla-rubber-stamp ${e.classification}">${classLabel(e.classification)}</span>
+                      </div>
                     </div>
                     <div style="color:#453928;margin-top:3px;">${this.esc(e.detail)}</div>
                   </div>
-                `,
-                )
+                `;
+                })
                 .join('')
         }
       `;
@@ -210,7 +267,7 @@ export class CaseboardPanel {
         ${tabsHtml}
         <div class="tla-manila-sheet">
           <div class="tla-sheet-hdr">
-            <div class="tla-sheet-title">${this.esc(t.labels.caseboardTitle)}</div>
+            <div class="tla-sheet-title">${this.esc(t.labels.caseboardTitleForPeriod(inv.period))}</div>
           </div>
           ${bodyHtml}
         </div>
@@ -224,7 +281,31 @@ export class CaseboardPanel {
     this.root.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.activeTab = (btn.dataset.tab as CaseboardTab) || 'suspects';
-        this.render(inv, lang, callbacks);
+        this.selectedEvidenceId = null;
+        this.render(inv, lang, callbacks, null);
+      });
+    });
+    this.root.querySelector('#tla-link-cancel')?.addEventListener('click', () => {
+      this.selectedEvidenceId = null;
+      this.render(inv, lang, callbacks, null);
+    });
+    this.root.querySelectorAll<HTMLElement>('[data-evid]').forEach((card) => {
+      card.addEventListener('click', () => {
+        const evid = card.dataset.evid;
+        if (!evid) return;
+        if (!this.selectedEvidenceId) {
+          this.selectedEvidenceId = evid;
+          this.render(inv, lang, callbacks, null);
+          return;
+        }
+        if (this.selectedEvidenceId === evid) {
+          this.selectedEvidenceId = null;
+          this.render(inv, lang, callbacks, null);
+          return;
+        }
+        const firstId = this.selectedEvidenceId;
+        this.selectedEvidenceId = null;
+        callbacks.onLinkEvidence(firstId, evid);
       });
     });
     this.root.querySelectorAll<HTMLButtonElement>('[data-mark]').forEach((btn) => {
@@ -255,7 +336,7 @@ export class CaseboardPanel {
             found && found.hasDisappearingAnomaly && found.openCount >= 2
               ? full.gallery.chairDisappearedNote
               : found?.clueCaption ?? '';
-          this.render(inv, lang, callbacks);
+          this.render(inv, lang, callbacks, linkFeedback);
         }
       });
     });

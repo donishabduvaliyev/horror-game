@@ -372,10 +372,40 @@ export function ensurePanelStyles(): void {
       text-transform: uppercase; cursor: pointer;
     }
 
-    /* Compatibility classes for Contradictions / Debrief */
+    /* Compatibility classes for Contradictions / Debrief / Linking */
     .tla-badge { display: inline-block; padding: 2px 7px; font-size: 10px; letter-spacing: 0.08em; border: 1px solid; }
     .tla-cb-contradiction { background: rgba(92, 18, 18, 0.28); border: 1px solid #9e3a3a; padding: 10px 12px; font-size: 12px; color: #f5d0d0; margin-bottom: 8px; line-height: 1.5; }
     .tla-cb-ev { background: rgba(255,255,255,0.03); border: 1px solid rgba(226,217,198,0.12); padding: 10px 12px; margin-bottom: 8px; font-size: 12px; line-height: 1.5; }
+    .tla-link-bar {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: rgba(92, 74, 46, 0.14); border: 1px dashed #8a754c;
+      padding: 8px 11px; margin: 10px 0 8px; font-size: 11px; color: #3a2b17; font-weight: 700;
+    }
+    .tla-link-feedback {
+      padding: 7px 11px; margin-bottom: 10px; font-size: 11.5px; border-left: 3px solid;
+    }
+    .tla-link-feedback.ok { background: rgba(33, 99, 55, 0.12); border-color: #216337; color: #194d2b; font-weight: 700; }
+    .tla-link-feedback.info { background: rgba(92, 74, 46, 0.12); border-color: #7c5e18; color: #4f3b0d; }
+    .tla-link-feedback.warn { background: rgba(156, 30, 30, 0.1); border-color: #8f2222; color: #691414; }
+    .tla-paper-ev.selectable { cursor: pointer; transition: background 0.12s ease, border-color 0.12s ease; }
+    .tla-paper-ev.selectable:hover { background: rgba(138, 117, 76, 0.12); }
+    .tla-paper-ev.selected-link { background: rgba(156, 30, 30, 0.12); border: 1px solid #8f1d1d; padding: 8px 9px; }
+    .tla-paper-ev.linked-ok { border-left: 3px solid #216337; padding-left: 8px; }
+    .tla-strength-tag {
+      display: inline-block; padding: 1px 6px; font-size: 9px; font-weight: 700;
+      letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid; margin-top: 4px;
+    }
+    .tla-strength-tag.thin { border-color: #9e9176; color: #6b5e46; }
+    .tla-strength-tag.developing { border-color: #8d6819; color: #6f4e0c; background: rgba(210,164,58,0.12); }
+    .tla-strength-tag.compelling { border-color: #8f1d1d; color: #7e1515; background: rgba(156,30,30,0.11); }
+    .tla-debrief-block {
+      background: rgba(145, 32, 32, 0.14); border: 1px solid rgba(175, 58, 58, 0.45);
+      padding: 10px 14px; margin: 10px 0; text-align: left; font-size: 12px; line-height: 1.5; color: #ebd9c7;
+    }
+    .tla-debrief-profiler {
+      background: rgba(255, 255, 255, 0.03); border-left: 3px solid #b59457;
+      padding: 9px 13px; margin: 10px 0; text-align: left; font-size: 12px; line-height: 1.5; color: #d7ccb6; font-style: italic;
+    }
   `;
   document.head.appendChild(style);
 }
